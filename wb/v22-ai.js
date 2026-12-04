@@ -227,7 +227,7 @@
       const msg=e.name==='AbortError'
         ?'请求超时：模型可能在排队或网络慢，请稍后重试'
         :(netDown
-          ?'连不上本机 AI 代理（'+b.baseUrl+'）。请双击桌面「⑥ 启动 AI 代理（图片识别）」，或在项目 server 目录运行 node pmc-ai-proxy.js 后再试'
+          ?'连不上你配置的 AI 网关（'+b.baseUrl+'）。请检查地址与访问密码，或在「AI后端配置」留空——不影响其它功能'
           :raw);
       logCall(false,Date.now()-t0,chars,msg);
       throw new Error(msg);
@@ -267,7 +267,7 @@
         <button data-action="v22-be-test" ${st?'':'disabled'}>测试连接</button>
         <span class="badge ${st?'ok':'warn'}">${st?'已配置，AI 功能可用':'未配置：全部业务离线可用，仅 AI 功能不可用'}</span>
         ${b.fromDefault?badge('当前使用 config.js 内置默认地址','info'):''}</div>
-      ${compact?'':`<div class="notice">🔐 大模型密钥保存在网关的环境变量中，<b>不进入前端代码、不进 Git 仓库</b>。本页保存的地址与密码存于本机浏览器 localStorage，<b>留空保存即恢复 config.js 里的内置默认值</b>。<br>✅ 地址填到 <code>/api/chat</code> 这一级即可，系统会自动补全路径。</div>`}
+      ${compact?'':`<div class="notice">🔐 这里<b>没有内置任何 Key，也没有内置网关地址</b>。你填的地址与密码只存在本机浏览器 localStorage，<b>留空保存即清空</b>。<br>✅ 地址填到 <code>/api/chat</code> 这一级即可，系统会自动补全路径。<br>💡 公共免费 AI 接口没有稳定额度，本项目不内置、不代付；不填也能用全部基础功能。</div>`}
     </div>`;
   }
 
@@ -276,10 +276,11 @@
    * ============================================================ */
   R('v22-aiconfig','系统设置','AI后端配置',()=>{
     const logs=S().ensure().aiCallLogs;
-    return `${head('AI后端配置','大模型请求经自有网关中转：解决浏览器跨域限制，密钥不落地前端')}
+    return `${head('AI后端配置','公开版默认没有任何 AI 后端。要用 AI，请填你自己的 OpenAI 兼容中转网关：地址与密码只存在你本机浏览器，不走站长的任何额度。')}
     ${backendCardHTML(false)}
     <div class="card"><h3 class="sectiontitle">🧪 自检建议（连不上时按顺序看）</h3>
       <ol class="steplist">
+        <li>本页只对接<b>你自己</b>的网关（接口约定 <code>POST /api/chat</code>）；没有网关就留空，AI 页提示不可用，其它功能不受影响。</li>
         <li>浏览器打开 <code>网关地址/api/health</code>，应返回 <code>{"ok":true}</code>。</li>
         <li>若 health 正常但生成报 401：访问密码与网关环境变量 <code>ACCESS_PASSWORD</code> 不一致。</li>
         <li>若报“正文为空”：说明模型是思考型，本次只输出了推理；把任务要求写具体再重试（本系统已默认给 4096 token）。</li>

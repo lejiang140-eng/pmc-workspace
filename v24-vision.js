@@ -68,12 +68,11 @@
     const m = String((e && e.message) || e || '');
     const loopbackPage = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
     if (loopbackPage) {
-      return '连不上本机 AI 代理（' + base() + '）。\n请双击桌面「⑥ 启动 AI 代理」，或在项目目录执行 node server/pmc-ai-proxy.js。';
+      return '连不上图片识别代理（' + base() + '）。\n公开版不带代理，需要你自己起一个；不起也不影响其它功能。';
     }
-    return '浏览器拦住了这次请求（Failed to fetch）。两种可能：\n' +
-      '① 本机 AI 代理没启动 → 双击桌面「⑥ 启动 AI 代理」；\n' +
-      '② 浏览器不允许这个网页访问本地网络 → 看地址栏左侧的权限图标，把「本地网络访问」设为允许；\n' +
-      '   或者直接用本机入口打开工作台：http://127.0.0.1:8790/v24/ （同源，不需要授权）。';
+    return '浏览器拦住了这次请求（Failed to fetch）。可能原因：\n' +
+      '① 你没配置图片识别代理（公开版默认关闭，图片只作为附件保存）；\n' +
+      '② 浏览器不允许这个网页访问本地网络 → 看地址栏左侧的权限图标，把「本地网络访问」设为允许。';
   }
 
   function errText(code, message) {
@@ -85,7 +84,7 @@
       too_large: message,
       bad_format: message,
       empty_content: message,
-      proxy_down: '连不上本机 AI 代理（' + base() + '）。\n请双击桌面「⑥ 启动 AI 代理」，或在项目目录执行：node server/pmc-ai-proxy.js',
+      proxy_down: '连不上图片识别代理（' + base() + '）。\n公开版不带代理，需要你自己起一个；不起也不影响其它功能。',
       timeout: '识别超时（' + cfg().timeout + ' 秒）。图片太大或网络慢时可以重试一次；连续超时请把图片压小一点。'
     };
     return map[code] || message || ('调用失败（' + code + '）');
@@ -244,17 +243,17 @@
     return `<div class="card" id="${CARD_ID}">
       <h3 class="sectiontitle">🖼 图片识别（视觉模型）</h3>
       <div class="notice ${c.enabled ? '' : 'warn'}">
-        图片只发给你自己电脑上的代理（${base()}），再由代理转给火山方舟；<b>浏览器里没有 API Key</b>，图片也不会发给任何第三方。
+        公开版<b>默认关闭</b>图片识别：图片只保存在你自己的浏览器里，不发送给任何人。
+        <br>如果你想开启，需要<b>你自己</b>部署一个接收图片的代理（地址填在下面②），由它持有模型 Key；本站不提供、不代付。
         <br>状态：<b>${dot}</b> ｜ 模型：<code>${esc(c.model || '未填')}</code>（${c.modelType === 'endpointId' ? 'Endpoint ID' : 'Model ID'}）
       </div>
       <div class="pv-field">
         <label>① 调用开关</label>
         <label class="pv-check"><input type="checkbox" id="pv-enabled" ${c.enabled ? 'checked' : ''}> 允许上传图片做识别（关闭后图片只存附件，不发送）</label>
       </div>
-      <div class="pv-field"><label>② 本机代理地址</label>
-        <input id="pv-proxy" value="${esc(c.proxy)}" placeholder="http://127.0.0.1:8790">
-        <div class="t">代理就是 <code>server/pmc-ai-proxy.js</code>，Key 在它自己的 secrets.json 里，不在网页里。启动方式：双击桌面「⑥ 启动 AI 代理」。</div>
-        <div class="t">📌 现在这个代理<b>同时也能直接打开工作台</b>：<code>http://127.0.0.1:8790/v24/</code>。用云端网址打开时，浏览器首次会问「是否允许访问本地网络」，点<b>允许</b>即可；不想授权就用上面这个本机入口（同源，不需要授权，但浏览器数据与云端入口是分开的两份）。</div>
+      <div class="pv-field"><label>② 代理地址（你自己的）</label>
+        <input id="pv-proxy" value="${esc(c.proxy)}" placeholder="https://你的图片识别代理">
+        <div class="t">这个地址必须指向<b>你自己的</b>代理服务，Key 放在代理那边的环境变量里，不要填进网页。公开版不带任何代理，留空就是关闭。</div>
       </div>
       <div class="pv-field"><label>③ 模型标识类型</label>
         <select id="pv-modeltype">
