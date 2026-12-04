@@ -140,54 +140,111 @@
    * 二、STAR 成果提炼
    * ============================================================ */
   R('v22-star','成果与能力管理','STAR成果提炼',()=>{
-    const d=db(),recs=d.records.slice(0,50);
-    return `${head('STAR成果提炼','从真实工作记录载入情境/任务/行动，补充结果（数据）后生成成果卡草稿')}
-    <div class="card"><h3 class="sectiontitle">① 从真实记录载入</h3>
-      <div class="toolbar"><select id="star-rec" style="max-width:420px">${recs.map(r=>`<option value="${esc(r.id)}">${esc(r.date)} · ${esc(r.title)}${r.project?' · '+esc(r.project):''}</option>`).join('')||'<option value="">暂无工作记录</option>'}</select>
-      <button class="primary" data-action="v22-p5-star-load">载入到 STAR</button><button data-action="v22-p5-star-clear">清空</button></div>
-      <div class="notice">载入只做结构化填充（背景/任务/行动来自记录原文），不会自动编造结果；结果（R）请用真实数据补充。</div>
+    const d=db(),all=(d.records||[]).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+    const projs=(d.projects||[]).slice();
+    const cur=window.__starProj||'';
+    const cntOf=n=>all.filter(r=>(r.project||'')===n).length;
+    const listed=cur?all.filter(r=>(r.project||'')===cur):all;
+    return `${head('STAR成果提炼','选项目 → 自动汇总该项目全部记录 → 一键生成 STAR 与成果卡')}
+    <div class="card"><h3 class="sectiontitle">① 选项目（自动汇总该项目全部记录）</h3>
+      <div class="toolbar">
+        <select id="star-proj" style="max-width:340px"><option value="">全部项目（${all.length} 条）</option>${projs.map(p=>`<option value="${esc(p.name)}" ${p.name===cur?'selected':''}>${esc(p.name)}（${cntOf(p.name)} 条）</option>`).join('')}</select>
+        <button data-action="v22-p5-star-proj">切换项目</button>
+        <button class="primary" data-action="v22-p5-star-load">⚡ 智能聚合</button>
+        <button data-action="v22-p5-star-clear">清空</button>
+      </div>
+      <div class="muted">当前范围：<b>${esc(cur||'全部项目')}</b> · 共 ${listed.length} 条记录。可取消勾选不参与提炼的记录。</div>
+      <div class="starpick">${listed.map(r=>`<label><input type="checkbox" class="star-pick" value="${esc(r.id)}" checked><span><b>${esc(r.date||'')}</b> ${esc(r.title||'')}${r.project?`<span class="meta"> · ${esc(r.project)}</span>`:''}</span></label>`).join('')||'<div class="muted">暂无工作记录，请先在「工作记录」里新增。</div>'}</div>
     </div>
     <div class="reportgrid">
-      <div class="card"><h3 class="sectiontitle">② STAR 四要素</h3>
+      <div class="card"><h3 class="sectiontitle">② STAR 四要素（自动生成，可修改）</h3>
         <div class="field"><label>S 情境（背景/项目/时间）</label><textarea id="star-s" rows="3"></textarea></div>
         <div class="field"><label>T 任务（目标/职责）</label><textarea id="star-t" rows="3"></textarea></div>
-        <div class="field"><label>A 行动（具体做法）</label><textarea id="star-a" rows="4"></textarea></div>
-        <div class="field"><label>R 结果（尽量量化：%、天、件）</label><textarea id="star-r" rows="4"></textarea></div>
+        <div class="field"><label>A 行动（具体做法，自动分条）</label><textarea id="star-a" rows="5"></textarea></div>
+        <div class="field"><label>R 结果（只写可核实的数据）</label><textarea id="star-r" rows="4"></textarea></div>
+        <div class="field"><label>方法/工具（写入成果卡）</label><textarea id="star-method" rows="2"></textarea></div>
+        <div class="field"><label>证据（记录日期与标题，写入成果卡）</label><textarea id="star-evidence" rows="2"></textarea></div>
       </div>
       <div class="card"><h3 class="sectiontitle">③ 成果卡预览</h3>
-        <div class="field"><label>成果标题</label><input id="star-title" placeholder="例如：BOM齐套率提升至98%"></div>
-        <div class="field"><label>标签</label><input id="star-tags" placeholder="用逗号分隔，例如：齐套,流程优化"></div>
-        <pre id="star-preview" class="promptpre">（载入或填写后在此预览）</pre>
+        <div class="field"><label>成果标题</label><input id="star-title" placeholder="例如：PMC个人智能工作台｜搭建、上线"></div>
+        <div class="field"><label>标签</label><input id="star-tags" placeholder="用逗号分隔"></div>
+        <div class="field"><label>简历模板场景</label><select id="star-scenario"><option>项目管理</option><option>PMC新品计划</option><option>供应链分析</option><option>销售支持</option></select></div>
+        <div class="field"><label>归属项目</label><select id="star-proj-save"><option value="">不关联</option>${projs.map(p=>`<option value="${esc(p.name)}" ${p.name===cur?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>
+        <pre id="star-preview" class="promptpre">（点「智能聚合」后在此预览）</pre>
         <div class="toolbar"><button class="primary" data-action="v22-p5-star-save">💾 保存为成果卡（私密）</button><button data-action="v22-p5-star-preview">刷新预览</button></div>
-        <div class="muted">成果卡可在「个人成果卡」中转为公开，公开后会进入简历视图。</div>
+        <div class="muted">保存后自动带入项目、行动、方法、结果、证据，不再出现「未关联 / 空字段」。</div>
       </div>
     </div>`;
   });
-  function starData(){return {s:$('#star-s')?.value||'',t:$('#star-t')?.value||'',a:$('#star-a')?.value||'',r:$('#star-r')?.value||'',title:$('#star-title')?.value||'',tags:$('#star-tags')?.value||''}}
-  function starText(x){return `S 情境：${x.s||'—'}\nT 任务：${x.t||'—'}\nA 行动：${x.a||'—'}\nR 结果：${x.r||'—（请补充量化结果）'}`}
+  /* ---------- 本地规则聚合引擎（零 AI 依赖） ---------- */
+  function starClean(s){return String(s==null?'':s).replace(/\r/g,'').replace(/^[\s\-•·*]+/,'').replace(/\s+/g,' ').trim()}
+  function starSents(t){return String(t||'').split(/[\n。；;！!？?]+/).map(starClean).filter(x=>x.length>=4)}
+  function starClamp(s,n){s=starClean(s);return s.length>n?s.slice(0,n)+'…':s}
+  function starUniq(arr){const out=[],keys=[];arr.forEach(raw=>{const s=starClean(raw);if(!s)return;const k=s.replace(/[\s，,。.;；、:："'“”‘’（）()【】\[\]<>《》]/g,'').toLowerCase();if(!k)return;if(keys.some(y=>y===k||(k.length>8&&y.includes(k))||(y.length>8&&k.includes(y))))return;keys.push(k);out.push(s)});return out}
+  function starGrab(desc,label){const m=String(desc||'').match(new RegExp('(?:^|[\\n，,；;。\\s])'+label+'\\s*[：:]\\s*([^\\n。；;]+)'));return m?starClean(m[1]):''}
+  function starVerbs(text){const vs=['搭建','上线','部署','重构','改造','设计','实现','开发','优化','验收','测试','迁移','整合','落地','发布','复盘','规划'];return vs.filter(v=>text.includes(v))}
+  function starTools(text){const ts=['原生 JS','JavaScript','TypeScript','IndexedDB','GitHub Pages','HTML','CSS','PWA','Service Worker','Excel','Python','Figma','Vue','React'];return ts.filter(t=>text.includes(t))}
+  function starBuild(prjName,recs){
+    const d=db(),prj=(d.projects||[]).find(p=>p.name===prjName)||null,desc=prj?(prj.description||''):'';
+    const dates=recs.map(r=>r.date).filter(Boolean).sort();
+    const span=dates.length?(dates[0]===dates[dates.length-1]?dates[0]:dates[0]+' ~ '+dates[dates.length-1]):'';
+    const total=recs.length,type=prj?[prj.brand,prj.category,prj.stage].filter(Boolean).join(' · '):'';
+    const bg=starGrab(desc,'背景')||starGrab(desc,'项目背景');
+    const s=[bg?starClamp(bg,80):'',`${prj?'负责':'围绕'}「${prj?prj.name:(prjName||'多项工作')}」${type?'（'+type+'）':''}${span?'，'+span+' 期间':''}累计 ${total} 条工作记录。`].filter(Boolean).join('。');
+    const duty=starGrab(desc,'职责')||starGrab(desc,'个人职责'),goal=starGrab(desc,'目标')||starGrab(desc,'项目目标');
+    const ms=(d.milestones||[]).filter(m=>prjName&&m.projectName===prjName);
+    const t=(duty||goal)?[duty?'负责：'+starClamp(duty.replace(/^(独立|主要|个人)?负责[：:，,]?/,''),60):'',goal?'目标：'+starClamp(goal,60):''].filter(Boolean).join('；')
+      :(ms.length?`负责「${prjName}」的推进与交付，覆盖 ${starUniq(ms.map(m=>m.title)).slice(0,4).join('、')} 等 ${ms.length} 个节点。`
+      :`承担「${prjName||'该项目'}」的规划、执行与交付${span?'（'+span+'）':''}，过程保留 ${total} 条可追溯记录。`);
+    const bullets=starUniq(recs.flatMap(r=>starSents((r.done&&r.done.trim())?r.done:(r.title||'')))).map(x=>starClamp(x,72)).slice(0,6);
+    const a=bullets.map((x,i)=>`${i+1}) ${x}`).join('\n');
+    const allText=recs.map(r=>[r.title,r.done,r.learn,r.issue].filter(Boolean).join(' ')).join(' ');
+    const numHits=[];
+    recs.forEach(r=>starSents([r.done,r.issue,r.learn].filter(Boolean).join('\n')).forEach(sn=>{
+      if(/\d+(?:\.\d+)?\s*(?:%|％|个|项|条|件|套|天|人|次|倍|万|台|款)/.test(sn)&&/(提升|降低|缩短|节省|覆盖|完成|达到|闭环|上线|交付|减少|压缩|通过)/.test(sn))numHits.push(starClamp(sn,48));
+    }));
+    const closed=ms.filter(m=>m.status==='已闭环').length;
+    const resLabel=starGrab(desc,'成果')||starGrab(desc,'项目成果');
+    const rParts=[];
+    if(resLabel)rParts.push(starClamp(resLabel,70));
+    starUniq(numHits).slice(0,2).forEach(x=>rParts.push(x));
+    rParts.push(`完成 ${total} 条过程记录${ms.length?`，${closed}/${ms.length} 个节点闭环`:''}${prj&&prj.status?`，项目状态：${prj.status}`:''}。`);
+    const r=starUniq(rParts).join('；');
+    const vs=starVerbs(allText).sort((a,b)=>allText.indexOf(a)-allText.indexOf(b)),tools=starTools(allText);
+    const title=prj?`${prj.name}｜${vs.length?vs.slice(0,2).join('、'):'项目成果'}`:starClamp((recs[0]&&recs[0].title)||'成果卡',40);
+    const tags=starUniq([...(prj?String(prj.category||'').split(/[\/、·,，]/):[]),...recs.flatMap(r=>r.tags||[])]).slice(0,6).join(',');
+    const method=tools.length?`技术/工具：${tools.slice(0,6).join('、')}`:(bullets.find(x=>/^(采用|使用|通过|基于)/.test(x))||'');
+    const evidence=recs.slice(0,6).map(r=>`${r.date||''} ${starClamp(r.title||'',24)}`).join('；')+(recs.length>6?` 等 ${recs.length} 条`:'');
+    const scenario=/销售/.test(allText)?'销售支持':(/供应链|物料|齐套|BOM/.test(allText)?'供应链分析':(/Web|前端|网站|工具|小程序|IndexedDB|GitHub/i.test(allText)?'项目管理':'PMC新品计划'));
+    return {s,t,a,r,title,tags,method,evidence,scenario,ids:recs.map(r=>r.id),total,span};
+  }
+  function starData(){const v=k=>{const e=$('#star-'+k);return e?e.value:''};return {s:v('s'),t:v('t'),a:v('a'),r:v('r'),method:v('method'),evidence:v('evidence'),title:v('title'),tags:v('tags'),scenario:($('#star-scenario')||{}).value||'项目管理',project:($('#star-proj-save')||{}).value||'',ids:[...document.querySelectorAll('.star-pick:checked')].map(e=>e.value)}}
+  function starText(x){return `S 情境：${x.s||'—'}\nT 任务：${x.t||'—'}\nA 行动：${(x.a||'—').replace(/\n/g,'；')}\nR 结果：${x.r||'—（请补充可核实的结果）'}`}
+  function starFill(v){const set=(k,val)=>{const e=$('#star-'+k);if(e)e.value=val||''};set('s',v.s);set('t',v.t);set('a',v.a);set('r',v.r);set('title',v.title);set('tags',v.tags);set('method',v.method);set('evidence',v.evidence);const sc=$('#star-scenario');if(sc)sc.value=v.scenario;$('#star-preview').textContent=starText(v)}
+  on('v22-p5-star-proj',()=>{window.__starProj=($('#star-proj')||{}).value||'';REFRESH()});
   on('v22-p5-star-load',()=>{
-    const id=$('#star-rec')?.value,r=db().records.find(x=>x.id===id);
-    if(!r){toast('请先选择一条工作记录');return}
-    $('#star-s').value=`${r.date}${r.project?' · '+r.project:''}${r.tags&&r.tags.length?'（'+r.tags.join('/')+'）':''}`;
-    $('#star-t').value=r.title||'';
-    $('#star-a').value=r.done||'';
-    $('#star-r').value=r.issue?`问题：${r.issue}${r.measure?'；处理：'+r.measure:''}（结果数据待补充）`:'（请补充量化结果）';
-    $('#star-title').value=(r.title||'').slice(0,40);
-    $('#star-tags').value=(r.tags||[]).join(',');
-    $('#star-preview').textContent=starText(starData());
-    toast('已从真实记录载入，请核对并补充结果');
+    const ids=[...document.querySelectorAll('.star-pick:checked')].map(e=>e.value);
+    if(!ids.length){toast('请至少勾选一条记录');return}
+    const recs=db().records.filter(r=>ids.includes(r.id));
+    const pj=($('#star-proj')||{}).value||window.__starProj||'';
+    starFill(starBuild(pj,recs));
+    toast(`已聚合 ${recs.length} 条记录并生成 STAR`);
   });
-  on('v22-p5-star-clear',()=>{['s','t','a','r','title','tags'].forEach(k=>{const e=$('#star-'+k);if(e)e.value=''});$('#star-preview').textContent='（已清空）'});
+  on('v22-p5-star-clear',()=>{['s','t','a','r','method','evidence','title','tags'].forEach(k=>{const e=$('#star-'+k);if(e)e.value=''});$('#star-preview').textContent='（已清空）'});
   on('v22-p5-star-preview',()=>{$('#star-preview').textContent=starText(starData())});
   on('v22-p5-star-save',()=>{
     const x=starData();
-    if(!x.title.trim()&&!x.a.trim()){toast('请至少填写标题或行动内容');return}
-    const srcRecId=($('#star-rec')||{}).value||'';
-    const rec={id:uid('AC'),title:x.title.trim()||x.t.slice(0,40)||'成果卡',summary:starText(x),star:x,tags:x.tags.split(/[,，、]/).map(s=>s.trim()).filter(Boolean),public:false,date:T(),createdAt:new Date().toISOString(),source:'STAR提炼',recordId:srcRecId};
-    if(srcRecId){const r=(db().records||[]).find(y=>y.id===srcRecId);if(r)rec.sourceRecord={id:r.id,date:r.date,title:r.title}}
+    if(!x.title.trim()&&!x.a.trim()){toast('请先点「智能聚合」或填写内容');return}
+    const recs=(db().records||[]).filter(r=>x.ids.includes(r.id));
+    const rec={id:uid('AC'),title:x.title.trim()||x.t.slice(0,40)||'成果卡',summary:starText(x),
+      star:{s:x.s,t:x.t,a:x.a,r:x.r,title:x.title,tags:x.tags,method:x.method,evidence:x.evidence},
+      tags:x.tags.split(/[,，、]/).map(s=>s.trim()).filter(Boolean),public:false,date:T(),createdAt:new Date().toISOString(),
+      source:'STAR提炼',scenario:x.scenario||'项目管理',project:x.project||'',action:x.a,method:x.method,result:x.r,
+      evidence:x.evidence,sourceIds:recs.map(r=>r.id).join(','),recordIds:recs.map(r=>r.id),
+      sourceRecords:recs.map(r=>({id:r.id,date:r.date,title:r.title}))};
     S().ensure().achievementCards.unshift(rec);
     S().logOp({source:'STAR提炼',action:'生成成果卡',entityType:'成果卡',entityId:rec.id,before:null,after:clone(rec),summary:rec.title});
-    save();toast('成果卡已保存（私密）');N().navigate('achievements')});
+    save();toast(`成果卡已保存（关联 ${recs.length} 条记录）`);N().navigate('achievements')});
 
   /* ============================================================
    * 三、项目附件
