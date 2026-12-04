@@ -73,14 +73,15 @@
 
   /* ---------- 写盘（防抖 + 配额兜底） ---------- */
   function flush() {
-    if (!cache) return;
+    if (!cache) return Promise.resolve(false);
     var payload = {
       id: WS_ID, data: cache, updated_at: nowISO(),
       meta: { workspace_id: meta.workspace_id, user_id: null, visibility: 'private', created_at: meta.created_at, schema: SCHEMA }
     };
-    idbPut('ws', payload).catch(function (e) {
+    return idbPut('ws', payload).catch(function (e) {
       // IDB 写失败：退回 localStorage 并提示
       if (!lsSet(LS_KEY, JSON.stringify(cache))) notifyQuota();
+      return false;
     });
   }
   function saveSync(raw) {
@@ -175,6 +176,7 @@
   }
 
   /* ---------- 启动后：隐私面板、AI 说明、本地生成、PWA ---------- */
+  var barClosed = false, guardTimer = null;
   function afterBoot() {
     setTimeout(function () {
       injectUI();
@@ -182,6 +184,17 @@
       injectLocalGenButtons();
       aiNotice();
       registerSW();
+      // 业务层会整体重写 body.innerHTML，重写后把本地数据入口补回来
+      try {
+        new MutationObserver(function () {
+          if (guardTimer) return;
+          guardTimer = setTimeout(function () {
+            guardTimer = null;
+            if (!document.getElementById('v25Fab')) injectUI();
+            if (!barClosed && !document.getElementById('v25AiBar')) aiNotice();
+          }, 120);
+        }).observe(document.body, { childList: true });
+      } catch (e) {}
     }, 400);
     window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; });
   }
@@ -202,7 +215,7 @@
       '<span class="v25-ai-acts"><button id="v25GenDaily">本地生成日报</button><button id="v25GenWeekly">本地生成周报</button><button id="v25AiClose">收起</button></span>';
     document.body.appendChild(bar);
     document.body.classList.add('v25-aibar');
-    document.getElementById('v25AiClose').onclick = function () { bar.remove(); document.body.classList.remove('v25-aibar'); };
+    document.getElementById('v25AiClose').onclick = function () { barClosed = true; bar.remove(); document.body.classList.remove('v25-aibar'); };
     document.getElementById('v25GenDaily').onclick = function () { localDraft('daily'); };
     document.getElementById('v25GenWeekly').onclick = function () { localDraft('weekly'); };
   }
@@ -432,8 +445,7 @@
         cache.meta = cache.meta || {};
         cache.meta.workspace_id = meta.workspace_id;
         cache.meta.updated_at = nowISO();
-        flush();
-        writeVault(pack.attachments || []).then(function (n) {
+        Promise.resolve(flush()).then(function () { return writeVault(pack.attachments || []); }).then(function (n) {
           alert('恢复完成：' + ((cache.records || []).length) + ' 条记录，' + n + ' 个附件已写回。页面会重新加载。');
           location.reload();
         });
@@ -468,8 +480,8 @@
     d.achievementCards.unshift({ id: S.uid('A'), title: '示例成果卡：虚构排期可视化', scenario: '项目管理', project: '示例项目 · 虚构新品 A', summary: '演示用文本：把虚构排期做成一张甘特图。', result: '演示用文本：评审通过（虚构数据）', public: false, createdAt: nowISO() });
     d.vocab.unshift({ id: S.uid('V'), word: 'demo', meaning: '示例（虚构词条）', next: t, state: '新词', createdAt: nowISO() });
     S.save();
-    alert('已载入虚构示例数据。所有标题带「示例」前缀，便于识别和删除。');
-    location.reload();
+    var done = function () { alert('已载入虚构示例数据。所有标题带「示例」前缀，便于识别和删除。'); location.reload(); };
+    if (window.PMCLOCAL && PMCLOCAL.flush) { Promise.resolve(PMCLOCAL.flush()).then(done, done); } else setTimeout(done, 400);
   }
   function wipeAll() {
     var a = prompt('这会删除本浏览器里的全部工作台数据（记录、项目、简历、附件、英语、备份标记），且无法撤销。\n\n请输入「清空」两个字确认：');
@@ -500,5 +512,6 @@
     SCHEMA: SCHEMA, IDB_NAME: IDB_NAME
   };
 
+  window.addEventListener('pagehide', function () { try { flush(); } catch (e) {} });
   boot();
 })();
