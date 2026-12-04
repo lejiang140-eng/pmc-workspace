@@ -143,8 +143,8 @@
     const d=db(),all=(d.records||[]).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
     const projs=(d.projects||[]).slice();
     const cur=window.__starProj||'';
-    const cntOf=n=>all.filter(r=>(r.project||'')===n).length;
-    const listed=cur?all.filter(r=>(r.project||'')===cur):all;
+    const cntOf=n=>all.filter(r=>starSameProj(r.project,n)).length;
+    const listed=cur?all.filter(r=>starSameProj(r.project,cur)):all;
     return `${head('STAR成果提炼','选项目 → 自动汇总该项目全部记录 → 一键生成 STAR 与成果卡')}
     <div class="card"><h3 class="sectiontitle">① 选项目（自动汇总该项目全部记录）</h3>
       <div class="toolbar">
@@ -153,7 +153,7 @@
         <button class="primary" data-action="v22-p5-star-load">⚡ 智能聚合</button>
         <button data-action="v22-p5-star-clear">清空</button>
       </div>
-      <div class="muted">当前范围：<b>${esc(cur||'全部项目')}</b> · 共 ${listed.length} 条记录。可取消勾选不参与提炼的记录。</div>
+      <div class="muted">当前范围：<b>${esc(cur||'全部项目')}</b> · 共 ${listed.length} 条记录。可取消勾选不参与提炼的记录。</div>${cur&&!listed.length?'<div class="notice warn">这个项目下还没有绑定记录：去「工作记录」勾选 → 选择该项目 → 点「批量关联到选中记录」，再回来聚合。</div>':''}
       <div class="starpick">${listed.map(r=>`<label><input type="checkbox" class="star-pick" value="${esc(r.id)}" checked><span><b>${esc(r.date||'')}</b> ${esc(r.title||'')}${r.project?`<span class="meta"> · ${esc(r.project)}</span>`:''}</span></label>`).join('')||'<div class="muted">暂无工作记录，请先在「工作记录」里新增。</div>'}</div>
     </div>
     <div class="reportgrid">
@@ -184,8 +184,9 @@
   function starGrab(desc,label){const m=String(desc||'').match(new RegExp('(?:^|[\\n，,；;。\\s])'+label+'\\s*[：:]\\s*([^\\n。；;]+)'));return m?starClean(m[1]):''}
   function starVerbs(text){const vs=['搭建','上线','部署','重构','改造','设计','实现','开发','优化','验收','测试','迁移','整合','落地','发布','复盘','规划'];return vs.filter(v=>text.includes(v))}
   function starTools(text){const ts=['原生 JS','JavaScript','TypeScript','IndexedDB','GitHub Pages','HTML','CSS','PWA','Service Worker','Excel','Python','Figma','Vue','React'];return ts.filter(t=>text.includes(t))}
+  function starSameProj(a,b){const n=s=>String(s||'').replace(/[\s｜|·\-—_\/\\,，。:：;；()（）\[\]【】]/g,'').toLowerCase();const x=n(a),y=n(b);if(!x||!y)return false;return x===y||x.includes(y)||y.includes(x)}
   function starBuild(prjName,recs){
-    const d=db(),prj=(d.projects||[]).find(p=>p.name===prjName)||null,desc=prj?(prj.description||''):'';
+    const d=db(),prj=(d.projects||[]).find(p=>starSameProj(p.name,prjName))||null,desc=prj?(prj.description||''):'';
     const dates=recs.map(r=>r.date).filter(Boolean).sort();
     const span=dates.length?(dates[0]===dates[dates.length-1]?dates[0]:dates[0]+' ~ '+dates[dates.length-1]):'';
     const total=recs.length,type=prj?[prj.brand,prj.category,prj.stage].filter(Boolean).join(' · '):'';
