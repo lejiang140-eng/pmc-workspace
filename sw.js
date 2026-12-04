@@ -1,5 +1,5 @@
 /* PMC 工作台免费公开版 · Service Worker（只缓存本站静态文件，不碰任何用户数据） */
-const CACHE = 'pmc-share-v3.1.2';
+const CACHE = 'pmc-share-v3.1.3';
 const SHELL = [
   './', 'index.html', 'privacy.html', 'manifest.webmanifest', 'icon.svg',
   'v25-share.css', 'v24-tokens.css', 'v24-ui.css', 'wb/style.css',
