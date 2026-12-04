@@ -103,6 +103,7 @@
   }
 
   async function health() {
+    if (!base()) return { ok: false, code: 'off', message: '未配置图片识别代理（默认关闭）' };
     try {
       const r = await jfetch(base() + '/health', { method: 'GET' }, 6000);
       if (r.status === 200 && r.data && r.data.ok) return { ok: true, ...r.data };
@@ -352,8 +353,8 @@
     wrap.innerHTML = cardHTML();
     be.parentNode.insertBefore(wrap.firstElementChild, be.nextSibling);
     bindCard();
-    /* 顺带检测一次代理，卡片上直接显示状态 */
-    health().then(h => {
+    /* 只有真的开了图片识别才去探活，默认关闭时不发任何请求 */
+    if (enabled()) health().then(h => {
       window.__visionHealth = { ok: h.ok, at: Date.now() };
       const badge = document.getElementById('pv-badge');
       if (badge && h.ok) { badge.textContent = '代理已连上'; badge.className = 'badge ok'; }
