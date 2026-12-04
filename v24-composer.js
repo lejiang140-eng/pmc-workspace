@@ -49,7 +49,7 @@
       <div class="cc-status" id="ccStatus" style="display:none"></div>
       <div class="cc-bar">
         <button class="cc-tool" id="ccFile" title="添加附件（Word/Excel/PDF 等）">📎<span class="lbl"> 附件</span></button>
-        <button class="cc-tool" id="ccImg" title="添加图片（可识别截图中的文字与表格）">🖼<span class="lbl"> 图片</span></button>
+        <button class="cc-tool" id="ccImg" title="添加图片（仅保存在本机附件库，不上传）">🖼<span class="lbl"> 图片</span></button>
         <button class="cc-tool" id="ccVoice" title="语音输入（浏览器支持时）">🎙<span class="lbl"> 语音</span></button>
         <div class="cc-modelwrap">
           <button class="cc-tool" id="ccModel" title="查看/设置模型">⚙️<span class="lbl"> <span id="ccModelName">模型</span></span></button>
@@ -391,17 +391,9 @@
       if(rm!=null){state.imgs.splice(+rm,1);paintAttach()}
       if(rf!=null){state.files.splice(+rf,1);paintAttach()}
     });
-    /* 语音 */
+    /* 语音（免费公开版：不调用任何在线语音服务，避免不可控的第三方额度） */
     ID('ccVoice').addEventListener('click',()=>{
-      const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-      if(!SR){setStatus('当前浏览器不支持语音输入，可改用手机输入法语音');return}
-      const r=new SR();r.lang='zh-CN';r.interimResults=true;r.continuous=false;
-      const base=ta.value;
-      ID('ccVoice').classList.add('on');setStatus('正在听…说完会自动填入',false);
-      r.onresult=ev=>{let t='';for(let i=0;i<ev.results.length;i++)t+=ev.results[i][0].transcript;ta.value=(base?base+' ':'')+t;grow()};
-      r.onerror=()=>{setStatus('语音识别出错或未授权麦克风')};
-      r.onend=()=>{ID('ccVoice').classList.remove('on');setStatus('')};
-      try{r.start()}catch(e){setStatus('无法启动语音识别：'+e.message)}
+      setStatus('免费公开版不启用在线语音识别（第三方免费额度无法保证）。请用手机或系统输入法的「语音转文字」，把文字粘贴进来即可。',false);
     });
     /* 模型弹层 */
     ID('ccModel').addEventListener('click',e=>{e.stopPropagation();ID('ccPop').classList.toggle('open')});

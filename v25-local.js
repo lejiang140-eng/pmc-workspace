@@ -197,10 +197,12 @@
     if (document.getElementById('v25AiBar')) return;
     var bar = document.createElement('div');
     bar.id = 'v25AiBar';
-    bar.innerHTML = '<span>ℹ️ <b>AI 增强未启用</b>（免费版不含任何付费模型）——记录、项目、成果卡、简历、英语、日报周报、备份导入导出<b>全部可用</b>，不收任何费用。</span>' +
+    bar.innerHTML = '<span class="v25-ai-long">ℹ️ <b>AI 增强未启用</b>（免费版不含任何付费模型）——记录、项目、成果卡、简历、英语、日报周报、备份导入导出<b>全部可用</b>，不收任何费用。</span>' +
+      '<span class="v25-ai-short">ℹ️ <b>AI 增强未启用</b>（零付费）· 基础功能全部可用</span>' +
       '<span class="v25-ai-acts"><button id="v25GenDaily">本地生成日报</button><button id="v25GenWeekly">本地生成周报</button><button id="v25AiClose">收起</button></span>';
     document.body.appendChild(bar);
-    document.getElementById('v25AiClose').onclick = function () { bar.remove(); };
+    document.body.classList.add('v25-aibar');
+    document.getElementById('v25AiClose').onclick = function () { bar.remove(); document.body.classList.remove('v25-aibar'); };
     document.getElementById('v25GenDaily').onclick = function () { localDraft('daily'); };
     document.getElementById('v25GenWeekly').onclick = function () { localDraft('weekly'); };
   }
@@ -288,7 +290,7 @@
       '<div class="v25-pb">',
       '<div class="v25-note">你的工作记录、项目、简历、附件、英语数据<b>只保存在这台设备的这个浏览器</b>，不会上传到任何服务器，也不会被其他访问者看到。换设备或换浏览器时，请用备份文件迁移。</div>',
       '<div class="v25-kv"><span>本机工作区</span><code id="v25Ws">-</code></div>',
-      '<div class="v25-kv"><span>本地占用</span><code id="v25Usage">统计中…</code></div>',
+      '<div class="v25-kv"><span>本地占用（含离线缓存）</span><code id="v25Usage">统计中…</code></div>',
       '<div class="v25-grp">',
       '<button id="v25Backup" class="primary">⬇️ 立即备份（含附件）</button>',
       '<button id="v25Restore">⬆️ 从备份恢复</button>',

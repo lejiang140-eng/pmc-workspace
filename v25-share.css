@@ -29,9 +29,16 @@
 .v25-link:hover{text-decoration:underline}
 .v25-panel .t{color:#7a879b;font-size:12px;margin-top:12px;line-height:1.6}
 
+/* 免费版：不展示模型配置入口（不调用任何付费模型） */
+#ccModel,#ccPop{display:none!important}
+
 /* AI 未启用提示条 */
 #v25AiBar{position:fixed;left:0;right:0;bottom:0;z-index:8800;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px 14px;background:rgba(244,248,255,.96);border-top:1px solid #dce8fb;color:#3a4a63;font:12.5px/1.5 system-ui,sans-serif;backdrop-filter:blur(6px)}
 #v25AiBar b{color:#1d4ed8}
+.v25-ai-short{display:none}
+body.v25-aibar #v25Fab{bottom:calc(48px + env(safe-area-inset-bottom,0px))}
+body.v25-aibar .v25-panel{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+body.v25-aibar #main{padding-bottom:44px}
 .v25-ai-acts{display:flex;gap:6px}
 .v25-ai-acts button{padding:4px 10px;border-radius:8px;border:1px solid #c9dbf5;background:#fff;color:#2e6be6;font:600 12px/1 inherit;cursor:pointer}
 .v25-ai-acts button:hover{background:#eef4ff}
@@ -54,7 +61,13 @@
 @media (max-width:720px){
   #v25Fab{bottom:calc(64px + env(safe-area-inset-bottom,0px));left:12px;padding:7px 10px}
   .v25-panel{bottom:calc(112px + env(safe-area-inset-bottom,0px));left:12px;width:calc(100vw - 24px);max-height:66vh}
-  #v25AiBar{bottom:calc(56px + env(safe-area-inset-bottom,0px));font-size:12px;padding:6px 10px}
+  #v25AiBar{bottom:calc(56px + env(safe-area-inset-bottom,0px));font-size:12px;padding:6px 10px;gap:6px}
+  .v25-ai-long{display:none}
+  .v25-ai-short{display:inline}
+  body.v25-aibar #v25Fab{bottom:calc(136px + env(safe-area-inset-bottom,0px))}
+  body.v25-aibar .v25-panel{bottom:calc(154px + env(safe-area-inset-bottom,0px));max-height:60vh}
+  body.v25-aibar #main{padding-bottom:140px}
+  .v25-ai-acts button{padding:3px 8px;font-size:11.5px}
 }
 
 /* 修复：窄屏单列网格被长内容撑宽（导致横向滚动） */
