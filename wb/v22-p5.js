@@ -142,13 +142,14 @@
   R('v22-star','成果与能力管理','STAR成果提炼',()=>{
     const d=db(),all=(d.records||[]).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
     const projs=(d.projects||[]).slice();
-    const cur=window.__starProj||'';
     const cntOf=n=>all.filter(r=>starSameProj(r.project,n)).length;
+    const cur=(()=>{if(window.__starProj!==undefined)return window.__starProj;const top=projs.map(p=>({n:p.name,c:cntOf(p.name)})).sort((a,b)=>b.c-a.c)[0];return top&&top.c>0?top.n:''})();
     const listed=cur?all.filter(r=>starSameProj(r.project,cur)):all;
+    const pre=listed.length?starBuild(cur,listed):null;
     return `${head('STAR成果提炼','选项目 → 自动汇总该项目全部记录 → 一键生成 STAR 与成果卡')}
     <div class="card"><h3 class="sectiontitle">① 选项目（自动汇总该项目全部记录）</h3>
       <div class="toolbar">
-        <select id="star-proj" style="max-width:340px"><option value="">全部项目（${all.length} 条）</option>${projs.map(p=>`<option value="${esc(p.name)}" ${p.name===cur?'selected':''}>${esc(p.name)}（${cntOf(p.name)} 条）</option>`).join('')}</select>
+        <select id="star-proj" style="max-width:340px"><option value="">全部项目（${all.length} 条）</option>${projs.map(p=>`<option value="${esc(p.name)}" ${starSameProj(p.name,cur)?'selected':''}>${esc(p.name)}（${cntOf(p.name)} 条）</option>`).join('')}</select>
         <button data-action="v22-p5-star-proj">切换项目</button>
         <button class="primary" data-action="v22-p5-star-load">⚡ 智能聚合</button>
         <button data-action="v22-p5-star-clear">清空</button>
@@ -158,19 +159,19 @@
     </div>
     <div class="reportgrid">
       <div class="card"><h3 class="sectiontitle">② STAR 四要素（自动生成，可修改）</h3>
-        <div class="field"><label>S 情境（背景/项目/时间）</label><textarea id="star-s" rows="3"></textarea></div>
-        <div class="field"><label>T 任务（目标/职责）</label><textarea id="star-t" rows="3"></textarea></div>
-        <div class="field"><label>A 行动（具体做法，自动分条）</label><textarea id="star-a" rows="5"></textarea></div>
-        <div class="field"><label>R 结果（只写可核实的数据）</label><textarea id="star-r" rows="4"></textarea></div>
-        <div class="field"><label>方法/工具（写入成果卡）</label><textarea id="star-method" rows="2"></textarea></div>
-        <div class="field"><label>证据（记录日期与标题，写入成果卡）</label><textarea id="star-evidence" rows="2"></textarea></div>
+        <div class="field"><label>S 情境（背景/项目/时间）</label><textarea id="star-s" rows="3">${esc(pre?pre.s:'')}</textarea></div>
+        <div class="field"><label>T 任务（目标/职责）</label><textarea id="star-t" rows="3">${esc(pre?pre.t:'')}</textarea></div>
+        <div class="field"><label>A 行动（具体做法，自动分条）</label><textarea id="star-a" rows="5">${esc(pre?pre.a:'')}</textarea></div>
+        <div class="field"><label>R 结果（只写可核实的数据）</label><textarea id="star-r" rows="4">${esc(pre?pre.r:'')}</textarea></div>
+        <div class="field"><label>方法/工具（写入成果卡）</label><textarea id="star-method" rows="2">${esc(pre?pre.method:'')}</textarea></div>
+        <div class="field"><label>证据（记录日期与标题，写入成果卡）</label><textarea id="star-evidence" rows="2">${esc(pre?pre.evidence:'')}</textarea></div>
       </div>
       <div class="card"><h3 class="sectiontitle">③ 成果卡预览</h3>
-        <div class="field"><label>成果标题</label><input id="star-title" placeholder="例如：PMC个人智能工作台｜搭建、上线"></div>
-        <div class="field"><label>标签</label><input id="star-tags" placeholder="用逗号分隔"></div>
-        <div class="field"><label>简历模板场景</label><select id="star-scenario"><option>项目管理</option><option>PMC新品计划</option><option>供应链分析</option><option>销售支持</option></select></div>
-        <div class="field"><label>归属项目</label><select id="star-proj-save"><option value="">不关联</option>${projs.map(p=>`<option value="${esc(p.name)}" ${p.name===cur?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>
-        <pre id="star-preview" class="promptpre">（点「智能聚合」后在此预览）</pre>
+        <div class="field"><label>成果标题</label><input id="star-title" value="${esc(pre?pre.title:'')}" placeholder="例如：PMC个人智能工作台｜搭建、上线"></div>
+        <div class="field"><label>标签</label><input id="star-tags" value="${esc(pre?pre.tags:'')}" placeholder="用逗号分隔"></div>
+        <div class="field"><label>简历模板场景</label><select id="star-scenario">${['项目管理','PMC新品计划','供应链分析','销售支持'].map(o=>`<option ${pre&&pre.scenario===o?'selected':''}>${o}</option>`).join('')}</select></div>
+        <div class="field"><label>归属项目</label><select id="star-proj-save"><option value="">不关联</option>${projs.map(p=>`<option value="${esc(p.name)}" ${starSameProj(p.name,cur)?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>
+        <pre id="star-preview" class="promptpre">${esc(pre?starText(pre):'（点「智能聚合」后在此预览）')}</pre>
         <div class="toolbar"><button class="primary" data-action="v22-p5-star-save">💾 保存为成果卡（私密）</button><button data-action="v22-p5-star-preview">刷新预览</button></div>
         <div class="muted">保存后自动带入项目、行动、方法、结果、证据，不再出现「未关联 / 空字段」。</div>
       </div>
@@ -201,7 +202,7 @@
     const a=bullets.map((x,i)=>`${i+1}) ${x}`).join('\n');
     const allText=recs.map(r=>[r.title,r.done,r.learn,r.issue].filter(Boolean).join(' ')).join(' ');
     const numHits=[];
-    recs.forEach(r=>starSents([r.done,r.issue,r.learn].filter(Boolean).join('\n')).forEach(sn=>{
+    recs.forEach(r=>starSents([r.done,r.issue].filter(Boolean).join('\n')).forEach(sn=>{
       if(/\d+(?:\.\d+)?\s*(?:%|％|个|项|条|件|套|天|人|次|倍|万|台|款)/.test(sn)&&/(提升|降低|缩短|节省|覆盖|完成|达到|闭环|上线|交付|减少|压缩|通过)/.test(sn))numHits.push(starClamp(sn,48));
     }));
     const closed=ms.filter(m=>m.status==='已闭环').length;

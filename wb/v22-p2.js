@@ -175,20 +175,30 @@
   function genDaily(date){
     const {m,recs,openMs,plans}=dailySource(date);
     if(!m&&!recs.length)return {p1:'',p2:'',p3:'',warn:`${date} 没有录入任何素材或工作记录，日报内容保持空白。请先到「每日素材录入」或「工作记录」补录。`};
+    const sents=t=>String(t||'').split(/[\n。；;]+/).map(s=>s.replace(/^\s*[\-·•]\s*/,'').trim()).filter(s=>s.length>=4);
     const p1=[
       ...recs.map(r=>`· ${r.title||'工作记录'}：${r.done||r.content||'（未填写完成情况）'}`),
       m&&m.work?`· ${m.work}`:''
     ].filter(Boolean).join('\n');
+    const issueHits=[];
+    recs.forEach(r=>{
+      if(r.issue)issueHits.push(`· ${r.title||'记录'}：${r.issue}${r.reason?'｜原因：'+r.reason:''}${r.measure?'｜措施：'+r.measure:''}${r.status?'｜状态：'+r.status:''}`);
+      sents(r.done).filter(s=>/(问题|修复|异常|失败|卡点|兼容|回退|报错|崩溃|风险|延迟|缺料|阻塞|返工)/.test(s)).slice(0,2).forEach(s=>issueHits.push(`· ${r.title||'记录'}：${s}`));
+    });
     const p2=[
-      ...recs.filter(r=>r.issue).map(r=>`· ${r.title||'记录'}：${r.issue}${r.reason?'｜原因：'+r.reason:''}${r.measure?'｜措施：'+r.measure:''}${r.status?'｜状态：'+r.status:''}`),
+      ...issueHits.slice(0,6),
       ...openMs.filter(x=>x.due&&x.due<=date).map(x=>`· 节点「${x.title||x.model||x.id}」${x.due<date?'已逾期':'今日到期'}（${x.due}）${x.gap?'，缺口：'+x.gap:''}`)
-    ].filter(Boolean).join('\n');
+    ].filter(Boolean).join('\n')||'· 今日未记录明确问题；待确认：影响进度的事项、待确认信息与处理进展（草稿，可修改）。';
+    const nextHits=[];
+    recs.forEach(r=>sents([r.learn,r.issue,r.done].filter(Boolean).join('\n')).filter(s=>/(下一步|后续|明天|明日|待完成|计划|将继续|需要|准备)/.test(s)).slice(0,2).forEach(s=>nextHits.push(`· ${r.title||'记录'}：${s}`)));
+    const projNames=[...new Set(recs.map(r=>r.project).filter(Boolean))];
     const p3=[
       ...plans.filter(x=>!x.due||x.due>=date).slice(0,5).map(x=>`· 推进「${x.name}」${x.due?'（计划 '+x.due+' 前完成）':''}`),
       ...openMs.filter(x=>!x.due||x.due>date).slice(0,5).map(x=>`· 跟进节点「${x.title||x.model||x.id}」${x.due?'（'+x.due+'）':''}`),
+      ...nextHits.slice(0,3),
       m&&m.insight?`· 沉淀：${m.insight}`:''
-    ].filter(Boolean).join('\n');
-    return {p1,p2,p3,note:`依据 ${recs.length} 条工作记录、${m?'1 条当日素材':'0 条当日素材'}、${openMs.length} 个未闭环节点生成，可人工修改。`};
+    ].filter(Boolean).join('\n')||(projNames.length?`· 推进「${projNames[0]}」：按今日结果补充待办并复查（草稿，可修改）。`:'· 明日优先：补齐今日记录中的问题与下一步计划（草稿，可修改）。');
+    return {p1,p2,p3,note:`依据 ${recs.length} 条工作记录、${m?'1 条当日素材':'0 条当日素材'}、${openMs.length} 个未闭环节点生成；第二、三部分优先取用记录原文，取不到时给草稿，可人工修改。`};
   }
   function dailyReportText(){
     return `【一、今日工作完成情况】\n${val('#dr-p1')}\n\n【二、今日问题及处理情况】\n${val('#dr-p2')}\n\n【三、下一步工作计划】\n${val('#dr-p3')}`;

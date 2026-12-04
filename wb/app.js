@@ -83,6 +83,17 @@ function recIdeaVariants(text,project){
   const v3=clauses.map((c,i)=>`${i+1}) ${c.replace(/[。；;]$/,'')}`).join('\n');
   return {title,variants:[{label:'原句整理',text:v1},{label:'按句分行',text:v2},{label:'编号条目',text:v3}]};
 }
+function recTextSents(t){return String(t||'').split(/[\n。；;]+/).map(s=>s.replace(/^\s*[-·•\d\)\.]+\s*/,'').trim()).filter(s=>s.length>=4)}
+function recToolsIn(t){const ts=['GitHub Pages','IndexedDB','原生 JS','JavaScript','TypeScript','Vue','React','Python','Excel','Figma','PWA','Service Worker','API','CSV','PowerShell','Node'];return [...new Set(ts.filter(k=>String(t||'').toLowerCase().includes(k.toLowerCase())))]}
+function recDraftLearn(title,done){
+  const tools=recToolsIn([title,done].join(' ')),first=recTextSents(done)[0]||'';
+  return `复盘「${title||'本次工作'}」：${tools.length?'本次主要用到 '+tools.join('、')+'；':''}${first?'完成情况：'+first.replace(/。$/,'')+'；':''}可复用的点是先明确目标与验收口径，再分步执行并留下记录。`;
+}
+function recDraftIssue(done,title){
+  const hits=recTextSents(done).filter(s=>/(问题|修复|异常|失败|卡点|兼容|回退|报错|崩溃|风险|延迟|缺料|阻塞|返工)/.test(s));
+  if(hits.length)return `处理：${hits.slice(0,2).join('；')}。后续关注同类场景是否复现。`;
+  return `今日未出现明显卡点；待确认：${title||'本项工作'} 的验收口径与后续排期。`;
+}
 function batchRecordProject(){
   const ids=[...document.querySelectorAll('.rec-pick:checked')].map(c=>c.value);
   const pj=(document.getElementById('recBatchProject')||{}).value||'';
@@ -108,10 +119,19 @@ function recordForm(x){
   form.insertAdjacentHTML('afterbegin',`<div class="field full" style="background:#f8faff;border:1px solid #e3e9ff;border-radius:12px;padding:12px">
     <label>✨ 一句话事项（自动优化成摘要 + 完成工作，可再改）</label>
     <textarea id="recIdea" rows="2" placeholder="例：改成纯静态版本部署到 GitHub Pages，公开免注册访问，做了全量验收"></textarea>
-    <div class="toolbar" style="margin-top:8px"><button type="button" class="primary" id="recIdeaGo">优化文案</button><span class="muted">只重写你写的内容，不编数据</span></div>
+    <div class="toolbar" style="margin-top:8px"><button type="button" class="primary" id="recIdeaGo">优化文案</button><button type="button" id="recFillBlank">补全空白项</button><span class="muted">只基于你写的内容整理，不编数据</span></div>
     <div id="recIdeaOut"></div>
   </div>`);
   const grab=k=>form.querySelector(`[name=${k}]`);
+  const fillBlank=()=>{
+    const title=grab('title').value.trim(),done=grab('done').value.trim();
+    let n=0;
+    if(!grab('learn').value.trim()&&(done||title)){grab('learn').value=recDraftLearn(title,done);n++}
+    if(!grab('issue').value.trim()&&(done||title)){grab('issue').value=recDraftIssue(done,title);n++}
+    return n;
+  };
+  fillBlank();
+  form.querySelector('#recFillBlank').onclick=()=>{const n=fillBlank();toast(n?`已补全 ${n} 个空白项，可直接修改`:'没有需要补全的空白项')};
   form.querySelector('#recIdeaGo').onclick=()=>{
     const r=recIdeaVariants(form.querySelector('#recIdea').value,grab('project').value==='（未关联）'?'':grab('project').value);
     const out=form.querySelector('#recIdeaOut');
@@ -150,7 +170,14 @@ function genProjectFromRecords(){
     db.projects.unshift(p);snap('项目',p,'从记录生成');save();m.remove();render();toast('项目草稿已生成，可点编辑补充');
   };
 }
-function projectForm(x){let f=[{key:'name',label:'项目名称',required:true},{key:'brand',label:'品牌/产品'},{key:'category',label:'品类'},{key:'stage',label:'项目阶段'},{key:'start',label:'项目周期'},{key:'status',label:'状态',type:'select',options:['进行中','已完成','暂停']},{key:'description',label:'背景、职责、目标、成果',type:'textarea',full:true},{key:'public',label:'公开项目',type:'checkbox'}];submitModal(x?'编辑项目档案':'新建项目档案',f,x||{status:'进行中',public:false},v=>{v.id=x?.id||id();v.public=!!v.public;if(x){Object.assign(x,v);snap('项目',x,'编辑')}else db.projects.unshift(v);save()})}
+function projectDraftDesc(v){
+  const name=v.name||'本项目',kind=v.category||v.brand||'个人项目';
+  return `背景：${name} 属于${kind}方向的项目${v.stage?'，当前阶段为「'+v.stage+'」':''}${v.start?'，周期 '+v.start:''}。`+
+    `\n职责：负责需求梳理、方案设计、执行推进与验收复盘。`+
+    `\n目标：按阶段推进关键节点，形成可核实的产出与记录。`+
+    `\n成果：待补充（阶段完成后回填可核实结果）。`;
+}
+function projectForm(x){let f=[{key:'name',label:'项目名称',required:true},{key:'brand',label:'品牌/产品'},{key:'category',label:'品类'},{key:'stage',label:'项目阶段'},{key:'start',label:'项目周期'},{key:'status',label:'状态',type:'select',options:['进行中','已完成','暂停']},{key:'description',label:'背景、职责、目标、成果',type:'textarea',full:true},{key:'public',label:'公开项目',type:'checkbox'}];submitModal(x?'编辑项目档案':'新建项目档案',f,x||{status:'进行中',public:false},v=>{v.id=x?.id||id();v.public=!!v.public;if(!v.description)v.description=projectDraftDesc(v);if(x){Object.assign(x,v);snap('项目',x,'编辑')}else db.projects.unshift(v);save()})}
 function batchProject(){if(!db.projects.length)return toast('没有项目');let m=modal({title:'批量同步项目公开状态',html:`<p>选择后，项目下关联工作记录、节点和变更将同步状态。</p><select id="batchState"><option value="true">公开</option><option value="false">私密</option></select><button class="primary" id="batchOk">同步所有项目</button>`});$('#batchOk').onclick=()=>{let p=$('#batchState').value==='true';db.projects.forEach(x=>x.public=p);db.records.forEach(x=>{if(db.projects.some(p=>p.name===x.project))x.public=p});db.milestones.forEach(x=>{if(db.projects.some(p=>p.name===x.projectName))x.public=p});db.changes.forEach(x=>{if(db.projects.some(p=>p.name===x.projectName))x.public=p});save();m.remove();render()}}
 function milestoneForm(x){let f=[{key:'projectName',label:'项目名称'},{key:'model',label:'型号/产品'},{key:'title',label:'节点',required:true},{key:'sample',label:'样品进度'},{key:'demand',label:'内销需求'},{key:'gap',label:'缺口/风险',type:'textarea',full:true},{key:'action',label:'措施',type:'textarea',full:true},{key:'due',label:'截止日期',type:'date'},{key:'status',label:'状态',type:'select',options:['待跟进','进行中','已闭环']},{key:'public',label:'公开',type:'checkbox'}];submitModal(x?'编辑跟踪节点':'新增跟踪节点',f,x||{status:'待跟进',public:false},v=>{v.id=x?.id||id();v.public=!!v.public;if(x)Object.assign(x,v);else db.milestones.unshift(v);snap('跟踪节点',v,x?'编辑':'新建');save()})}
 function changeForm(x){let f=[{key:'title',label:'变更名称',required:true},{key:'projectName',label:'关联项目'},{key:'date',label:'日期',type:'date'},{key:'source',label:'变更来源'},{key:'content',label:'变更内容',type:'textarea',full:true},{key:'impact',label:'PMC影响',type:'textarea',full:true},{key:'action',label:'对策/风险',type:'textarea',full:true},{key:'status',label:'状态',type:'select',options:['处理中','已闭环']},{key:'public',label:'公开',type:'checkbox'}];submitModal('需求变更记录',f,x||{status:'处理中',public:false},v=>{v.id=x?.id||id();v.public=!!v.public;if(x)Object.assign(x,v);else db.changes.unshift(v);snap('需求变更',v,x?'编辑':'新建');save()})}

@@ -93,7 +93,7 @@
   }
 
   function stampVersion(){
-    document.querySelectorAll('.v22-brand .ver').forEach(v=>{if(v.textContent.trim()!=='V3.3')v.textContent='V3.3'});
+    document.querySelectorAll('.v22-brand .ver').forEach(v=>{if(v.textContent.trim()!=='V3.4')v.textContent='V3.4'});
   }
 
   /* 幂等绘制：缺什么补什么，已对就不碰 */
