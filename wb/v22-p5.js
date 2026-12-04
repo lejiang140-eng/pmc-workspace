@@ -1,0 +1,344 @@
+/* ============================================================
+ * PMC 个人智能工作台 V2.2 · 阶段5 (v22-p5.js)
+ * 项目管理闭环（试产准备/物料齐套/需求订单/项目复盘/项目附件）
+ * 成果卡 STAR 提炼 · 简历版本 · 求职统计 · 错词本
+ * 原则：全部真实 CRUD（写入 db + 操作留痕 + 软删除），不做静态展示。
+ * 依赖：app.js → v22-nav.js → v22-store.js → v22-p2.js
+ * ============================================================ */
+(()=>{
+  const C=()=>window.PMC_CORE,N=()=>window.PMCV22,S=()=>window.PMCSTORE;
+  const esc=s=>S().esc(s),db=()=>S().db(),save=()=>S().save(),toast=m=>S().toast(m);
+  const uid=p=>S().uid(p),T=()=>S().TODAY(),clone=x=>S().clone(x);
+  const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
+  const head=(t,s)=>C().head(t,s);
+  const empty=t=>`<div class="empty">${esc(t)}</div>`;
+  const badge=(t,c='')=>`<span class="badge ${c}">${esc(t)}</span>`;
+  const R=(id,g,t,fn)=>N().registerPage(id,{group:g,title:t,render:fn});
+  const on=(a,fn)=>S().on(a,fn);
+  const REFRESH=()=>N().renderMain();
+  const KPI=(l,n,c,i='')=>`<div class="card kpi ${c}"><div class="label">${i} ${l}</div><div class="num">${n}</div></div>`;
+  const st={q:{},pf:{}};
+  const statusBadge=s=>{const map={'已完成':'ok','已到货':'ok','已关闭':'ok','进行中':'','未开始':'warn','风险':'bad','缺料':'bad','逾期':'bad','在途':'info','未下单':'warn','已投递':'info','面试中':'warn','已offer':'ok','已拒绝':'bad'};return badge(s,map[s]||'')};
+
+  /* ============================================================
+   * 一、通用 CRUD 引擎
+   * ============================================================ */
+  const CFG={
+    'v22-pilot':{id:'pilot',group:'项目管理',title:'试产准备管理',sub:'按项目维护试产准备事项、责任人、期限与状态；完成率自动统计',
+      coll:'pilotItems',entity:'试产事项',projectFilter:true,
+      fields:[{k:'project',l:'所属项目',t:'project',req:true},{k:'item',l:'准备事项',t:'text',req:true},{k:'owner',l:'责任人',t:'text'},
+        {k:'due',l:'完成期限',t:'date'},{k:'status',l:'状态',t:'select',opts:['未开始','进行中','已完成','风险']},{k:'note',l:'备注',t:'textarea'}],
+      cols:[{k:'item',l:'准备事项'},{k:'owner',l:'责任人'},{k:'due',l:'期限'},{k:'status',l:'状态',badge:true},{k:'project',l:'项目'}],
+      summary:arr=>{const done=arr.filter(x=>x.status==='已完成').length,risk=arr.filter(x=>x.status==='风险').length,doing=arr.filter(x=>x.status==='进行中').length;
+        return KPI('准备事项',arr.length,'c-blue','🧰')+KPI('已完成',done,'c-green','✅')+KPI('进行中',doing,'c-teal','🔄')+KPI('风险',risk,'c-red','⚠️')}},
+    'v22-materialready':{id:'matready',group:'项目管理',title:'物料齐套管理',sub:'按项目维护物料需求、到料数量与齐套状态；齐套率自动计算',
+      coll:'materialReady',entity:'齐套项',projectFilter:true,
+      fields:[{k:'project',l:'所属项目',t:'project',req:true},{k:'material',l:'物料名称/编码',t:'text',req:true},{k:'needQty',l:'需求数量',t:'number'},
+        {k:'arrivedQty',l:'已到数量',t:'number'},{k:'due',l:'需求日期',t:'date'},{k:'status',l:'状态',t:'select',opts:['未下单','在途','已到货','缺料']},{k:'note',l:'备注',t:'textarea'}],
+      cols:[{k:'material',l:'物料'},{k:'needQty',l:'需求'},{k:'arrivedQty',l:'已到'},{k:'due',l:'需求日'},{k:'status',l:'状态',badge:true},{k:'project',l:'项目'}],
+      summary:arr=>{const ok=arr.filter(x=>x.status==='已到货').length,short=arr.filter(x=>x.status==='缺料').length;
+        const rate=arr.length?Math.round(ok/arr.length*100):0;
+        return KPI('物料项',arr.length,'c-blue','📦')+KPI('齐套率',rate+'%','c-green','📈')+KPI('已到货',ok,'c-teal','✅')+KPI('缺料',short,'c-red','⚠️')}},
+    'v22-demand':{id:'demand',group:'项目管理',title:'需求与订单跟踪',sub:'维护客户需求与订单交付节点，逾期自动标红',
+      coll:'demands',entity:'需求',projectFilter:true,
+      fields:[{k:'project',l:'关联项目',t:'project'},{k:'customer',l:'客户',t:'text'},{k:'orderNo',l:'订单号',t:'text'},
+        {k:'qty',l:'数量',t:'number'},{k:'due',l:'交付日期',t:'date'},{k:'status',l:'状态',t:'select',opts:['待确认','已排产','生产中','已交付','逾期']},{k:'note',l:'备注',t:'textarea'}],
+      cols:[{k:'orderNo',l:'订单号'},{k:'customer',l:'客户'},{k:'qty',l:'数量'},{k:'due',l:'交付日'},{k:'status',l:'状态',badge:true},{k:'project',l:'项目'}],
+      summary:arr=>{const late=arr.filter(x=>x.status==='逾期'||(x.due&&x.due<T()&&x.status!=='已交付')).length;
+        return KPI('订单/需求',arr.length,'c-blue','📋')+KPI('总数量',arr.reduce((a,x)=>a+(+x.qty||0),0),'c-teal','🔢')+KPI('已交付',arr.filter(x=>x.status==='已交付').length,'c-green','✅')+KPI('逾期',late,'c-red','⚠️')}},
+    'v22-retro':{id:'retro',group:'项目管理',title:'项目复盘',sub:'目标 → 结果 → 差距 → 原因 → 改进；复盘结论可沉淀为 SOP',
+      coll:'retros',entity:'复盘',projectFilter:true,
+      fields:[{k:'project',l:'项目',t:'project',req:true},{k:'date',l:'复盘日期',t:'date'},{k:'goal',l:'原定目标',t:'textarea'},
+        {k:'result',l:'实际结果',t:'textarea'},{k:'gap',l:'差距',t:'textarea'},{k:'reason',l:'原因分析',t:'textarea'},
+        {k:'action',l:'改进措施',t:'textarea'},{k:'lesson',l:'可复用经验',t:'textarea'}],
+      cols:[{k:'date',l:'日期'},{k:'project',l:'项目'},{k:'goal',l:'目标'},{k:'gap',l:'差距'},{k:'action',l:'改进措施'}],
+      summary:arr=>KPI('复盘次数',arr.length,'c-purple','🔍')+KPI('覆盖项目',new Set(arr.map(x=>x.project).filter(Boolean)).size,'c-blue','📁')+KPI('改进措施',arr.filter(x=>x.action).length,'c-green','🛠️')+KPI('可复用经验',arr.filter(x=>x.lesson).length,'c-teal','💡')}
+  };
+  function cell(c,r){
+    const v=r[c.k];
+    if(c.badge&&v)return statusBadge(v);
+    if(v===undefined||v===null||v==='')return '<span class="muted">—</span>';
+    const s=String(v);
+    return esc(s.length>60?s.slice(0,60)+'…':s);
+  }
+  function tableHTML(cfg){
+    const arr=(db()[cfg.coll]||[]).slice().sort((a,b)=>String(b.date||b.due||'').localeCompare(String(a.date||a.due||'')));
+    return `<div class="tablewrap keep"><table><thead><tr>${cfg.cols.map(c=>`<th>${esc(c.l)}</th>`).join('')}<th>操作</th></tr></thead><tbody>
+    ${arr.map(r=>`<tr data-p5row data-proj="${esc(r.project||r.projectName||'')}" data-txt="${esc((JSON.stringify(r)||'').toLowerCase().slice(0,400))}">
+      ${cfg.cols.map(c=>`<td>${cell(c,r)}</td>`).join('')}
+      <td class="nowrap"><button class="small" data-action="v22-p5-edit" data-id="${cfg.id}::${esc(r.id)}">编辑</button>
+      <button class="small danger" data-action="v22-p5-del" data-id="${cfg.id}::${esc(r.id)}">删除</button></td></tr>`).join('')
+      ||`<tr><td colspan="${cfg.cols.length+1}">${empty('暂无记录，点「＋ 新增」开始')}</td></tr>`}
+    </tbody></table></div>`;
+  }
+  function crudPage(cfg){
+    const arr=db()[cfg.coll]||[];
+    return `${head(cfg.title,cfg.sub)}
+    <div class="cards">${cfg.summary?cfg.summary(arr):''}</div>
+    <div class="card"><div class="toolbar">
+      <button class="primary" data-action="v22-p5-new" data-id="${cfg.id}">＋ 新增</button>
+      <input id="p5q-${cfg.id}" placeholder="搜索内容…">
+      ${cfg.projectFilter?`<select id="p5pf-${cfg.id}"><option value="">全部项目</option>${(db().projects||[]).map(p=>`<option>${esc(p.name)}</option>`).join('')}</select>`:''}
+      <button data-action="v22-p5-csv" data-id="${cfg.id}">导出 CSV</button>
+      <span class="muted" id="p5cnt-${cfg.id}">共 ${arr.length} 条</span>
+    </div>${tableHTML(cfg)}</div>
+    <div class="card"><h3 class="sectiontitle">💡 使用建议</h3><ul class="tips">
+      <li>所有记录真实保存到本机数据库，并写入操作历史（可在「素材回收站 → 操作历史」撤销）。</li>
+      <li>删除为软删除，可在回收站恢复。</li>
+      <li>${cfg.id==='matready'?'齐套率 = 已到货项 / 总项数；缺料项建议同步到项目异常管理。':'与项目字段联动，可在项目总览中按项目筛选。'}</li></ul></div>`;
+  }
+  Object.keys(CFG).forEach(id=>{const c=CFG[id];R(id,c.group,c.title,()=>crudPage(c))});
+
+  /* 表单 */
+  function fieldHTML(f,v){
+    if(f.t==='textarea')return `<div class="field full"><label>${esc(f.l)}</label><textarea name="${f.k}" rows="3">${esc(v??'')}</textarea></div>`;
+    if(f.t==='select')return `<div class="field"><label>${esc(f.l)}</label><select name="${f.k}">${f.opts.map(o=>`<option ${String(v)===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
+    if(f.t==='project')return `<div class="field"><label>${esc(f.l)}</label><select name="${f.k}"><option value="">未指定</option>${(db().projects||[]).map(p=>`<option ${v===p.name?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>`;
+    return `<div class="field"><label>${esc(f.l)}</label><input name="${f.k}" type="${f.t==='number'?'number':f.t==='date'?'date':'text'}" value="${esc(v??'')}" ${f.req?'required':''}></div>`;
+  }
+  function openForm(cfg,rec){
+    const m=C().modal({title:(rec?'编辑':'新增')+cfg.title.replace(/管理|跟踪/,''),html:`<form id="p5form"><div class="formgrid">${cfg.fields.map(f=>fieldHTML(f,rec?rec[f.k]:undefined)).join('')}</div>
+      <div class="toolbar" style="margin-top:12px"><button class="primary">保存</button><button type="button" id="p5cancel">取消</button></div></form>`});
+    m.querySelector('#p5cancel').onclick=()=>m.remove();
+    m.querySelector('#p5form').onsubmit=e=>{e.preventDefault();const fd=new FormData(e.target),data={};
+      cfg.fields.forEach(f=>{let v=fd.get(f.k);if(f.t==='number')v=v===''?'':+v;data[f.k]=v});
+      const arr=db()[cfg.coll];
+      if(rec){const before=clone(rec);Object.assign(rec,data);S().logOp({source:'项目管理',action:'编辑'+cfg.entity,entityType:cfg.entity,entityId:rec.id,before,after:clone(rec),summary:String(rec[cfg.cols[0].k]||rec.id)})}
+      else{const r={id:uid(cfg.id.toUpperCase().slice(0,3)),...data,createdAt:new Date().toISOString()};arr.unshift(r);
+        S().logOp({source:'项目管理',action:'新增'+cfg.entity,entityType:cfg.entity,entityId:r.id,before:null,after:clone(r),summary:String(r[cfg.cols[0].k]||r.id)})}
+      save();m.remove();toast(cfg.entity+'已保存');REFRESH()};
+  }
+  on('v22-p5-new',id=>{const key=Object.keys(CFG).find(k=>CFG[k].id===id);if(!key)return;openForm(CFG[key],null)});
+  on('v22-p5-edit',v=>{const [cid,rid]=String(v).split('::');const key=Object.keys(CFG).find(k=>CFG[k].id===cid);if(!key)return;
+    const cfg=CFG[key],rec=(db()[cfg.coll]||[]).find(x=>x.id===rid);if(rec)openForm(cfg,rec)});
+  on('v22-p5-del',v=>{const [cid,rid]=String(v).split('::');const key=Object.keys(CFG).find(k=>CFG[k].id===cid);if(!key)return;
+    const cfg=CFG[key],rec=(db()[cfg.coll]||[]).find(x=>x.id===rid);if(!rec)return;
+    if(!confirm(`删除这条${cfg.entity}记录？将移入回收站，可恢复。`))return;
+    const r=S().softDelete(cfg.entity,rid,'项目管理删除');toast(r.msg);REFRESH()});
+  on('v22-p5-csv',id=>{const key=Object.keys(CFG).find(k=>CFG[k].id===id);if(!key)return;const cfg=CFG[key];
+    S().exportCSV(cfg.title,cfg.cols.map(c=>c.l),db()[cfg.coll].map(r=>cfg.cols.map(c=>r[c.k]??'')));
+    toast('CSV 已导出')});
+  /* 搜索与项目筛选（DOM 过滤，不重渲染） */
+  document.addEventListener('input',e=>{
+    const m=e.target.id&&e.target.id.match(/^p5q-(.+)$/);if(!m)return;
+    const q=e.target.value.trim().toLowerCase();filterRows(m[1],q);
+  });
+  document.addEventListener('change',e=>{
+    const m=e.target.id&&e.target.id.match(/^p5pf-(.+)$/);if(!m)return;
+    filterRows(m[1],null,e.target.value);
+  });
+  function filterRows(cid,q,pf){
+    const cfg=Object.keys(CFG).map(k=>CFG[k]).find(c=>c.id===cid);if(!cfg)return;
+    const qq=q!==null&&q!==undefined?q:($('#p5q-'+cid)?$('#p5q-'+cid).value.trim().toLowerCase():'');
+    const pp=pf!==undefined?pf:($('#p5pf-'+cid)?$('#p5pf-'+cid).value:'');
+    let n=0;
+    $$('tr[data-p5row]').forEach(tr=>{const ok=(!qq||tr.dataset.txt.includes(qq))&&(!pp||tr.dataset.proj===pp);tr.style.display=ok?'':'none';if(ok)n++});
+    const cnt=$('#p5cnt-'+cid);if(cnt)cnt.textContent='显示 '+n+' 条';
+  }
+
+  /* ============================================================
+   * 二、STAR 成果提炼
+   * ============================================================ */
+  R('v22-star','成果与能力管理','STAR成果提炼',()=>{
+    const d=db(),recs=d.records.slice(0,50);
+    return `${head('STAR成果提炼','从真实工作记录载入情境/任务/行动，补充结果（数据）后生成成果卡草稿')}
+    <div class="card"><h3 class="sectiontitle">① 从真实记录载入</h3>
+      <div class="toolbar"><select id="star-rec" style="max-width:420px">${recs.map(r=>`<option value="${esc(r.id)}">${esc(r.date)} · ${esc(r.title)}${r.project?' · '+esc(r.project):''}</option>`).join('')||'<option value="">暂无工作记录</option>'}</select>
+      <button class="primary" data-action="v22-p5-star-load">载入到 STAR</button><button data-action="v22-p5-star-clear">清空</button></div>
+      <div class="notice">载入只做结构化填充（背景/任务/行动来自记录原文），不会自动编造结果；结果（R）请用真实数据补充。</div>
+    </div>
+    <div class="reportgrid">
+      <div class="card"><h3 class="sectiontitle">② STAR 四要素</h3>
+        <div class="field"><label>S 情境（背景/项目/时间）</label><textarea id="star-s" rows="3"></textarea></div>
+        <div class="field"><label>T 任务（目标/职责）</label><textarea id="star-t" rows="3"></textarea></div>
+        <div class="field"><label>A 行动（具体做法）</label><textarea id="star-a" rows="4"></textarea></div>
+        <div class="field"><label>R 结果（尽量量化：%、天、件）</label><textarea id="star-r" rows="4"></textarea></div>
+      </div>
+      <div class="card"><h3 class="sectiontitle">③ 成果卡预览</h3>
+        <div class="field"><label>成果标题</label><input id="star-title" placeholder="例如：BOM齐套率提升至98%"></div>
+        <div class="field"><label>标签</label><input id="star-tags" placeholder="用逗号分隔，例如：齐套,流程优化"></div>
+        <pre id="star-preview" class="promptpre">（载入或填写后在此预览）</pre>
+        <div class="toolbar"><button class="primary" data-action="v22-p5-star-save">💾 保存为成果卡（私密）</button><button data-action="v22-p5-star-preview">刷新预览</button></div>
+        <div class="muted">成果卡可在「个人成果卡」中转为公开，公开后会进入简历视图。</div>
+      </div>
+    </div>`;
+  });
+  function starData(){return {s:$('#star-s')?.value||'',t:$('#star-t')?.value||'',a:$('#star-a')?.value||'',r:$('#star-r')?.value||'',title:$('#star-title')?.value||'',tags:$('#star-tags')?.value||''}}
+  function starText(x){return `S 情境：${x.s||'—'}\nT 任务：${x.t||'—'}\nA 行动：${x.a||'—'}\nR 结果：${x.r||'—（请补充量化结果）'}`}
+  on('v22-p5-star-load',()=>{
+    const id=$('#star-rec')?.value,r=db().records.find(x=>x.id===id);
+    if(!r){toast('请先选择一条工作记录');return}
+    $('#star-s').value=`${r.date}${r.project?' · '+r.project:''}${r.tags&&r.tags.length?'（'+r.tags.join('/')+'）':''}`;
+    $('#star-t').value=r.title||'';
+    $('#star-a').value=r.done||'';
+    $('#star-r').value=r.issue?`问题：${r.issue}${r.measure?'；处理：'+r.measure:''}（结果数据待补充）`:'（请补充量化结果）';
+    $('#star-title').value=(r.title||'').slice(0,40);
+    $('#star-tags').value=(r.tags||[]).join(',');
+    $('#star-preview').textContent=starText(starData());
+    toast('已从真实记录载入，请核对并补充结果');
+  });
+  on('v22-p5-star-clear',()=>{['s','t','a','r','title','tags'].forEach(k=>{const e=$('#star-'+k);if(e)e.value=''});$('#star-preview').textContent='（已清空）'});
+  on('v22-p5-star-preview',()=>{$('#star-preview').textContent=starText(starData())});
+  on('v22-p5-star-save',()=>{
+    const x=starData();
+    if(!x.title.trim()&&!x.a.trim()){toast('请至少填写标题或行动内容');return}
+    const srcRecId=($('#star-rec')||{}).value||'';
+    const rec={id:uid('AC'),title:x.title.trim()||x.t.slice(0,40)||'成果卡',summary:starText(x),star:x,tags:x.tags.split(/[,，、]/).map(s=>s.trim()).filter(Boolean),public:false,date:T(),createdAt:new Date().toISOString(),source:'STAR提炼',recordId:srcRecId};
+    if(srcRecId){const r=(db().records||[]).find(y=>y.id===srcRecId);if(r)rec.sourceRecord={id:r.id,date:r.date,title:r.title}}
+    S().ensure().achievementCards.unshift(rec);
+    S().logOp({source:'STAR提炼',action:'生成成果卡',entityType:'成果卡',entityId:rec.id,before:null,after:clone(rec),summary:rec.title});
+    save();toast('成果卡已保存（私密）');N().navigate('achievements')});
+
+  /* ============================================================
+   * 三、项目附件
+   * ============================================================ */
+  R('v22-projectfiles','项目管理','项目附件',()=>{
+    const d=db(),ats=d.attachments||[];
+    const byProj=ats.reduce((m,a)=>{const k=a.project||'未关联项目';(m[k]=m[k]||[]).push(a);return m},{});
+    return `${head('项目附件','按项目归档证据材料（真实保存到本机 IndexedDB 附件库），可下载与删除')}
+    <div class="card"><h3 class="sectiontitle">⬆️ 上传附件</h3>
+      <div class="toolbar"><select id="pf-proj"><option value="">未关联项目</option>${(d.projects||[]).map(p=>`<option>${esc(p.name)}</option>`).join('')}</select>
+      <input type="file" id="pf-files" multiple><button class="primary" data-action="v22-p5-upload">上传</button>
+      <span class="muted">共 ${ats.length} 个附件</span></div>
+      <div class="notice">附件本体保存在本机浏览器（IndexedDB），不会上传到网络；完整备份会包含附件本体。</div></div>
+    <div class="card"><h3 class="sectiontitle">📎 按项目查看</h3>
+      ${Object.keys(byProj).length?Object.entries(byProj).map(([k,v])=>`<div class="projfiles"><h4>${esc(k)} <em>${v.length} 个</em></h4>
+        ${v.map(a=>`<div class="rowitem"><div><b>${esc(a.name)}</b><div class="muted">${esc(a.date||'')} · ${fmtSize(a.size)} · ${esc(a.type||'')}</div></div>
+        <span class="nowrap"><button class="small" data-action="v22-p5-dlfile" data-id="${esc(a.id)}">下载</button>
+        <button class="small danger" data-action="v22-p5-delfile" data-id="${esc(a.id)}">删除</button></span></div>`).join('')}</div>`).join(''):empty('还没有附件')}
+    </div>`;
+  });
+  const fmtSize=n=>{if(!n)return'—';if(n<1024)return n+'B';if(n<1048576)return (n/1024).toFixed(1)+'KB';return (n/1048576).toFixed(1)+'MB'};
+  on('v22-p5-upload',async()=>{
+    const fi=$('#pf-files');if(!fi||!fi.files.length){toast('请选择文件');return}
+    try{toast('正在写入附件…');const recs=await S().uploadFiles(fi.files,{project:$('#pf-proj')?.value||'',date:T()});
+      S().logOp({source:'项目附件',action:'上传附件',entityType:'附件',entityId:recs.map(r=>r.id).join(','),before:null,after:recs,summary:recs.map(r=>r.name).join('、')});
+      save();toast('已上传 '+recs.length+' 个附件');REFRESH()}catch(e){toast('上传失败：'+e.message)}
+  });
+  on('v22-p5-dlfile',async id=>{
+    const meta=(db().attachments||[]).find(a=>a.id===id);const f=await S().getFile(id);
+    if(!f||!f.blob){toast('附件本体缺失（可能未包含在导入的备份中）');return}
+    const u=URL.createObjectURL(f.blob),a=document.createElement('a');a.href=u;a.download=meta?.name||f.name||'附件';document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(u),3000);toast('已开始下载');
+  });
+  on('v22-p5-delfile',id=>{
+    const a=(db().attachments||[]).find(x=>x.id===id);if(!a)return;
+    if(!confirm(`删除附件「${a.name}」？将移入回收站（附件元数据）。`))return;
+    const r=S().softDelete('附件',id,'项目附件删除');toast(r.msg);REFRESH()});
+
+  /* ============================================================
+   * 四、简历版本管理
+   * ============================================================ */
+  function profile(){try{return JSON.parse(localStorage.getItem('pmc_v22_profile')||'{}')}catch{return {}}}
+  function snapshot(){
+    const p=profile(),d=db();
+    const pubRecs=(d.records||[]).filter(r=>r.public);
+    const pubCards=(d.achievementCards||[]).filter(c=>c.public);
+    const pubProjs=(d.projects||[]).filter(x=>x.public);
+    return {profile:p,records:pubRecs.map(r=>({date:r.date,title:r.title,project:r.project,done:r.done})),
+      cards:pubCards.map(c=>({title:c.title,summary:c.summary})),projects:pubProjs.map(x=>({name:x.name,stage:x.stage,status:x.status})),
+      generatedAt:new Date().toISOString()};
+  }
+  function snapshotText(s){
+    const p=s.profile||{};
+    return `${p.name||'个人姓名'}${p.role?' · '+p.role:''}${p.city?' · '+p.city:''}
+${p.tel?'电话：'+p.tel:''}${p.email?'　邮箱：'+p.email:''}
+${p.summary?'\n个人简介\n'+p.summary:''}
+
+公开项目（${s.projects.length}）
+${s.projects.map(x=>`· ${x.name}（${x.stage||''} ${x.status||''}）`).join('\n')||'（暂无公开项目）'}
+
+公开成果卡（${s.cards.length}）
+${s.cards.map(c=>`· ${c.title}\n  ${(c.summary||'').replace(/\n/g,' / ')}`).join('\n')||'（暂无公开成果卡）'}
+
+公开工作记录（${s.records.length}）
+${s.records.map(r=>`· ${r.date} ${r.title}${r.project?'（'+r.project+'）':''}\n  ${r.done||''}`).join('\n')||'（暂无公开记录）'}
+
+生成时间：${s.generatedAt.replace('T',' ').slice(0,16)}
+说明：本版本仅包含标记为公开的内容。`;
+  }
+  function resumeVersionsPage(){
+    const d=S().ensure(),vs=(d.resumeVersions||[]).slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+    return `${head('简历版本管理','为当前"公开内容"生成快照版本，便于对比投递；仅包含公开数据')}
+    <div class="card"><div class="toolbar"><button class="primary" data-action="v22-p5-rv-new">＋ 创建当前简历快照</button>
+      <button data-action="v22-p5-rv-preview">预览当前公开内容</button><span class="badge info">共 ${vs.length} 个版本</span></div>
+      <div class="notice">快照只记录当时的公开内容，不影响原始记录；后续修改记录不会改变历史版本。</div></div>
+    ${vs.map(v=>`<div class="card"><div class="rowitem"><div><b>${esc(v.name)}</b><div class="muted">${esc((v.createdAt||'').slice(0,16).replace('T',' '))} · ${esc(v.meta||'')}</div></div>
+      <span class="nowrap"><button class="small" data-action="v22-p5-rv-view" data-id="${esc(v.id)}">查看</button>
+      <button class="small" data-action="v22-p5-rv-word" data-id="${esc(v.id)}">导出Word</button>
+      <button class="small danger" data-action="v22-p5-rv-del" data-id="${esc(v.id)}">删除</button></span></div>
+      <pre class="promptpre">${esc((v.content||'').slice(0,300))}${(v.content||'').length>300?'…':''}</pre></div>`).join('')||empty('还没有简历版本，点「创建当前简历快照」')}`;
+  }
+  R('v22-resume-versions','求职与面试管理','简历投递版本',resumeVersionsPage);
+  R('v22-resume-versions2','简历与个人档案','简历版本管理',resumeVersionsPage);
+  on('v22-p5-rv-new',()=>{
+    const s=snapshot(),text=snapshotText(s);
+    const name=prompt('给这个版本命名（例如：投递-某某科技-PMC专员）',`版本_${T()}`);
+    if(name===null)return;
+    const rec={id:uid('RV'),name:name||('版本_'+T()),content:text,data:s,meta:`公开记录 ${s.records.length} · 成果卡 ${s.cards.length} · 项目 ${s.projects.length}`,createdAt:new Date().toISOString()};
+    S().ensure().resumeVersions.unshift(rec);
+    S().logOp({source:'简历版本',action:'创建快照',entityType:'简历版本',entityId:rec.id,before:null,after:clone(rec),summary:rec.name});
+    save();toast('已创建简历版本');REFRESH();
+  });
+  on('v22-p5-rv-preview',()=>{const s=snapshot();C().modal({title:'当前公开内容预览',html:`<pre style="white-space:pre-wrap;font:inherit">${esc(snapshotText(s))}</pre>`})});
+  on('v22-p5-rv-view',id=>{const v=S().ensure().resumeVersions.find(x=>x.id===id);if(!v)return;C().modal({title:v.name,html:`<pre style="white-space:pre-wrap;font:inherit">${esc(v.content)}</pre>`})});
+  on('v22-p5-rv-word',id=>{const v=S().ensure().resumeVersions.find(x=>x.id===id);if(!v)return;
+    S().wordDoc(v.name,`<h1>${esc(v.name)}</h1><pre style="white-space:pre-wrap;font-family:inherit">${esc(v.content)}</pre>`);toast('Word 已导出')});
+  on('v22-p5-rv-del',id=>{const v=S().ensure().resumeVersions.find(x=>x.id===id);if(!v)return;
+    if(!confirm(`删除版本「${v.name}」？`))return;const r=S().softDelete('简历版本',id,'删除简历版本');toast(r.msg);REFRESH()});
+
+  /* ============================================================
+   * 五、求职数据统计
+   * ============================================================ */
+  R('v22-jobstats','求职与面试管理','求职数据统计',()=>{
+    const d=db(),apps=d.applications||[],ivs=d.interviews||[];
+    const stCount=apps.reduce((m,a)=>{const k=a.status||'已投递';m[k]=(m[k]||0)+1;return m},{});
+    const chCount=apps.reduce((m,a)=>{const k=a.channel||'未记录';m[k]=(m[k]||0)+1;return m},{});
+    const offered=apps.filter(a=>/offer/i.test(a.status||'')).length;
+    const interviewed=apps.filter(a=>/面试/.test(a.status||'')).length;
+    const funnel=[['投递',apps.length],['进入面试',Math.max(interviewed,ivs.length)],['Offer',offered]];
+    const maxF=Math.max(1,...funnel.map(f=>f[1]));
+    const last8=Array.from({length:8},(_,i)=>{const d2=new Date();d2.setDate(d2.getDate()-(7-i)*7);const a=S().ymd(d2);
+      const b=S().ymd(new Date(d2.getTime()+6*864e5));return {label:a.slice(5).replace('-','/'),n:apps.filter(x=>x.date>=a&&x.date<=b).length}});
+    const maxW=Math.max(1,...last8.map(x=>x.n));
+    return `${head('求职数据统计','基于真实投递与面试记录统计，不用估算')}
+    <div class="cards">${KPI('投递总数',apps.length,'c-blue','📮')+KPI('面试记录',ivs.length,'c-purple','🗣️')+KPI('Offer',offered,'c-green','🎉')+KPI('面试转化率',(apps.length?Math.round(Math.max(interviewed,ivs.length)/apps.length*100):0)+'%','c-teal','📈')}</div>
+    <div class="grid2">
+      <div class="card"><h3 class="sectiontitle">漏斗</h3>
+        ${funnel.map(([l,n])=>`<div class="fnl"><span class="fnl-l">${l}</span><div class="bar"><span style="width:${Math.round(n/maxF*100)}%"></span></div><b>${n}</b></div>`).join('')}</div>
+      <div class="card"><h3 class="sectiontitle">状态分布</h3>
+        ${Object.entries(stCount).map(([k,v])=>`<div class="rowitem"><span>${statusBadge(k)}</span><b>${v}</b></div>`).join('')||empty('暂无投递记录')}</div>
+      <div class="card"><h3 class="sectiontitle">渠道分布</h3>
+        ${Object.entries(chCount).map(([k,v])=>`<div class="rowitem"><span>${esc(k)}</span><b>${v}</b></div>`).join('')||empty('暂无渠道数据')}</div>
+      <div class="card"><h3 class="sectiontitle">近 8 周投递趋势</h3>
+        <div class="weekbars">${last8.map(x=>`<div class="wb"><div class="wb-bar" style="height:${Math.round(x.n/maxW*100)}%"><b>${x.n}</b></div><span>${x.label}</span></div>`).join('')}</div></div>
+    </div>
+    <div class="card"><h3 class="sectiontitle">明细</h3>
+      <div class="tablewrap keep"><table><thead><tr><th>日期</th><th>公司</th><th>岗位</th><th>渠道</th><th>状态</th></tr></thead><tbody>
+      ${apps.slice(0,40).map(a=>`<tr><td>${esc(a.date||'')}</td><td>${esc(a.company||'')}</td><td>${esc(a.role||'')}</td><td>${esc(a.channel||'')}</td><td>${statusBadge(a.status||'已投递')}</td></tr>`).join('')||`<tr><td colspan="5">${empty('暂无投递记录，请到「投递记录」新增')}</td></tr>`}
+      </tbody></table></div>
+      <div class="toolbar"><button data-nav="jobs">去投递台账维护</button><button data-nav="v22-interviewcal">面试日历</button></div></div>`;
+  });
+
+  /* ============================================================
+   * 六、错词本（真实逻辑）
+   * ============================================================ */
+  R('v22-wrongbook','英语学习中心','错词本',()=>{
+    const d=db();
+    const ws=(d.vocab||[]).filter(v=>(v.wrongCount>0||v.state==='错词')&&v.state!=='已掌握');
+    return `${head('错词本','记录复习错误次数与最近错误日期；可标记已掌握或重新加入复习')}
+    <div class="cards">${KPI('错词数',ws.length,'c-red','❌')+KPI('累计错误次数',ws.reduce((a,v)=>a+(+v.wrongCount||0),0),'c-orange','🔁')+KPI('已掌握',(d.vocab||[]).filter(v=>v.state==='已掌握').length,'c-green','✅')+KPI('词库总数',(d.vocab||[]).length,'c-teal','📚')}</div>
+    <div class="card"><div class="toolbar"><button data-nav="english">去词库</button><button data-nav="v22-flash">间隔复习</button><span class="muted">在闪卡复习中标记「不认识」会自动累计错误次数</span></div>
+    ${ws.length?`<div class="tablewrap keep"><table><thead><tr><th>单词</th><th>释义</th><th>分类</th><th>错误次数</th><th>最近错误</th><th>操作</th></tr></thead><tbody>
+      ${ws.map(v=>`<tr><td><b>${esc(v.word)}</b></td><td>${esc(v.meaning||'')}</td><td>${esc(v.category||'')}</td><td>${v.wrongCount||0}</td><td>${esc(v.lastWrong||'—')}</td>
+      <td class="nowrap"><button class="small" data-action="v22-p5-word-master" data-id="${esc(v.id)}">标记已掌握</button>
+      <button class="small" data-action="v22-p5-word-again" data-id="${esc(v.id)}">重新复习</button></td></tr>`).join('')}
+      </tbody></table></div>`:empty('还没有错词记录。复习时标记「不认识」会自动进入错词本。')}</div>`;
+  });
+  on('v22-p5-word-master',id=>{const v=db().vocab.find(x=>x.id===id);if(!v)return;const before=clone(v);v.state='已掌握';v.next=S().addDays(T(),30);
+    S().logOp({source:'错词本',action:'标记已掌握',entityType:'词汇',entityId:id,before,after:clone(v),summary:v.word});save();toast('已标记为已掌握');REFRESH()});
+  on('v22-p5-word-again',id=>{const v=db().vocab.find(x=>x.id===id);if(!v)return;const before=clone(v);v.state='复习中';v.next=T();v.level=0;
+    S().logOp({source:'错词本',action:'重新加入复习',entityType:'词汇',entityId:id,before,after:clone(v),summary:v.word});save();toast('已重新加入今日复习');REFRESH()});
+
+  window.PMCP5={CFG,snapshot,snapshotText,statusBadge};
+})();

@@ -1,0 +1,116 @@
+/* ============================================================
+ * PMC V2.4 · 设计令牌（唯一颜色来源）
+ * 规则：任何页面不得再写死颜色，一律引用 var(--*)
+ * 主题：blue(默认) / violet / green / amber / gray / dark
+ * ============================================================ */
+:root{
+  /* 尺寸与形状 */
+  --r-sm:8px; --r-md:12px; --r-lg:16px; --r-xl:20px; --r-pill:999px;
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px; --sp-8:32px;
+  --side-w:236px; --side-w-collapsed:64px;
+
+  /* 语义色 */
+  --bg:#F5F7FB;
+  --bg-soft:#EEF2F9;
+  --card:#FFFFFF;
+  --card-2:#FAFBFE;
+  --line:#E7EBF3;
+  --line-strong:#D8DEEA;
+  --text:#344054;
+  --text-strong:#1D2433;
+  --muted:#8A94A6;
+
+  --primary:#6688E8;
+  --primary-weak:rgba(102,136,232,.12);
+  --primary-weak-2:rgba(102,136,232,.06);
+  --ai:#9179D6;
+  --ai-weak:rgba(145,121,214,.12);
+  --ok:#55A989;
+  --ok-weak:rgba(85,169,137,.12);
+  --warn:#D99A5D;
+  --warn-weak:rgba(217,154,93,.14);
+  --danger:#D97878;
+  --danger-weak:rgba(217,120,120,.12);
+
+  /* 阴影与动效 */
+  --sh-1:0 1px 2px rgba(16,24,40,.04);
+  --sh-2:0 4px 14px rgba(16,24,40,.06);
+  --sh-3:0 12px 32px rgba(16,24,40,.10);
+  --ease:cubic-bezier(.22,.61,.36,1);
+  --dur:.18s;
+
+  /* 兼容 V2.2 旧变量，避免旧页面失色（旧页面只认这些名字） */
+  --v22-primary:var(--primary);
+  --v22-ink:var(--text);
+  --v22-bg:var(--bg);
+  --v22-card:var(--card);
+  --v22-line:var(--line);
+  --v22-muted:var(--muted);
+
+  --panel:var(--card);
+  --border:var(--line);
+  --primary-soft:var(--primary-weak);
+  --accent:var(--ai);
+  --accent-2:var(--ai);
+  --bad:var(--danger);
+  --good:var(--ok);
+  --info:#5B9BD5;
+  --side:var(--card);
+  --side2:var(--card-2);
+  --side-text:var(--text);
+  --bg-2:var(--card);
+  --bg-3:var(--card-2);
+  --bg2:var(--bg-soft);
+  --shadow:var(--sh-1);
+  --radius:var(--r-md);
+  --kc:var(--primary);
+  --gap-grid:12px;
+  --pad-card:18px;
+  --lift:-2px;
+  --ease-spring:cubic-bezier(.22,.61,.36,1);
+  --t-fast:.14s;
+  --t-base:.18s;
+  --t-slow:.26s;
+}
+
+/* ---------- 商务蓝（默认，即 :root） ---------- */
+[data-theme="blue"]{ }
+
+/* ---------- 蓝紫 ---------- */
+[data-theme="violet"]{
+  --bg:#F6F5FC; --bg-soft:#EFECF9; --line:#E9E4F5; --line-strong:#DCD4EF;
+  --primary:#7C6BE0; --primary-weak:rgba(124,107,224,.12); --primary-weak-2:rgba(124,107,224,.06);
+  --ai:#9A7BE0; --ai-weak:rgba(154,123,224,.12);
+}
+/* ---------- 清新绿 ---------- */
+[data-theme="green"]{
+  --bg:#F3F8F6; --bg-soft:#E9F3EF; --line:#E1EDE8; --line-strong:#CFE3DA;
+  --primary:#4E9E86; --primary-weak:rgba(78,158,134,.14); --primary-weak-2:rgba(78,158,134,.07);
+  --ai:#6F9FD6; --ai-weak:rgba(111,159,214,.12);
+}
+/* ---------- 暖橙 ---------- */
+[data-theme="amber"]{
+  --bg:#FAF7F2; --bg-soft:#F4EDE2; --line:#EFE6D8; --line-strong:#E3D5BF;
+  --primary:#C98A50; --primary-weak:rgba(201,138,80,.14); --primary-weak-2:rgba(201,138,80,.07);
+  --ai:#9C86C9; --ai-weak:rgba(156,134,201,.12);
+}
+/* ---------- 浅灰 ---------- */
+[data-theme="gray"]{
+  --bg:#F6F7F9; --bg-soft:#EFF1F4; --line:#E6E9EE; --line-strong:#D5DAE2;
+  --primary:#5C6B85; --primary-weak:rgba(92,107,133,.12); --primary-weak-2:rgba(92,107,133,.06);
+  --ai:#7E7FA8; --ai-weak:rgba(126,127,168,.12);
+}
+/* ---------- 暗色 ---------- */
+[data-theme="dark"]{
+  --bg:#121722; --bg-soft:#171E2B; --card:#1A2130; --card-2:#151B27;
+  --line:#26303F; --line-strong:#334052;
+  --text:#C8D0DD; --text-strong:#EDF1F7; --muted:#8B96A8;
+  --primary:#7E9CF0; --primary-weak:rgba(126,156,240,.16); --primary-weak-2:rgba(126,156,240,.08);
+  --ai:#A692E2; --ai-weak:rgba(166,146,226,.16);
+  --ok:#5FB894; --ok-weak:rgba(95,184,148,.16);
+  --warn:#E0A86E; --warn-weak:rgba(224,168,110,.16);
+  --danger:#E28C8C; --danger-weak:rgba(226,140,140,.16);
+  --sh-1:0 1px 2px rgba(0,0,0,.30);
+  --sh-2:0 6px 18px rgba(0,0,0,.35);
+  --sh-3:0 16px 40px rgba(0,0,0,.45);
+}
