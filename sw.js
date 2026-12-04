@@ -1,11 +1,11 @@
 /* PMC 工作台免费公开版 · Service Worker（只缓存本站静态文件，不碰任何用户数据） */
-const CACHE = 'pmc-share-v3.4.0';
+const CACHE = 'pmc-share-v3.5.0';
 const SHELL = [
   './', 'index.html', 'privacy.html', 'manifest.webmanifest', 'icon.svg',
   'v25-share.css', 'v24-tokens.css', 'v24-ui.css', 'wb/style.css',
   'v25-local.js', 'v24-nav.js', 'v24-home.js', 'v24-composer.js', 'v24-vision.js', 'v24-fx.js',
   'wb/config.js', 'wb/app.js', 'wb/v22-theme.js', 'wb/v22-nav.js', 'wb/v22-store.js',
-  'wb/v22-pages.js', 'wb/v22-p2.js', 'wb/v22-nl.js', 'wb/v22-ai.js', 'wb/v22-p5.js',
+  'wb/v22-pages.js', 'wb/v22-p2.js', 'wb/v22-nl.js', 'wb/v22-ai.js', 'wb/v22-p5.js', 'wb/v22-calendar.js',
   'wb/v22-eng.js', 'wb/v22-polish.js', 'wb/v22-palette.js', 'wb/v22-core.js'
 ];
 

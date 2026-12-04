@@ -207,12 +207,16 @@
     const d=db(),date=state.dailyDate;
     const saved=(d.dailyReports||[]).find(x=>x.date===date);
     const g=saved||genDaily(date);
+    const autoDraft=saved?genDaily(date):null;
+    const pv=k=>(g[k]&&String(g[k]).trim())?g[k]:(autoDraft&&autoDraft[k])?autoDraft[k]:'';
+    const autoFilled=saved?['p1','p2','p3'].filter(k=>!(g[k]||'').trim()&&autoDraft&&String(autoDraft[k]||'').trim()):[];
     const src=dailySource(date);
     return `${head('日报生成',`选择日期 → 检查当天素材 → 生成 → 编辑 → 保存 / 复制 / 导出（${D().cnDate(date)} ${D().dow(date)}）`)}
     <div class="reportgrid">
       <div class="card"><h3 class="sectiontitle">① 日期与素材检查</h3>
         <div class="field"><label>日报日期</label><input type="date" id="dr-date" value="${esc(date)}"></div>
-        <div class="toolbar"><button class="primary" data-action="v22-p2-daily-check">检查当天素材</button><button data-action="v22-p2-daily-gen">🤖 生成日报</button></div>
+        <div class="toolbar"><button class="primary" data-action="v22-p2-daily-check">检查当天素材</button><button data-action="v22-p2-daily-gen">🤖 生成日报</button><button data-action="v22-p2-daily-fill">补全空白段落</button></div>
+        ${autoFilled.length?`<div class="notice">✍️ 已保存版本中第 ${autoFilled.map(k=>k.slice(1)).join('、')} 部分为空，已按当天记录自动补草稿（灰色提示，可直接改，保存后生效）。</div>`:''}
         <div class="srclist">
           <div><b>当日素材</b>：${src.m?'已录入（学习 '+((src.m.learn||'').length)+' 字 / 工作 '+((src.m.work||'').length)+' 字 / 心得 '+((src.m.insight||'').length)+' 字）':badge('未录入','warn')}</div>
           <div><b>工作记录</b>：${src.recs.length} 条 ${src.recs.length?'· '+src.recs.map(r=>esc(r.title||'')).join('、').slice(0,80):''}</div>
@@ -226,9 +230,9 @@
         <p class="muted">导出内容来自上方编辑框的真实文本；PDF 通过浏览器打印另存为 PDF，PPT 每部分一页可继续编辑。</p>
       </div>
       <div class="card"><h3 class="sectiontitle">② 三段式日报（可编辑）</h3>
-        <div class="field"><label>一、今日工作完成情况</label><textarea id="dr-p1" rows="7">${esc(g.p1||'')}</textarea></div>
-        <div class="field"><label>二、今日问题及处理情况</label><textarea id="dr-p2" rows="6">${esc(g.p2||'')}</textarea></div>
-        <div class="field"><label>三、下一步工作计划</label><textarea id="dr-p3" rows="6">${esc(g.p3||'')}</textarea></div>
+        <div class="field"><label>一、今日工作完成情况</label><textarea id="dr-p1" rows="7">${esc(pv('p1'))}</textarea></div>
+        <div class="field"><label>二、今日问题及处理情况</label><textarea id="dr-p2" rows="6">${esc(pv('p2'))}</textarea></div>
+        <div class="field"><label>三、下一步工作计划</label><textarea id="dr-p3" rows="6">${esc(pv('p3'))}</textarea></div>
         <div class="muted">${saved?'已保存版本 · 更新于 '+esc((saved.updatedAt||'').slice(0,16).replace('T',' ')):'尚未保存，生成后请点击「保存日报」'}</div>
         ${saved&&saved.sources?`<div class="notice">📍 本份日报的数据来源：${srcLine(saved.sources)}　<button class="small" data-nav="records">去核对原始记录</button></div>`:''}
       </div>
@@ -483,6 +487,11 @@
     if(g.warn)toast(g.warn);else toast('已依据真实素材生成日报草稿，请人工修改后保存');}
   on('v22-p2-daily-check',()=>{const date=val('#dr-date')||state.dailyDate;setS('dailyDate',date);refresh();toast(date+' 素材检查完成')});
   on('v22-p2-daily-gen',()=>{const date=val('#dr-date')||state.dailyDate;setS('dailyDate',date);applyDaily(genDaily(date))});
+  on('v22-p2-daily-fill',()=>{
+    const date=val('#dr-date')||state.dailyDate,g=genDaily(date),filled=[];
+    [['p1',1],['p2',2],['p3',3]].forEach(([k,n])=>{const el=$('#dr-'+k);if(el&&!el.value.trim()&&g[k]){el.value=g[k];filled.push(n)}});
+    toast(filled.length?`已补全第 ${filled.join('、')} 部分（草稿，可修改后保存）`:'没有空白段落需要补全');
+  });
   on('v22-p2-daily-open',id=>{setS('dailyDate',id);refresh()});
   on('v22-p2-daily-save',()=>{
     const date=val('#dr-date')||state.dailyDate,p=readDaily(),d=db(),now=new Date().toISOString();

@@ -26,7 +26,7 @@ window.PMCV22=(()=>{
       I('v22-projalert','项目进度提醒'),I('v22-studyalert','学习计划提醒'),I('v22-quick','快捷操作')]),
     G('g2','🗂️','工作素材管理',[
       I('v22-materials','个人素材数据库'),I('v22-material-new','每日素材录入',{phase:2}),I('v22-daily','日报生成',{phase:2}),I('v22-weekly','周报生成',{phase:2}),
-      I('records','工作记录'),I('v22-study-records','学习记录'),I('v22-insights','工作心得'),I('tags','素材分类与标签'),
+      I('records','工作记录'),I('v22-workcal','工作日历'),I('v22-study-records','学习记录'),I('v22-insights','工作心得'),I('tags','素材分类与标签'),
       I('attachments','素材附件库'),I('v22-recycle','素材回收站',{phase:3})]),
     G('g3','📁','项目管理',[
       I('projects','项目总览'),I('v22-npi','新品NPI项目'),I('v22-project-init','项目立项信息'),I('v22-stage','项目阶段管理'),
