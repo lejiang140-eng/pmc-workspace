@@ -285,7 +285,7 @@
     if(!window.PMCAI||!window.PMCAI.available()){
       setStatus('');
       const atts=await persistAttachments();
-      showResult('图片理解未启用：免费公开版不调用任何付费模型，也不需要填写 API Key。\n\n图片已作为附件保存在你自己的浏览器（当前 '+atts.length+' 个），可在「附件」里查看。图片里的文字请手动输入，或直接把文字发给我，我帮你建记录。\n\n（如果你自己搭了本机代理，可在「系统设置 → AI后端配置 → 图片识别」里自行开启；不开启不影响任何基础功能。）',false);
+      showResult('图片理解未启用：图片只作为附件保存在你自己的浏览器（当前 '+atts.length+' 个），不发送给任何服务器。\n\n图片里的文字请手动输入，或直接把文字发给我，我帮你建记录。\n\n（图片识别需要你自己准备代理，不属于基础功能；不开启不影响任何基础功能。）',false);
       return;
     }
     const prev=localStorage.getItem(VISION_KEY);

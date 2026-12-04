@@ -202,7 +202,13 @@
   function aiBackend() {
     try {
       var b = JSON.parse(lsGet('pmc_v22_backend') || '{}');
-      return String(b.baseUrl || '').trim();
+      var mode = b.mode;
+      if (mode !== 'key' && mode !== 'gateway') return '';
+      if (!b.verifiedAt || !b.verifiedSig) return '';
+      var baseUrl = String(b.baseUrl || '').replace(/\/+$/, '');
+      var sig = [mode, baseUrl, String(b.model || ''), String(b.apiKey || '').slice(-6), b.password ? '1' : '0'].join('|');
+      if (sig !== b.verifiedSig) return '';
+      return baseUrl;
     } catch (e) { return ''; }
   }
   function aiNotice() {
@@ -210,8 +216,8 @@
     if (document.getElementById('v25AiBar')) return;
     var bar = document.createElement('div');
     bar.id = 'v25AiBar';
-    bar.innerHTML = '<span class="v25-ai-long">ℹ️ <b>AI 增强未启用</b>（免费版不含任何付费模型）——记录、项目、成果卡、简历、英语、日报周报、备份导入导出<b>全部可用</b>，不收任何费用。</span>' +
-      '<span class="v25-ai-short">ℹ️ <b>AI 增强未启用</b>（零付费）· 基础功能全部可用</span>' +
+    bar.innerHTML = '<span class="v25-ai-long">⚪ <b>AI 增强未启用，基础功能可以正常使用。</b>记录、项目、成果卡、简历、英语、日报周报、备份导入导出全部可用；想用 AI 可自行配置自己的 API Key，费用自负。</span>' +
+      '<span class="v25-ai-short">⚪ <b>AI 增强未启用</b> · 基础功能全部可用</span>' +
       '<span class="v25-ai-acts"><button id="v25GenDaily">本地生成日报</button><button id="v25GenWeekly">本地生成周报</button><button id="v25AiClose">收起</button></span>';
     document.body.appendChild(bar);
     document.body.classList.add('v25-aibar');
@@ -219,6 +225,15 @@
     document.getElementById('v25GenDaily').onclick = function () { localDraft('daily'); };
     document.getElementById('v25GenWeekly').onclick = function () { localDraft('weekly'); };
   }
+  /* AI 配置变化时同步提示条：启用后收起，关闭/删除后再出现 */
+  document.addEventListener('pmc-ai-changed', function () {
+    var b = document.getElementById('v25AiBar');
+    if (aiBackend()) {
+      if (b) { b.remove(); document.body.classList.remove('v25-aibar'); }
+      return;
+    }
+    if (!b && !barClosed) aiNotice();
+  });
 
   /* 本地模板生成（纯规则，不联网） */
   function localDraft(kind) {

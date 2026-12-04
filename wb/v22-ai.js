@@ -164,25 +164,69 @@
    * 三、后端配置（三种凭证同时发送，兼容 Node 与 Workers）
    * ============================================================ */
   const BKEY='pmc_v22_backend';
-  /* 默认配置来自 config.js 的 window.PMC_DEFAULT_BACKEND；localStorage 里的手工配置优先 */
+  /* 两种可选方式：mode='key'（浏览器用你自己的 API Key 直连）/ mode='gateway'（你自己的中转网关）
+   * 默认 'off'，不配置、不请求；公开版没有任何公共网关或公共 Key。 */
   function defBackend(){
     const d=window.PMC_DEFAULT_BACKEND||{};
-    return {baseUrl:String(d.baseUrl||'').trim().replace(/\/+$/,''),password:String(d.password||'')};
+    return {baseUrl:normUrl(d.baseUrl),password:String(d.password||'')};
   }
-  function backend(){
-    const def=defBackend();
+  function normUrl(u){return String(u||'').trim().replace(/\/+$/,'')}
+  function stored(){
     let b={};
     try{b=JSON.parse(localStorage.getItem(BKEY)||'{}')}catch{b={}}
-    const baseUrl=String(b.baseUrl||'').trim().replace(/\/+$/,'')||def.baseUrl;
-    const password=String(b.password||'').trim()||def.password;
-    return {baseUrl,password,fromDefault:!(b.baseUrl||b.password)&&!!def.baseUrl};
+    return b||{};
   }
-  function setBackend(b){
-    localStorage.setItem(BKEY,JSON.stringify({baseUrl:String(b.baseUrl||'').trim().replace(/\/+$/,''),password:String(b.password||'').trim()}));
+  function backend(){
+    const def=defBackend(),s=stored();
+    const mode = (s.mode==='key'||s.mode==='gateway'||s.mode==='off') ? s.mode
+      : (s.apiKey?'key':(s.baseUrl?'gateway':'off'));
+    if(mode==='off')return {mode:'off',baseUrl:'',password:'',apiKey:'',model:'',verifiedAt:'',verifiedModel:'',verifiedSig:'',fromDefault:false};
+    const baseUrl = normUrl(s.baseUrl) || (mode==='gateway'?def.baseUrl:'');
+    return {
+      mode,
+      baseUrl,
+      password: mode==='gateway' ? (String(s.password||'').trim()||def.password) : '',
+      apiKey: mode==='key' ? String(s.apiKey||'').trim() : '',
+      model: String(s.model||'').trim(),
+      verifiedAt: s.verifiedAt||'',
+      verifiedModel: s.verifiedModel||'',
+      verifiedSig: s.verifiedSig||'',
+      fromDefault: mode==='gateway' && !normUrl(s.baseUrl) && !!def.baseUrl
+    };
   }
-  function available(){return !!backend().baseUrl}
-  function defaultConfig(){const b=backend();return b.baseUrl?{id:'BACKEND',name:'后端中转',model:'服务端配置',baseUrl:b.baseUrl}:null}
-  function defaultName(){return available()?'后端中转':''}
+  /* 配置指纹：地址/模型/Key 任一改动，都视为“未验证”，必须重新测试 */
+  function sigOf(b){return [b.mode,b.baseUrl,b.model,(b.apiKey||'').slice(-6),b.password?'1':'0'].join('|')}
+  function isVerified(){
+    const b=backend();
+    return b.mode!=='off' && !!b.verifiedAt && b.verifiedSig===sigOf(b);
+  }
+  function available(){return isVerified()}
+  function setBackend(cfg){
+    const mode=cfg.mode==='key'?'key':(cfg.mode==='gateway'?'gateway':'off');
+    if(mode==='off'){localStorage.removeItem(BKEY);return}
+    localStorage.setItem(BKEY,JSON.stringify({
+      mode,
+      baseUrl:normUrl(cfg.baseUrl),
+      password:mode==='gateway'?String(cfg.password||'').trim():'',
+      apiKey:mode==='key'?String(cfg.apiKey||'').trim():'',
+      model:mode==='key'?String(cfg.model||'').trim():'',
+      verifiedAt:cfg.verifiedAt||'',verifiedModel:cfg.verifiedModel||'',verifiedSig:cfg.verifiedSig||''
+    }));
+  }
+  function markVerified(model){
+    const b=backend();
+    if(b.mode==='off')return;
+    setBackend({...b,verifiedAt:new Date().toISOString(),verifiedModel:model||b.model||'（网关）',verifiedSig:sigOf(b)});
+    try{document.dispatchEvent(new Event('pmc-ai-changed'))}catch(e){}
+  }
+  function statusText(){
+    const b=backend();
+    if(b.mode==='off')return 'AI 增强未启用，基础功能可以正常使用。';
+    if(isVerified())return 'AI 增强已连接（实测通过）：'+(b.mode==='key'?(b.verifiedModel||b.model):'你的中转网关');
+    return '已填写配置但未通过测试：AI 仍为不可用，基础功能不受影响。';
+  }
+  function defaultConfig(){const b=backend();return available()?{id:'BACKEND',name:b.mode==='key'?'本机 Key':'后端中转',model:b.verifiedModel||b.model||'',baseUrl:b.baseUrl}:null}
+  function defaultName(){return available()?(backend().mode==='key'?(backend().verifiedModel||backend().model||'本机 Key'):'后端中转'):''}
   function maskKey(k){if(!k)return'（未填写）';if(k.length<=4)return'••••';return k.slice(0,2)+'••••••'+k.slice(-2)}
   function configs(){return S().ensure().aiConfigs}
   function logCall(ok,ms,chars,err){
@@ -191,55 +235,80 @@
     if(d.aiCallLogs.length>120)d.aiCallLogs.length=120;
     persist();
   }
-  /* 统一调用入口：三种凭证并行发送，后端任一种校验方式都能通过 */
+  /* 统一调用入口：支持「本机 Key 直连」与「自己的中转网关」两种方式 */
   async function call(messages,opts={}){
     const b=backend();
-    if(!b.baseUrl)throw new Error('未配置后端服务地址，请到「系统设置 → AI后端配置」填写网关域名');
+    if(b.mode==='off')throw new Error('AI 增强未启用（基础功能不受影响）');
+    if(!b.baseUrl)throw new Error('未填写服务地址，请到「系统设置 → AI后端配置」填写');
+    if(b.mode==='key'&&!b.apiKey)throw new Error('未填写 API Key');
+    if(b.mode==='key'&&!b.model)throw new Error('未填写模型名');
     const ctrl=new AbortController();
     if(opts.signal)opts.signal.addEventListener('abort',()=>ctrl.abort());
     const to=setTimeout(()=>ctrl.abort(),Math.max(5,opts.timeout||90)*1000);
     const t0=Date.now(),chars=JSON.stringify(messages).length;
+    const maxTok=Number(opts.maxTokens||(b.mode==='key'?2048:4096)), temp=Number(opts.temperature??0.6);
+    const url=b.mode==='key'?(/\/chat\/completions$/i.test(b.baseUrl)?b.baseUrl:b.baseUrl+'/chat/completions'):(b.baseUrl+'/api/chat');
+    const headers={'Content-Type':'application/json'};
+    let body;
+    if(b.mode==='key'){
+      headers.Authorization='Bearer '+b.apiKey;
+      body={model:b.model,messages,temperature:temp,max_tokens:maxTok,stream:false};
+    }else{
+      headers.Authorization='Bearer '+b.password;
+      body={password:b.password,messages,temperature:temp,max_tokens:maxTok};
+    }
     try{
-      const r=await fetch(b.baseUrl+'/api/chat',{
-        method:'POST',
-        headers:{
-          'Content-Type':'application/json',
-          'Authorization':'Bearer '+b.password
-        },
-        body:JSON.stringify({password:b.password,messages,temperature:Number(opts.temperature??0.6),max_tokens:Number(opts.maxTokens||4096)}),
-        signal:ctrl.signal});
+      const r=await fetch(url,{method:'POST',headers,body:JSON.stringify(body),signal:ctrl.signal});
       const txt=await r.text();
-      let data;try{data=JSON.parse(txt)}catch{throw new Error('后端响应不是有效 JSON（'+txt.slice(0,120)+'）')}
+      let data;try{data=JSON.parse(txt)}catch{throw new Error('服务返回的不是有效 JSON（'+txt.slice(0,120)+'）')}
       if(!r.ok){
         const em=(data&&data.error&&(data.error.message||data.error.type))||('HTTP '+r.status);
-        throw new Error(r.status===401?'访问密码错误或未填写（401）：'+em:em);
+        if(r.status===401||r.status===403)throw new Error('API Key / 密码无效或没有权限（'+r.status+'）：'+em);
+        if(r.status===404)throw new Error('地址或模型名不对（404）：'+em);
+        if(r.status===429)throw new Error('额度不足或被限流（429）：'+em+'。可能已产生费用，请到服务商后台核对。');
+        throw new Error(em);
       }
       const content=data&&data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content;
       if(!content||!String(content).trim()){
         const rt=data&&data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.reasoning_content;
-        throw new Error(rt?'模型只输出了思考过程、正文为空（token 被思考耗尽），请重试或把输出要求写得更具体':'后端返回内容为空');
+        throw new Error(rt?'模型只输出了思考过程、正文为空（token 被思考耗尽），请重试或把输出要求写得更具体':'服务返回内容为空');
       }
       logCall(true,Date.now()-t0,chars,'');
       return String(content);
     }catch(e){
       const raw=e.message||'调用失败';
       const netDown=/Failed to fetch|NetworkError|ERR_CONNECTION|load failed|fetch failed/i.test(raw);
-      const msg=e.name==='AbortError'
-        ?'请求超时：模型可能在排队或网络慢，请稍后重试'
-        :(netDown
-          ?'连不上你配置的 AI 网关（'+b.baseUrl+'）。请检查地址与访问密码，或在「AI后端配置」留空——不影响其它功能'
-          :raw);
+      let msg;
+      if(e.name==='AbortError')msg='请求超时：模型可能在排队或网络慢，请稍后重试';
+      else if(netDown&&b.mode==='key')msg='连不上这个服务：可能它不允许浏览器直接调用（跨域被拦）。本项目不会用代理绕过跨域限制，请换一个支持浏览器直连的服务，或自己部署网关。';
+      else if(netDown)msg='连不上你配置的网关（'+b.baseUrl+'）。请检查地址与密码，或到「AI后端配置」关闭——不影响其它功能';
+      else msg=raw;
       logCall(false,Date.now()-t0,chars,msg);
       throw new Error(msg);
     }finally{clearTimeout(to)}
   }
   async function testConn(){
-    if(!available())return {ok:false,error:'请先填写后端服务地址并保存'};
+    const b=backend();
+    if(b.mode==='off')return {ok:false,error:'当前是关闭状态，先填配置再测试'};
+    if(!b.baseUrl)return {ok:false,error:'请先填写服务地址'};
+    if(b.mode==='key'&&!b.apiKey)return {ok:false,error:'请先填写 API Key'};
+    if(b.mode==='key'&&!b.model)return {ok:false,error:'请先填写模型名'};
     const t0=Date.now();
     try{
-      const content=await call([{role:'user',content:'只回复两个字：可用'}],{timeout:120,maxTokens:512,temperature:0});
-      return {ok:true,ms:Date.now()-t0,content:String(content).slice(0,60)};
+      const content=await call([{role:'user',content:'只回复两个字：可用'}],{timeout:90,maxTokens:64,temperature:0});
+      return {ok:true,ms:Date.now()-t0,content:String(content).slice(0,60),model:b.mode==='key'?b.model:'网关'};
     }catch(e){return {ok:false,ms:Date.now()-t0,error:e.message}}
+  }
+  async function testAndReport(){
+    toast('正在用一次真实请求测试连接…（可能产生极小额度消耗）');
+    const r=await testConn();
+    if(r.ok){
+      try{markVerified(r.model)}catch{}
+      toast('✅ 连接成功（'+r.ms+'ms）：'+String(r.content||'').slice(0,20));
+    }else{
+      toast('❌ 测试未通过：'+r.error);
+    }
+    REFRESH();
   }
 
   /* 组装消息：系统角色 + 写作标准 + 参考资料 + 任务（任务放最后，模型对末尾指令最敏感） */
@@ -259,15 +328,34 @@
 
   /* 后端配置卡（AI配置页 + 系统信息页注入共用） */
   function backendCardHTML(compact){
-    const b=backend(),st=available();
-    return `<div class="card" id="be-card"><h3 class="sectiontitle">☁️ AI 后端服务（中转网关）</h3>
-      <div class="field"><label>后端服务地址 *</label><input id="be-url" value="${esc(b.baseUrl)}" placeholder="https://pmc-ai-gateway.你的账号.workers.dev"></div>
-      <div class="field"><label>访问密码（后端 ACCESS_PASSWORD）</label><input id="be-pass" type="password" value="${esc(b.password)}" placeholder="部署时设置的访问密码"></div>
-      <div class="toolbar"><button class="primary" data-action="v22-be-save">保存配置</button>
-        <button data-action="v22-be-test" ${st?'':'disabled'}>测试连接</button>
-        <span class="badge ${st?'ok':'warn'}">${st?'已配置，AI 功能可用':'未配置：全部业务离线可用，仅 AI 功能不可用'}</span>
-        ${b.fromDefault?badge('当前使用 config.js 内置默认地址','info'):''}</div>
-      ${compact?'':`<div class="notice">🔐 这里<b>没有内置任何 Key，也没有内置网关地址</b>。你填的地址与密码只存在本机浏览器 localStorage，<b>留空保存即清空</b>。<br>✅ 地址填到 <code>/api/chat</code> 这一级即可，系统会自动补全路径。<br>💡 公共免费 AI 接口没有稳定额度，本项目不内置、不代付；不填也能用全部基础功能。</div>`}
+    const b=backend(),st=isVerified();
+    const stat=`<div class="notice ${st?'':'warn'}" id="be-status">${st?'✅ ':'⚪ '}${esc(statusText())}</div>`;
+    if(compact){
+      return `<div class="card" id="be-card"><h3 class="sectiontitle">⚙️ AI 增强（可选）</h3>
+        ${stat}
+        <p class="muted">基础功能不需要 AI，也不需要任何配置。想启用请到「系统设置 → AI模型配置」。</p>
+        <div class="toolbar"><button data-action="v22-be-off">关闭 AI 增强</button></div>
+      </div>`;
+    }
+    return `<div class="card" id="be-card"><h3 class="sectiontitle">⚙️ AI 增强（可选，默认关闭）</h3>
+      ${stat}
+      <p class="muted">工作记录、项目、日报周报模板、成果卡、简历、英语复习、附件、备份、CSV <b>都不依赖 AI</b>。启用 AI 会消耗<b>你自己的</b>模型额度，可能产生费用。</p>
+      <div class="toolbar"><button data-action="v22-be-off">关闭 AI 增强（清除全部配置）</button></div>
+    </div>
+    <div class="card"><h3 class="sectiontitle">① 用你自己的 API Key（浏览器直连）</h3>
+      <div class="field"><label>服务地址 *</label><input id="be-k-url" value="${esc(b.mode==='key'?b.baseUrl:'')}" placeholder="https://api.deepseek.com/v1"></div>
+      <div class="field"><label>模型名 *</label><input id="be-k-model" value="${esc(b.mode==='key'?b.model:'')}" placeholder="deepseek-chat"></div>
+      <div class="field"><label>API Key *（只存在本机浏览器）</label><input id="be-k-key" type="password" value="${esc(b.mode==='key'?b.apiKey:'')}" placeholder="sk-…" autocomplete="off"></div>
+      <div class="toolbar"><button class="primary" data-action="v22-be-ksave">保存并测试</button>
+        <button data-action="v22-be-kdel">删除 Key 并关闭 AI</button></div>
+      <div class="notice">⚠️ 启用后每次生成都从<b>你的</b>账号扣额度，费用由你自己承担，本项目不代付、不分摊。<br>🔐 Key 存在本机浏览器 localStorage，<b>不是绝对安全</b>：共用电脑/被装插件都可能读到，用完请点「删除 Key」。<br>🚫 浏览器直连要求服务商允许跨域（CORS）；不支持的服务会连不上，本项目<b>不会用代理绕过</b>。</div>
+    </div>
+    <div class="card"><h3 class="sectiontitle">② 用你自己的中转网关（进阶，可选）</h3>
+      <div class="field"><label>网关地址 *</label><input id="be-url" value="${esc(b.mode==='gateway'?b.baseUrl:'')}" placeholder="https://你的网关域名"></div>
+      <div class="field"><label>访问密码（你网关的 ACCESS_PASSWORD）</label><input id="be-pass" type="password" value="${esc(b.mode==='gateway'?b.password:'')}" placeholder="自己部署时设置的密码"></div>
+      <div class="toolbar"><button class="primary" data-action="v22-be-gsave">保存并测试</button>
+        <button data-action="v22-be-gdel">清除网关配置</button></div>
+      <div class="notice">接口约定 <code>POST /api/chat</code>。本站<b>不提供、不托管</b>任何公共网关，也不承担其调用费用；没有自建网关就留空。</div>
     </div>`;
   }
 
@@ -276,15 +364,15 @@
    * ============================================================ */
   R('v22-aiconfig','系统设置','AI后端配置',()=>{
     const logs=S().ensure().aiCallLogs;
-    return `${head('AI后端配置','公开版默认没有任何 AI 后端。要用 AI，请填你自己的 OpenAI 兼容中转网关：地址与密码只存在你本机浏览器，不走站长的任何额度。')}
+    return `${head('AI后端配置','基础功能默认全开，AI 默认关闭。这里只对接你自己准备的 Key 或网关：Key 存本机浏览器，费用由你承担，本站不提供公共网关、不代付。')}
     ${backendCardHTML(false)}
-    <div class="card"><h3 class="sectiontitle">🧪 自检建议（连不上时按顺序看）</h3>
+    <div class="card"><h3 class="sectiontitle">🧪 连不上时按顺序看</h3>
       <ol class="steplist">
-        <li>本页只对接<b>你自己</b>的网关（接口约定 <code>POST /api/chat</code>）；没有网关就留空，AI 页提示不可用，其它功能不受影响。</li>
-        <li>浏览器打开 <code>网关地址/api/health</code>，应返回 <code>{"ok":true}</code>。</li>
-        <li>若 health 正常但生成报 401：访问密码与网关环境变量 <code>ACCESS_PASSWORD</code> 不一致。</li>
-        <li>若报“正文为空”：说明模型是思考型，本次只输出了推理；把任务要求写具体再重试（本系统已默认给 4096 token）。</li>
-        <li>若报超时：网关冷启动需要 10~30 秒，重试一次即可。</li>
+        <li>先点「保存并测试」：只有<b>实测通过</b>的配置才会显示“已连接”，否则 AI 一律不可用。</li>
+        <li>401/403：Key 或密码不对，或该 Key 没有这个模型的权限。</li>
+        <li>404：服务地址要多一级或少一级、模型名拼错（如 <code>/v1</code>、<code>deepseek-chat</code>）。</li>
+        <li>提示“连不上 / 跨域被拦”：该服务不允许浏览器直连。换一个支持 CORS 的服务，或自己部署网关——<b>不要</b>找公共代理转发。</li>
+        <li>429：额度用完或被限流，可能已产生费用，去服务商后台核对。</li>
       </ol></div>
     <div class="card"><h3 class="sectiontitle">📞 调用历史与错误记录</h3>
       <p class="muted">仅记录时间、耗时、字符数与错误信息，不保存对话正文。</p>
@@ -293,21 +381,43 @@
       </tbody></table></div>
       <div class="toolbar"><button data-action="v22-be-clearlogs">清空调用记录</button></div></div>`;
   });
-  on('v22-be-save',()=>{
-    let baseUrl=val('#be-url'),password=val('#be-pass');
-    baseUrl=String(baseUrl||'').trim().replace(/\/+$/,'');
+  const COST_WARN='启用前请确认：\n\n· 之后每次 AI 生成都会消耗你自己的模型额度，可能产生费用，费用由你承担；\n· Key 只保存在本机浏览器 localStorage，不是绝对安全，共用电脑请用完删除；\n· 基础功能不依赖 AI，随时可以关闭；\n· 浏览器直连需要服务商支持跨域（CORS），不支持就会连不上。\n\n继续保存并测试连接？';
+  on('v22-be-ksave',()=>{
+    const baseUrl=normUrl(val('#be-k-url')),model=String(val('#be-k-model')||'').trim(),apiKey=String(val('#be-k-key')||'').trim();
+    if(!/^https?:\/\//i.test(baseUrl)){toast('服务地址需以 http(s):// 开头');return}
+    if(!model){toast('请填写模型名');return}
+    if(!apiKey){toast('请填写 API Key');return}
+    if(!confirm(COST_WARN))return;
+    setBackend({mode:'key',baseUrl,model,apiKey});
+    testAndReport();
+  });
+  on('v22-be-gsave',()=>{
+    let baseUrl=normUrl(val('#be-url')),password=String(val('#be-pass')||'').trim();
     if(/\/api\/chat$/i.test(baseUrl))baseUrl=baseUrl.replace(/\/api\/chat$/i,'');
-    if(baseUrl&&!/^https?:\/\//i.test(baseUrl)){toast('后端服务地址需以 http(s):// 开头');return}
-    setBackend({baseUrl,password});
-    const def=defBackend();
-    toast(baseUrl?'后端配置已保存':(def.baseUrl?'已恢复为 config.js 内置默认配置':'已清空后端配置（AI 功能不可用，其余业务不受影响）'));
+    if(!/^https?:\/\//i.test(baseUrl)){toast('网关地址需以 http(s):// 开头');return}
+    if(!confirm(COST_WARN))return;
+    setBackend({mode:'gateway',baseUrl,password});
+    testAndReport();
+  });
+  on('v22-be-kdel',()=>{
+    if(!confirm('删除本机保存的 API Key 并关闭 AI 增强？\n\n删除后 AI 立即停止调用，基础功能不受影响。'))return;
+    localStorage.removeItem(BKEY);
+    try{document.dispatchEvent(new Event('pmc-ai-changed'))}catch(e){}
+    toast('已删除 API Key，AI 增强已关闭');
     REFRESH();
   });
-  on('v22-be-test',async()=>{
-    toast('正在测试连接…（冷启动可能需要 10~30 秒）');
-    const r=await testConn();
-    if(r.ok)toast('✅ 连接成功（'+r.ms+'ms）：'+r.content);
-    else toast('❌ 连接失败：'+r.error);
+  on('v22-be-gdel',()=>{
+    if(!confirm('清除网关配置并关闭 AI 增强？'))return;
+    localStorage.removeItem(BKEY);
+    try{document.dispatchEvent(new Event('pmc-ai-changed'))}catch(e){}
+    toast('已清除网关配置，AI 增强已关闭');
+    REFRESH();
+  });
+  on('v22-be-off',()=>{
+    if(!confirm('关闭 AI 增强并清除本机保存的 Key / 网关配置？\n\n基础功能不受影响。'))return;
+    localStorage.removeItem(BKEY);
+    try{document.dispatchEvent(new Event('pmc-ai-changed'))}catch(e){}
+    toast('AI 增强已关闭');
     REFRESH();
   });
   on('v22-be-clearlogs',()=>{if(!confirm('清空调用记录？'))return;S().ensure().aiCallLogs=[];save();toast('已清空调用记录');REFRESH()});
@@ -475,8 +585,10 @@
   function ctxItems(){return ctxPool()}
 
   function benchNotice(){
-    return available()?'当前网关：'+esc(backend().baseUrl)+'（密钥在服务端，前端零密钥）'
-      :'⚠️ 未配置后端服务地址：生成会被拒绝（不会产生假内容）。可到「系统设置 → AI后端配置」填写，或用「复制 Prompt」粘贴到豆包网页手动使用。';
+    const b=backend();
+    return available()
+      ? '当前使用：'+(b.mode==='key'?('你的 API Key（'+esc(b.verifiedModel||b.model)+'）'):('你的中转网关 '+esc(b.baseUrl)))
+      : '⚪ AI 增强未启用，基础功能可以正常使用。生成会被拒绝（不会产生假内容）。可到「系统设置 → AI模型配置」自行开启，或点「复制 Prompt」粘贴到豆包网页手动使用。';
   }
   function benchHTML(key){
     const b=BENCHES[key],items=ctxItems();
@@ -545,7 +657,7 @@
   });
   on('v22-ai-run',async key=>{
     const b=BENCHES[key];if(!b)return;
-    if(!available()){toast('未配置后端服务地址，已拒绝生成（可点「复制 Prompt」离线使用）');return}
+    if(!available()){toast('AI 增强未启用，已拒绝生成（可点「复制 Prompt」离线使用）');return}
     if(needRaw(key)){toast('请先填写原文（会议记录/任务目标）再生成');return}
     const ctx=pickedCtx(key);
     if(!ctx.length&&!b.raw){toast('请先勾选要发送的上下文');return}
@@ -626,7 +738,7 @@
     toast(n?`已写入 ${n} 条待办节点${skip?'，跳过 '+skip+' 条重复':''}`:(skip?'这些待办都已在列表里，没有新增':'没有可写入的条目'));
   });
   on('v22-ai-rewrite',async key=>{
-    if(!available()){toast('未配置后端服务地址，无法改写');return}
+    if(!available()){toast('AI 增强未启用，无法改写');return}
     const cur=val('#out-'+key);if(!cur.trim()){toast('先生成一版结果再改写');return}
     setStatus(key,'改写中…');
     abortCtrl=new AbortController();
@@ -719,7 +831,7 @@
     toast('已填入示例，可直接点生成');
   });
   on('v22-pg-run',async()=>{
-    if(!available()){toast('未配置后端服务地址，无法生成提示词');return}
+    if(!available()){toast('AI 增强未启用，无法生成提示词');return}
     const scene=val('#pg-scene').trim(),doit=val('#pg-do').trim();
     if(!scene||!doit){toast('请至少填写「用途/场景」和「要 AI 做什么」');return}
     const st=$('#pg-status');if(st)st.textContent='生成中…';
@@ -748,7 +860,7 @@
   });
   on('v22-pg-use',async()=>{
     const t=val('#pg-result');if(!t.trim()){toast('还没有生成内容');return}
-    if(!available()){toast('未配置后端服务地址，无法试跑');return}
+    if(!available()){toast('AI 增强未启用，无法试跑');return}
     const ctx=ctxItems().slice(0,12).map(x=>x.text);
     try{
       const content=await call(buildMessages('chat',t+'\n\n【本次可用资料】见系统消息中的参考资料；若没有资料，请说明你需要我补充什么。',ctx),{temperature:0.6});
@@ -821,7 +933,7 @@
   on('v22-ai-chat-send',async()=>{
     const inp=$('#chatInput'),text=inp?inp.value.trim():'';
     if(!text)return;
-    if(!available()){toast('未配置后端服务地址，已拒绝回答');return}
+    if(!available()){toast('AI 增强未启用，已拒绝回答');return}
     chatCtx=[...$$('.chatctx:checked')].map(c=>c.dataset.text);
     if(!confirmSendOnce(Math.max(1,chatCtx.length)))return;
     pushMsg('user',text);
@@ -1011,7 +1123,7 @@
     const log=$('#asstLog');if(!log)return;
     const h=aHist();
     log.innerHTML=(h.length?h.map((m,i)=>asstBubble(m,i)).join('')
-      :`<div class="asst-welcome"><b>🤖 PMC 智能助手</b><p>直接说需求即可：自动识别日报、周报、进度、逾期、成果提炼与英语学习，并自动读取对应素材。</p><div class="asst-samples"><button data-asst="sample">生成本周周报</button><button data-asst="sample">汇总各项目进度和风险</button><button data-asst="sample">把最近记录提炼成STAR成果</button></div><p class="asst-muted">${available()?'AI 在线 · 自动匹配写作标准':'AI 未配置 · 本地业务仍可使用'}</p></div>`)+(asstBusy?'<div class="asst-thinking"><span></span><span></span><span></span> 正在读取素材并生成…</div>':'');
+      :`<div class="asst-welcome"><b>🤖 PMC 智能助手</b><p>直接说需求即可：自动识别日报、周报、进度、逾期、成果提炼与英语学习，并自动读取对应素材。</p><div class="asst-samples"><button data-asst="sample">生成本周周报</button><button data-asst="sample">汇总各项目进度和风险</button><button data-asst="sample">把最近记录提炼成STAR成果</button></div><p class="asst-muted">${available()?'AI 在线 · 自动匹配写作标准':'AI 增强未启用 · 本地业务可正常使用'}</p></div>`)+(asstBusy?'<div class="asst-thinking"><span></span><span></span><span></span> 正在读取素材并生成…</div>':'');
     log.scrollTop=log.scrollHeight;
   }
   function asstOpen(o){

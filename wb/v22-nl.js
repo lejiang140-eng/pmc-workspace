@@ -612,7 +612,7 @@
     }else body.innerHTML=state.messages.map(msgHTML).join('');
     body.scrollTop=body.scrollHeight;
     const mi=$('#nlModelInfo');
-    if(mi)mi.textContent=(window.PMCAI&&window.PMCAI.available&&window.PMCAI.available())?('模型：'+(window.PMCAI.defaultName?window.PMCAI.defaultName():'已配置')):'本地规则引擎（未配置大模型）';
+    if(mi)mi.textContent=(window.PMCAI&&window.PMCAI.available&&window.PMCAI.available())?('模型：'+(window.PMCAI.defaultName?window.PMCAI.defaultName():'已配置')):'AI 增强未启用 · 本地规则引擎';
   }
   function open(prefill){
     if(!$('#nlPanel'))buildPanel();
