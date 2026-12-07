@@ -1,7 +1,7 @@
 (()=>{
 const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='pmc_erp_v1';let db=load(),page='dashboard',publicMode=false,searchTerm='',flashIndex=0,flashReveal=false,flashSet=null,recorder=null,recChunks=[],currentAudio=null;
-function fresh(){return {records:[],projects:[],milestones:[],changes:[],reviews:[],skills:[],plans:[],applications:[],interviews:[],questions:[],vocab:[],essays:[],speaking:[],attachments:[],tags:APP_CONFIG.tags.map((name,i)=>({name,color:['#3c78a8','#548b6a','#ad7b45','#8b6ba9','#5a91a5','#ba6969'][i%6],active:true})),snapshots:[],templates:APP_CONFIG.templates}}
+function fresh(){return {records:[],projects:[],milestones:[],changes:[],reviews:[],skills:[],plans:[],applications:[],interviews:[],questions:[],vocab:[],essays:[],speaking:[],attachments:[],tags:APP_CONFIG.tags.map((name,i)=>({name,color:['#3c78a8','#548b6a','#ad7b45','#8b6ba9','#5a91a5','#ba6969'][i%6],active:true})),snapshots:[],templates:APP_CONFIG.templates,chatBatches:[],chatMessages:[],chatJudgments:[]}}
 function load(){try{const raw=window.PMCLOCAL?PMCLOCAL.loadSync():JSON.parse(localStorage.getItem(KEY)||'{}');return {...fresh(),...(raw||{})}}catch{return fresh()}}
 function save(){try{const raw=JSON.stringify(db);if(window.PMCLOCAL){const r=PMCLOCAL.saveSync(raw);toast(r&&r.quota?'已保存（本地空间紧张，建议尽快备份）':'已保存到本机浏览器')}else{localStorage.setItem(KEY,raw);toast('已保存到本地')}}catch(e){toast('保存失败：浏览器存储可能已满，请先备份再清理空间')}}
 function toast(msg){let t=$('.toast');if(!t){t=document.createElement('div');t.className='toast';document.body.append(t)}t.textContent=msg;t.classList.remove('hide');setTimeout(()=>t.classList.add('hide'),2400)}
@@ -151,7 +151,7 @@ function recordForm(x){
     save();m.remove();render();
   };
 }
-function viewRecord(x){modal({title:x.title,html:`<div><p><b>日期：</b>${esc(x.date||'')}　${pubBadge(x.public)}</p><p><b>关联项目：</b>${esc(x.project||'')}</p><p><b>标签：</b>${tagBadges(x.tags)}</p><h3>完成工作</h3><p>${safeText(x.done||'')}</p><h3>学习沉淀</h3><p>${safeText(x.learn||'')}</p><h3>问题卡点</h3><p>${safeText(x.issue||'')}</p><button data-action="edit-record" data-id="${x.id}">编辑</button></div>`})}
+function viewRecord(x){modal({title:x.title,html:`<div><p><b>日期：</b>${esc(x.date||'')}　${pubBadge(x.public)}</p><p><b>关联项目：</b>${esc(x.project||'')}</p>${x.source?`<p><b>来源：</b>${esc(x.source)}</p>`:''}<p><b>标签：</b>${tagBadges(x.tags)}</p><h3>完成工作</h3><p>${safeText(x.done||'')}</p><h3>学习沉淀</h3><p>${safeText(x.learn||'')}</p><h3>问题卡点</h3><p>${safeText(x.issue||'')}</p><button data-action="edit-record" data-id="${x.id}">编辑</button></div>`})}
 function genProjectFromRecords(){
   const used=new Set((db.projects||[]).map(p=>p.name));
   const names=[...new Set((db.records||[]).map(r=>(r.project||'').trim()).filter(Boolean))].filter(n=>!used.has(n));

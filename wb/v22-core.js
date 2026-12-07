@@ -51,7 +51,7 @@
   }
 
   /* ---------- 带格式校验的导入（审计发现 C 修复） ---------- */
-  const KNOWN=['records','projects','milestones','changes','reviews','skills','plans','applications','interviews','questions','vocab','essays','speaking','attachments','tags','snapshots','templates','achievementCards','v21Links','version'];
+  const KNOWN=['records','projects','milestones','changes','reviews','skills','plans','applications','interviews','questions','vocab','essays','speaking','attachments','tags','snapshots','templates','achievementCards','v21Links','version','chatBatches','chatMessages','chatJudgments'];
   function importJSON(){
     const i=document.createElement('input');i.type='file';i.accept='.json,application/json';
     i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();

@@ -20,7 +20,7 @@
   /* 高频入口：顺序即使用频率，短标签 = 更少的视觉噪音 */
   const GROUPS=[
     ['n1','🏡','今天',['v22-home','v22-today-todo','v22-today','v22-week','v22-quick']],
-    ['n2','✍️','记录与素材',['v22-materials','records','v22-material-new','v22-daily','v22-weekly','v22-study-records','v22-insights','tags','attachments']],
+    ['n2','✍️','记录与素材',['v22-materials','records','v22-chat-judge','v22-material-new','v22-daily','v22-weekly','v22-study-records','v22-insights','tags','attachments']],
     ['n3','📦','项目',['projects','v22-npi','milestones','v22-projalert','v22-stage','v22-project-init','changes','v22-exception','v22-projectfiles']],
     ['n4','🏅','成果与成长',['achievements','v22-achv-cards','v22-star','skills','v22-gap','v22-improve','plans','v22-sop','v22-growth']],
     ['n5','💼','求职',['jobs','v22-apps','v22-interviews','v22-questions','v22-reviews','v22-companies','v22-positions','v22-interviewcal','v22-jobstats']],

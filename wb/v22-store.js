@@ -51,7 +51,10 @@
     nlHistory:[],            // 自然语言指令历史
     insights:[],             // 工作心得（独立条目）
     studyRecords:[],         // 学习记录（独立条目）
-    achievementCards:[]      // 成果卡（V2 既有集合，此处兜底确保存在）
+    achievementCards:[],     // 成果卡（V2 既有集合，此处兜底确保存在）
+    chatBatches:[],         // 群消息批次 {id,date,groupName,project,source,note,createdAt}
+    chatMessages:[],        // 群消息条目 {id,batchId,time,sender,content,mentions[],attachmentIds[],ocrText,ocrStatus}
+    chatJudgments:[]        // 研判候选 {id,messageId,batchId,type,todo|risk,fields,engine,status,note,updatedAt}
   };
   function ensure(){const d=db();for(const k in COLLECTIONS){if(!Array.isArray(d[k]))d[k]=clone(COLLECTIONS[k])}return d}
 
