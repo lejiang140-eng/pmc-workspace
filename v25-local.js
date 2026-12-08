@@ -378,22 +378,26 @@
       r.onsuccess = function () {
         var d = r.result;
         if (!d.objectStoreNames.contains('files')) { d.close(); return res([]); }
-        var out = [];
-        var tx = d.transaction('files', 'readonly').objectStore('files').openCursor();
-        tx.onsuccess = function (ev) {
-          var c = ev.target.result;
-          if (c) {
-            var v = c.value || {};
+        var req = d.transaction('files', 'readonly').objectStore('files').getAll();
+        req.onsuccess = function () {
+          var rows = req.result || [];
+          d.close();
+          if (!rows.length) return res([]);
+          var out = [], pending = rows.length, done = 0;
+          var tick = function (entry) { out.push(entry); if (++done === pending) res(out); };
+          rows.forEach(function (v) {
             var blob = v.blob || v.data || v;
             if (blob instanceof Blob) {
               var fr = new FileReader();
-              fr.onload = function () { out.push({ key: c.key, name: v.name || (blob.name || ''), type: blob.type, size: blob.size, data: String(fr.result).split(',')[1] }); c.continue(); };
-              fr.onerror = function () { c.continue(); };
+              fr.onload = function () { tick({ key: v.id || v.key, name: v.name || (blob.name || ''), type: blob.type, size: blob.size, data: String(fr.result).split(',')[1] }); };
+              fr.onerror = function () { tick({ key: v.id || v.key, name: v.name || '', type: blob.type, size: blob.size, data: '' }); };
               fr.readAsDataURL(blob);
-            } else c.continue();
-          } else { d.close(); res(out); }
+            } else {
+              tick({ key: v.id || v.key, name: v.name || '', type: '', size: 0, data: '' });
+            }
+          });
         };
-        tx.onerror = function () { d.close(); res(out); };
+        req.onerror = function () { d.close(); res([]); };
       };
       r.onerror = function () { res([]); };
     });
