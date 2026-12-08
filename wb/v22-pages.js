@@ -120,26 +120,7 @@
       ${['v22-materials','records','projects','v22-daily','v22-weekly','v21backup','v22-theme','v22-navsettings','v22-sysinfo'].map(id=>`<button data-nav="${id}">${esc(N().labelOf(id))}</button>`).join('')}</div></div>`);
 
   /* ==================== 02 工作素材管理 ==================== */
-  R('v22-materials','工作素材管理','个人素材数据库',()=>{
-    const d=db(),rs=d.records;
-    const days=[...new Set(rs.map(x=>x.date).filter(Boolean))].sort().reverse().slice(0,14);
-    const cover=k=>rs.filter(x=>x[k]).length;
-    return `${C().head('个人素材数据库','素材 = 工作记录中的完成情况/学习收获/问题处理三段结构')}
-    <div class="cards">${KPI('记录总数',rs.length,'c-blue','🗂')+KPI('含工作素材',cover('done'),'c-teal','🧱')+KPI('含学习素材',cover('learn'),'c-purple','📚')+KPI('含问题素材',cover('issue'),'c-orange','⚠️')}</div>
-    <div class="card"><h3 class="sectiontitle">近期素材日</h3>${days.map(dt=>{const list=rs.filter(x=>x.date===dt);return `<div class="rowitem"><b>${fmt(dt)}</b><span class="muted">${list.length} 条 · 工作${list.filter(x=>x.done).length}/学习${list.filter(x=>x.learn).length}/问题${list.filter(x=>x.issue).length}</span></div>`}).join('')||empty('暂无素材记录')}</div>
-    <div class="toolbar"><button class="primary" data-action="new-record">＋ 每日素材录入</button><button data-nav="records">进入工作记录</button><button data-nav="attachments">附件库</button><button data-nav="tags">标签管理</button></div>
-    ${ROADMAP(2,['自助思考·学习/工作/心得联动清单（三段式勾选填入）','日报生成（三段式）与周报生成（三部分）','按主题分类的联动模板管理与导入导出'])}`;
-  });
-  const recList=(title,list,field)=>`<div class="card"><h3 class="sectiontitle">${title}</h3>${list.map(x=>`<div class="rowitem"><b>${fmt(x.date)} ${esc(x.title)}</b><span class="muted">${esc(x.project||'')}</span></div>${x[field]?`<p class="snippet">${esc(x[field])}</p>`:''}`).join('')||empty('暂无内容')}</div>`;
-  R('v22-study-records','工作素材管理','学习记录',()=>{const rs=db().records.filter(x=>x.learn);return `${C().head('学习记录','来自工作记录中的"学习收获"字段')}${recList('按时间',rs.slice().reverse(),'learn')}`});
-  R('v22-insights','工作素材管理','工作心得',()=>{
-    const rs=db().records.filter(x=>x.learn),g=rs.reduce((m,x)=>{const k=x.project||'未关联';(m[k]=m[k]||[]).push(x);return m},{});
-    return `${C().head('工作心得','按项目沉淀的心得与学习收获')}${Object.entries(g).map(([k,v])=>`<div class="card"><h3 class="sectiontitle">📁 ${esc(k)}</h3>${v.map(x=>`<div class="rowitem"><b>${fmt(x.date)} ${esc(x.title)}</b></div><p class="snippet">${esc(x.learn)}</p>`).join('')}</div>`).join('')||empty('暂无心得记录，录入工作记录时填写"学习收获"即可沉淀')}`;
-  });
-  R('v22-material-new','工作素材管理','每日素材录入',()=>`${C().head('每日素材录入','第 2 阶段实现')}${ROADMAP(2,['按 学习/工作/心得 三栏的每日素材录入','项目关联、标签、附件、公开/私密（默认私密）','与联动清单模板一键填入'])}`);
-  R('v22-daily','工作素材管理','日报生成',()=>`${C().head('日报生成','第 2 阶段实现')}${ROADMAP(2,['选择日期 → 检查当日素材 → 三段式日报（完成情况/问题处理/明日计划）','生成、编辑、保存、复制、导出'])}`);
-  R('v22-weekly','工作素材管理','周报生成',()=>`${C().head('周报生成','第 2 阶段实现')}${ROADMAP(2,['周份选择/上一周/下一周','"帮我找成果 / 帮我找问题"AI 辅助','三部分输出：个人成果 / 问题→原因→措施→状态 / 可分享小结','编辑、保存、复制、Word/PDF/PPT 导出'])}`);
-  R('v22-recycle','工作素材管理','素材回收站',()=>`${C().head('素材回收站','第 3 阶段实现')}${ROADMAP(3,['软删除机制：删除进入回收站而非直接清除','回收站内恢复 / 彻底删除（二次确认）','与自然语言删除指令联动'])}`);
+const recList=(title,list,field)=>`<div class="card"><h3 class="sectiontitle">${title}</h3>${list.map(x=>`<div class="rowitem"><b>${fmt(x.date)} ${esc(x.title)}</b><span class="muted">${esc(x.project||'')}</span></div>${x[field]?`<p class="snippet">${esc(x[field])}</p>`:''}`).join('')||empty('暂无内容')}</div>`;
 
   /* ==================== 03 项目管理 ==================== */
   R('v22-npi','项目管理','新品NPI项目',()=>{
@@ -169,13 +150,7 @@
     <div class="card"><h3 class="sectiontitle">⚠️ 缺口未闭环节点</h3>${ms.map(x=>`<div class="rowitem"><b>${esc(x.title||x.model)}</b><span>${esc(x.projectName||'')} ${badge('缺口','warn')}</span></div><p class="snippet">缺口：${esc(x.gap)}${x.action?' → 措施：'+esc(x.action):''}</p>`).join('')||empty('暂无缺口节点')}</div>
     <div class="card"><h3 class="sectiontitle">🧾 问题记录</h3>${rs.map(x=>`<div class="rowitem"><b>${fmt(x.date)} ${esc(x.title)}</b><span class="muted">${esc(x.project||'')}</span></div><p class="snippet">${esc(x.issue)}</p>`).join('')||empty('暂无问题记录')}</div>`;
   });
-  R('v22-projectfiles','项目管理','项目附件',()=>{
-    const d=db(),g=d.attachments.reduce((m,x)=>{const k=x.project||'未关联项目';(m[k]=m[k]||[]).push(x);return m},{});
-    return `${C().head('项目附件','附件库按项目归组（元数据；本体存于 IndexedDB）')}
-    ${Object.entries(g).map(([k,v])=>`<div class="card"><h3 class="sectiontitle">📁 ${esc(k)} · ${v.length}</h3>${v.map(x=>`<div class="rowitem"><b>${esc(x.name)}</b><span class="muted">${esc(x.type||'')} · ${((x.size||0)/1024).toFixed(1)}KB ${x.public?badge('公开','public'):badge('私密','private')}</span></div>`).join('')}</div>`).join('')||empty('附件库为空')}
-    <div class="toolbar"><button class="primary" data-nav="attachments">进入附件库上传</button></div>`;
-  });
-  const RM5=(id,t,fs)=>R(id,'项目管理',t,()=>`${C().head(t,'第 5 阶段实现')}${ROADMAP(5,fs)}`);
+const RM5=(id,t,fs)=>R(id,'项目管理',t,()=>`${C().head(t,'第 5 阶段实现')}${ROADMAP(5,fs)}`);
   RM5('v22-pilot','试产准备管理',['试产准备检查表与责任项跟踪','与项目待办、物料齐套联动']);
   RM5('v22-materialready','物料齐套管理',['齐套率计算与缺口清单','与节点缺口字段联动']);
   RM5('v22-demand','需求与订单跟踪',['需求/订单台账与变更影响分析','与计划变更记录联动']);
@@ -203,7 +178,6 @@
       return `<div class="card"><h3 class="sectiontitle">${m}</h3><p>记录 ${r.length} 条 · 成果卡 ${a.length} 张 · 学习收获 ${r.filter(x=>x.learn).length} 条</p>
       ${r.slice(0,3).map(x=>`<div class="rowitem"><b>${esc(x.title)}</b><span class="muted">${esc(x.project||'')}</span></div>`).join('')}</div>`}).join('')||empty('暂无数据')}`;
   });
-  R('v22-star','成果与能力管理','STAR成果提炼',()=>`${C().head('STAR成果提炼','第 5 阶段实现')}${ROADMAP(5,['从工作记录/项目复盘半自动提炼 STAR（情境-任务-行动-结果）','人工确认后生成成果卡，不虚构量化数据'])}`);
 
   /* ==================== 05 求职与面试 ==================== */
   R('v22-companies','求职与面试管理','企业信息',()=>{
@@ -228,8 +202,6 @@
     return `<div class="cards">${KPI('投递',apps.length,'c-blue','📮')+KPI('面试',iv.length,'c-purple','🤝')+KPI('简历重点成果',d.records.filter(x=>(x.tags||[]).includes('简历重点成果')).length,'c-green','🏆')+KPI('复盘',d.reviews.length,'c-teal','🔁')}</div>
     <div class="grid2"><div class="card"><h3 class="sectiontitle">投递状态</h3>${by('status').map(([k,v])=>`<div class="rowitem"><b>${esc(k)}</b><span>${badge(v+' 个')}</span></div>`).join('')||empty('暂无投递')}</div>
     <div class="card"><h3 class="sectiontitle">渠道分布</h3>${by('channel').map(([k,v])=>`<div class="rowitem"><b>${esc(k)}</b><span>${badge(v+' 个')}</span></div>`).join('')||empty('暂无数据')}</div></div>`};
-  R('v22-jobstats','求职与面试管理','求职数据统计',()=>`${C().head('求职数据统计','投递/面试/复盘的真实计数')}${jobStatsBody()}`);
-  R('v22-resume-versions','求职与面试管理','简历投递版本',()=>`${C().head('简历投递版本','第 5 阶段实现')}${ROADMAP(5,['记录每次投递使用的简历版本','版本对比与回滚（快照机制复用）'])}`);
 
   /* ==================== 06 英语学习 ==================== */
   R('v22-engdaily','英语学习中心','每日学习任务',()=>{
@@ -246,12 +218,7 @@
     <div class="wordlist">${d.vocab.map(x=>`<div class="worditem"><b>${esc(x.word)}</b><div class="muted">${esc((x.meaning||'').slice(0,60))}</div><div>${badge(x.state||'未标记')}${x.next?badge('下次 '+fmt(x.next),'warn'):''}</div></div>`).join('')||empty('词库为空，可在词库页导入CSV')}</div></div>
     <div class="toolbar"><button class="primary" data-action="new-word">＋ 新词</button><button data-nav="v22-vocab">词库管理</button></div>`;
   });
-  R('v22-wrongbook','英语学习中心','错词本',()=>{
-    const d=db(),wrong=d.vocab.filter(x=>/错|易错/.test(String(x.state||'')));
-    return `${C().head('错词本','复习中标记为"错/易错"的词汇（依赖复习操作写入状态）')}
-    <div class="card">${wrong.map(x=>`<div class="worditem"><b>${esc(x.word)}</b><div class="muted">${esc((x.meaning||'').slice(0,60))}</div><button class="small" data-action="word-review" data-id="${x.id}">再复习</button></div>`).join('')||empty('暂无标记错词——复习时选择"记错"会自动进入这里')}</div>`;
-  });
-  R('v22-engretro','英语学习中心','口语复盘',()=>{
+R('v22-engretro','英语学习中心','口语复盘',()=>{
     const d=db();
     return `${C().head('口语复盘','口语记录与短文回顾')}
     <div class="card"><h3 class="sectiontitle">🎙 口语记录 (${d.speaking.length})</h3>${d.speaking.slice(0,10).map(x=>`<div class="rowitem"><b>${fmt(x.date||x.createdAt||'')}</b><span class="muted">${esc(String(x.text||x.note||'').slice(0,60))}</span></div>`).join('')||empty('暂无口语记录')}</div>
@@ -306,18 +273,10 @@
     <button class="primary" data-nav="v22-resume-preview">打开简历预览</button>
     <button data-action="v22-print-resume">预览后打印/另存PDF</button></div>
     <p class="muted">浏览器打印对话框中选择"另存为 PDF"即可导出文件。简历包含当前公开素材。</p></div>`);
-  R('v22-resume-versions2','简历与个人档案','简历版本管理',()=>`${C().head('简历版本管理','第 5 阶段实现')}${ROADMAP(5,['简历版本快照与对比','投递时关联版本（与求职模块联动）'])}`);
 
   /* ==================== 08 AI智能助手（第3/4阶段） ==================== */
   const AIRM=(id,t,phase,fs)=>R(id,'AI智能助手',t,()=>`${C().head(t,'第 ${phase} 阶段实现'.replace('${phase}',phase))}${ROADMAP(phase,fs)}`);
-  R('v22-aihome','AI智能助手','AI助手首页',()=>`${C().head('AI智能助手','全局自然语言操作中心 · 第 3/4 阶段接入真实大模型')}
-    <div class="card aibox"><h3 class="sectiontitle">✨ AI智能工作指令（设计预览，尚未生效）</h3>
-    <div class="ai-input"><textarea rows="2" placeholder="告诉我你想做什么，例如：记录今天的新品进度、修改昨天的工作记录、生成本周周报……" disabled></textarea>
-    <div class="ai-foot"><span class="badge warn">第 3 阶段上线</span><span class="badge">新增/查询/修改/删除/关联/撤销</span><span class="badge">低中高风险分级确认</span></div></div>
-    <p class="muted">当前为界面设计预览，不产生任何模拟成功提示；接入后须真实调用业务功能并写入数据库。</p></div>
-    ${ROADMAP(3,['意图识别 → 业务对象识别 → 数据查询 → 操作计划 → 结果预览 → 用户确认 → 执行 → 记录操作历史 → 可撤销','新增/修改/删除/查询/整理总结/项目操作/英语学习 七类指令','软删除入回收站、高风险二次确认'])}
-    ${ROADMAP(4,['OpenAI-compatible 模型配置中心（多模型/测试连接/调用历史）','AI助手多轮对话与上下文引用','AI日报/周报/成果提炼/简历优化等业务AI功能'])}`);
-  AIRM('v22-ai-daily','AI日报生成',3,['基于当日真实素材生成三段式日报草稿，人工确认后保存']);
+AIRM('v22-ai-daily','AI日报生成',3,['基于当日真实素材生成三段式日报草稿，人工确认后保存']);
   AIRM('v22-ai-weekly','AI周报生成',3,['汇总一周素材生成三部分周报，问题→原因→措施→状态']);
   AIRM('v22-ai-achv','AI成果提炼',3,['从记录中提炼可写入简历的成果候选（需人工核实）']);
   AIRM('v22-ai-issue','AI问题分析',3,['把异常记录整理成 问题/原因/措施/状态 结构']);
@@ -325,7 +284,6 @@
   AIRM('v22-ai-resume','AI简历优化',4,['连接模型后优化简历表达，保留人工修改权']);
   AIRM('v22-ai-interview','AI面试辅导',4,['基于面试问题库的模拟问答']);
   AIRM('v22-ai-english','AI英语学习',4,['A1 短文生成、PMC 场景翻译']);
-  AIRM('v22-ai-history','AI对话历史',4,['对话记录保存、检索与转存为工作记录']);
 
   /* ==================== 09 数据中心 ==================== */
   const byMonth=(arr,f=x=>x.date)=>{const m={};arr.forEach(x=>{const k=(f(x)||'').slice(0,7);if(k)m[k]=(m[k]||0)+1});return Object.entries(m).sort().reverse().slice(0,6)};
@@ -426,8 +384,6 @@
     ].join(''))}
     <div class="toolbar"><button data-nav="v22-help">使用帮助</button></div>`;
   });
-  R('v22-aiconfig','系统设置','AI模型配置',()=>`${C().head('AI模型配置','第 4 阶段实现')}${ROADMAP(4,['OpenAI-compatible 多模型配置：BaseURL/Key/Model/超时/Temperature','启用/停用/默认模型/测试连接/调用历史','密钥仅在本地保存并明示风险'])}`);
-  R('v22-aiprompts','系统设置','AI提示词管理',()=>`${C().head('AI提示词管理','第 4 阶段实现')}${ROADMAP(4,['业务提示词模板库（日报/周报/成果/复盘/面试）','自定义编辑与版本管理'])}`);
 
   /* ---------- v22-help：菜单项 action 处理，无需页面 ---------- */
 })();
