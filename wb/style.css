@@ -431,3 +431,20 @@ button.shake{animation:nlshake .4s}
   .v22-brand .bt{max-width:104px}
   .v22-topactions .tbtn.ai{padding:6px 8px;font-size:12px}
 }
+
+/* ===== A3 统一事项时间线（L1 只读合并视图） ===== */
+.tl-list{display:flex;flex-direction:column;gap:14px}
+.tl-day{display:flex;align-items:baseline;gap:10px;font-size:15px;margin-top:4px}
+.tl-day .tl-count{margin-left:auto;font-size:12px}
+.tl-item{border:1px solid var(--border);border-left:4px solid var(--primary);border-radius:12px;padding:12px 14px;background:var(--panel);margin:6px 0}
+.tl-item.tl-mat{border-left-color:var(--accent-2)}
+.tl-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tl-ops{margin-left:auto}
+.tl-meta{margin:6px 0;font-size:12.5px;color:var(--muted)}
+.tl-line{margin:5px 0;font-size:13px;line-height:1.6}
+.tl-learn{color:var(--info)}
+.tl-issue{color:var(--bad)}
+@media(max-width:600px){
+  .tl-item{padding:10px 12px}
+  .tl-ops{margin-left:0;width:100%}
+}

@@ -25,7 +25,7 @@ window.PMCV22=(()=>{
       I('v22-home','工作台首页'),I('v22-today','今日工作概览'),I('v22-week','本周工作概览')]),
     G('g2','🗂️','工作素材管理',[
       I('v22-daily','日报生成',{phase:2}),I('v22-weekly','周报生成',{phase:2}),
-      I('records','工作记录'),I('v22-chat-judge','群消息研判'),I('v22-workcal','工作日历'),I('tags','素材分类与标签'),
+      I('records','工作记录'),I('v22-timeline','统一事项时间线'),I('v22-chat-judge','群消息研判'),I('v22-workcal','工作日历'),I('tags','素材分类与标签'),
       I('attachments','素材附件库'),I('v22-recycle','素材回收站',{phase:3})]),
     G('g3','📁','项目管理',[
       I('projects','项目总览'),I('milestones','里程碑管理'),I('v22-exception','项目异常管理'),
@@ -71,7 +71,7 @@ window.PMCV22=(()=>{
     return `<div class="v22-shell">
     <header class="v22-topbar">
       <button class="v22-icobtn" id="v22MenuBtn" title="菜单">☰</button>
-      <div class="v22-brand"><span class="logo">💎</span><span class="bt">PMC工作台 · 免费公开版</span><span class="ver">V3.5.2</span></div>
+      <div class="v22-brand"><span class="logo">💎</span><span class="bt">PMC工作台 · 免费公开版</span><span class="ver">V3.5.5</span></div>
       <div class="v22-search"><input id="v22Search" placeholder="搜索记录、项目、节点、词汇、面试…" value="${esc(C().searchTerm)}" autocomplete="off"><div id="v22SearchResults" class="v22-search-res"></div></div>
       <div class="v22-topactions">
         <button class="tbtn v22-cmdbtn" id="v22CmdBtn" title="全局命令面板（⌘K / Ctrl+K）">⌘ <span class="k">K</span></button>
