@@ -22,26 +22,21 @@ window.PMCV22=(()=>{
   const TAB=(page,type,value)=>({route:page,tab:{type,value}});
   const NAVTREE=[
     G('g1','🏠','工作台',[
-      I('v22-home','工作台首页'),I('v22-today-todo','今日待办'),I('v22-today','今日工作概览'),I('v22-week','本周工作概览'),
-      I('v22-projalert','项目进度提醒'),I('v22-studyalert','学习计划提醒'),I('v22-quick','快捷操作')]),
+      I('v22-home','工作台首页'),I('v22-today','今日工作概览'),I('v22-week','本周工作概览')]),
     G('g2','🗂️','工作素材管理',[
-      I('v22-materials','个人素材数据库'),I('v22-material-new','每日素材录入',{phase:2}),I('v22-daily','日报生成',{phase:2}),I('v22-weekly','周报生成',{phase:2}),
-      I('records','工作记录'),I('v22-chat-judge','群消息研判'),I('v22-workcal','工作日历'),I('v22-study-records','学习记录'),I('v22-insights','工作心得'),I('tags','素材分类与标签'),
+      I('v22-daily','日报生成',{phase:2}),I('v22-weekly','周报生成',{phase:2}),
+      I('records','工作记录'),I('v22-chat-judge','群消息研判'),I('v22-workcal','工作日历'),I('tags','素材分类与标签'),
       I('attachments','素材附件库'),I('v22-recycle','素材回收站',{phase:3})]),
     G('g3','📁','项目管理',[
-      I('projects','项目总览'),I('v22-npi','新品NPI项目'),I('v22-project-init','项目立项信息'),I('v22-stage','项目阶段管理'),
-      I('v22-progress','新品进度跟踪',{route:'milestones'}),I('milestones','里程碑管理'),I('v22-pilot','试产准备管理',{phase:5}),
-      I('v22-materialready','物料齐套管理',{phase:5}),I('v22-demand','需求与订单跟踪',{phase:5}),I('changes','计划变更记录'),
-      I('v22-exception','项目异常管理'),I('v22-retro','项目复盘',{phase:5}),I('v22-projectfiles','项目附件')]),
+      I('projects','项目总览'),I('milestones','里程碑管理'),I('v22-exception','项目异常管理'),
+      I('v22-materialready','物料齐套管理',{phase:5}),I('v22-retro','项目复盘',{phase:5})]),
     G('g4','🏆','成果与能力管理',[
-      I('achievements','成果总览'),I('v22-achv-cards','个人成果卡',{route:'achievements'}),I('v22-star','STAR成果提炼',{phase:5}),
-      I('skills','能力画像'),I('v22-gap','能力差距分析'),I('v22-improve','能力提升计划',{route:'plans'}),I('plans','学习任务'),
-      I('v22-sop','工作方法与SOP'),I('v22-growth','个人成长档案')]),
+      I('achievements','成果总览'),I('v22-star','STAR成果提炼',{phase:5}),I('plans','学习任务')]),
     G('g5','💼','求职与面试管理',[
       I('jobs','求职工作台'),I('v22-apps','投递记录',TAB('jobs','jobtab','apps')),I('v22-companies','企业信息'),
       I('v22-positions','岗位信息'),I('v22-interviewcal','面试日历'),I('v22-interviews','面试记录',TAB('jobs','jobtab','interviews')),
       I('v22-questions','面试问题库',TAB('jobs','jobtab','questions')),I('v22-reviews','面试复盘',TAB('jobs','jobtab','reviews')),
-      I('v22-resume-versions','简历投递版本',{phase:5}),I('v22-jobstats','求职数据统计')]),
+      I('v22-jobstats','求职数据统计')]),
     G('g6','🇬🇧','英语学习中心',[
       I('english','英语学习首页'),I('v22-engdaily','每日学习任务'),I('v22-vocab','供应链英语词库',TAB('english','etab','vocab')),
       I('v22-wordbook','我的生词本'),I('v22-flash','单词卡片',TAB('english','etab','flash')),I('v22-review','间隔复习',TAB('english','etab','flash')),
@@ -49,20 +44,13 @@ window.PMCV22=(()=>{
       I('v22-speaking','口语录音',TAB('english','etab','speaking')),I('v22-transcribe','语音转文字',TAB('english','etab','speaking')),
       I('v22-engretro','口语复盘'),I('v22-engstats','学习进度统计')]),
     G('g7','📄','简历与个人档案',[
-      I('v22-profile','我的个人档案'),I('v22-resume-pmc','PMC新品计划简历',{route:'resume'}),I('v22-resume-sales','销售支持简历',{route:'resume'}),
-      I('v22-resume-config','简历成果配置'),I('v22-resume-preview','简历实时预览',{route:'resume'}),I('v22-resume-versions2','简历版本管理',{phase:5}),
-      I('v22-public','公开内容管理'),I('v22-hr','HR只读视图'),I('v22-resume-export','简历导出')]),
+      I('v22-profile','我的个人档案'),I('v22-resume-config','简历成果配置'),I('v22-resume-preview','简历实时预览',{route:'resume'}),
+      I('v22-resume-versions2','简历版本管理',{phase:5}),I('v22-resume-export','简历导出')]),
     G('g8','🤖','AI智能助手',[
-      I('v22-aihome','AI助手首页',{phase:3}),I('v22-ai-daily','AI日报生成',{phase:3}),I('v22-ai-weekly','AI周报生成',{phase:3}),
-      I('v22-ai-todo','AI待办拆解',{phase:3}),I('v22-ai-minutes','AI会议纪要',{phase:3}),
-      I('v22-ai-achv','AI成果提炼',{phase:3}),I('v22-ai-issue','AI问题分析',{phase:3}),I('v22-ai-retro','AI项目复盘',{phase:3}),
-      I('v22-ai-resume','AI简历优化',{phase:4}),I('v22-ai-interview','AI面试辅导',{phase:4}),I('v22-ai-english','AI英语学习',{phase:4}),
-      I('v22-ai-history','AI对话历史',{phase:4})]),
+      I('v22-aihome','AI助手首页',{phase:3}),I('v22-ai-history','AI对话历史',{phase:4})]),
     G('g9','📊','数据中心',[
-      I('v22-stats-work','工作数据统计'),I('v22-stats-proj','项目数据统计'),I('v22-stats-npi','新品进度分析'),
-      I('v22-stats-achv','工作成果统计'),I('v22-stats-study','学习数据分析'),
-      I('v22-backup','数据备份',{route:'v21backup'}),I('v22-restore','数据恢复',{route:'v21backup'}),
-      I('v22-import','数据导入',{route:'v21backup'}),I('v22-export','数据导出',{route:'v21backup'})]),
+      I('v22-stats-work','工作数据统计'),I('v22-stats-achv','工作成果统计'),
+      I('v22-backup','数据备份',{route:'v21backup'})]),
     G('g10','⚙️','系统设置',[
       I('v22-profileset','个人信息设置',{route:'v22-profile'}),I('v22-theme','外观与主题'),I('v22-navsettings','导航栏设置'),
       I('v22-homelayout','首页布局设置'),I('v22-aiconfig','AI模型配置',{phase:4}),I('v22-aiprompts','AI提示词管理',{phase:4}),
