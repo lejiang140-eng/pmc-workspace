@@ -72,7 +72,7 @@ window.PMCV22=(()=>{
     <header class="v22-topbar">
       <button class="v22-icobtn" id="v22MenuBtn" title="菜单">☰</button>
       <div class="v22-brand"><span class="logo">💎</span><span class="bt">PMC工作台 · 免费公开版</span><span class="ver">V3.5.2</span></div>
-      <div class="v22-search"><input id="v22Search" placeholder="搜索记录、项目、词汇、面试…" value="${esc(C().searchTerm)}"></div>
+      <div class="v22-search"><input id="v22Search" placeholder="搜索记录、项目、节点、词汇、面试…" value="${esc(C().searchTerm)}" autocomplete="off"><div id="v22SearchResults" class="v22-search-res"></div></div>
       <div class="v22-topactions">
         <button class="tbtn v22-cmdbtn" id="v22CmdBtn" title="全局命令面板（⌘K / Ctrl+K）">⌘ <span class="k">K</span></button>
         <button class="tbtn ai" id="v22AIBtn">✨ AI指令</button>
@@ -187,6 +187,45 @@ window.PMCV22=(()=>{
     renderApp();
   }
 
+  /* ---------- 全局跨模块搜索 ---------- */
+  function globalResults(q){
+    const d=C().db(), ql=q.toLowerCase();
+    const hit=obj=>JSON.stringify(obj||{}).toLowerCase().includes(ql);
+    const groups=[];
+    const push=(group,items)=>{if(items.length)groups.push({group,items:items.slice(0,6)})};
+    const recs=(d.records||[]).filter(hit).map(r=>({title:r.title||r.id,sub:(r.date||'')+' · '+(r.project||'未关联')+((r.tags||[]).length?' · '+r.tags.join('/'):''),page:'records',action:'view-record',id:r.id}));
+    const projs=(d.projects||[]).filter(hit).map(p=>({title:p.name,sub:[p.brand,p.category,p.stage].filter(Boolean).join(' · '),page:'projects'}));
+    const ms=(d.milestones||[]).filter(hit).map(x=>({title:x.title||x.model||x.id,sub:(x.projectName||x.project||'')+' · 到期 '+(x.due||'未设')+' · '+(x.status||''),page:'milestones',action:'edit-milestone',id:x.id}));
+    const ch=(d.changes||[]).filter(hit).map(x=>({title:x.title||x.id,sub:(x.projectName||'')+' · '+(x.status||''),page:'changes',action:'edit-change',id:x.id}));
+    const mt=(d.materials||[]).filter(hit).map(m=>({title:m.project||m.id,sub:(m.date||'')+' · '+(m.work||m.insight||''),page:'v22-materials'}));
+    const cm=(d.chatMessages||[]).filter(hit).map(m=>({title:(m.sender||'未知')+' · '+(m.date||''),sub:String(m.content||'').slice(0,40),page:'v22-chat-judge'}));
+    const cb=(d.chatBatches||[]).filter(hit).map(b=>({title:b.groupName||b.note||b.id,sub:b.note||'群消息批次',page:'v22-chat-judge'}));
+    const vc=(d.vocab||[]).filter(hit).map(v=>({title:v.word||v.en||v.id,sub:v.meaning||v.cn||'',page:'english'}));
+    const ap=(d.applications||[]).filter(hit).map(a=>({title:(a.company||'')+' '+(a.role||a.position||''),sub:a.status||'',page:'jobs'}));
+    const iv=(d.interviews||[]).filter(hit).map(i=>({title:(i.company||'')+' '+(i.role||i.position||''),sub:(i.date||'')+' · '+(i.result||''),page:'jobs'}));
+    const ac=(d.achievementCards||[]).filter(hit).map(a=>({title:a.title||a.id,sub:a.summary||'',page:'achievements'}));
+    const at=(d.attachments||[]).filter(hit).map(a=>({title:a.name||a.id,sub:a.project||'未关联',page:'attachments'}));
+    push('工作记录',recs);push('项目',projs);push('跟踪节点',ms);push('需求变更',ch);push('每日素材',mt);
+    push('群消息',[...cb,...cm]);push('词汇',vc);push('投递/面试',[...ap,...iv]);push('成果卡',ac);push('附件',at);
+    return groups;
+  }
+  function renderGlobalSearch(q){
+    const box=$('#v22SearchResults');if(!box)return;
+    if(!q){box.innerHTML='';return}
+    const groups=globalResults(q);
+    if(!groups.length){box.innerHTML='<div class="gs-row muted">没有匹配的记录、项目、节点或素材</div>';return}
+    const total=groups.reduce((n,g)=>n+g.items.length,0);
+    box.innerHTML=`<div class="gs-count muted">命中 ${total} 项</div>`+groups.map(g=>
+      `<div class="gs-group"><div class="gs-gtitle">${esc(g.group)}</div>`+g.items.map(it=>
+        `<div class="gs-row" data-gs-page="${esc(it.page)}" data-gs-action="${esc(it.action||'')}" data-gs-id="${esc(it.id||'')}"><b>${esc(it.title)}</b><span class="muted">${esc(it.sub||'')}</span></div>`).join('')+`</div>`).join('');
+    box.querySelectorAll('.gs-row').forEach(r=>r.onclick=()=>{
+      const page=r.dataset.gsPage, action=r.dataset.gsAction, id=r.dataset.gsId;
+      navigate(page);
+      if(action&&id)setTimeout(()=>{try{C().action(action,id)}catch{}},120);
+      box.innerHTML='';$('#v22Search').value='';
+    });
+  }
+
   /* ---------- 外壳事件 ---------- */
   function bindChrome(){
     const c=C(), $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
@@ -215,9 +254,11 @@ window.PMCV22=(()=>{
       else{ui.sbCollapsed=!ui.sbCollapsed;document.body.classList.toggle('sbcollapsed',ui.sbCollapsed);persistUI()}};
     $('#v22Mask').onclick=()=>document.body.classList.remove('nav-open');
     let t=null;
-    $('#v22Search').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{c.searchTerm=e.target.value;
-      $('#main').innerHTML=PAGES[c.page]?PAGES[c.page].render():c.pageView();
-      try{c.bindMain()}catch{}},200)};
+    const searchBox=$('#v22Search'), resBox=$('#v22SearchResults');
+    let searchTimer=null;
+    searchBox.oninput=e=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>renderGlobalSearch(e.target.value.trim()),180)};
+    searchBox.onfocus=()=>{if(searchBox.value.trim())renderGlobalSearch(searchBox.value.trim())};
+    document.addEventListener('click',e=>{if(resBox&&!e.target.closest('.v22-search'))resBox.innerHTML=''});
     $('#v22MenuSearch').oninput=e=>{$('#v22Nav').innerHTML=navHTML(e.target.value.trim().toLowerCase());
       $$('#v22Nav .navitem').forEach(n=>n.onclick=ev=>{if(ev.target.dataset.fav!==undefined)return;navigate(n.dataset.nav)});
       $$('#v22Nav .navgroup-head').forEach(h=>h.onclick=()=>{});};

@@ -88,6 +88,27 @@
       <div class="v24-mini" style="border:none"><span class="tagx ok">连续</span><b>${s.streak} 天</b><span class="muted">记工作记录</span></div>`;
   }
 
+  function homeCal(){
+    try{return Object.assign({sel:today(),y:today().slice(0,4),m:today().slice(5,7)},JSON.parse(localStorage.getItem('pmc_home_cal')||'{}'))}catch{return{sel:today(),y:today().slice(0,4),m:today().slice(5,7)}}
+  }
+  function calBlock(s){
+    const cal=homeCal();
+    const firstDow=(new Date(+cal.y,+cal.m-1,1).getDay()+6)%7;
+    const daysIn=new Date(+cal.y,+cal.m,0).getDate();
+    const recDays=new Set((s.d.records||[]).map(x=>x.date));
+    const cells=[];
+    for(let i=0;i<firstDow;i++)cells.push('<span class="hc-day empty"></span>');
+    for(let day=1;day<=daysIn;day++){
+      const ymd=cal.y+'-'+String(cal.m).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+      const has=recDays.has(ymd),sel=ymd===cal.sel,isToday=ymd===today();
+      cells.push(`<button type="button" class="hc-day ${sel?'sel':''} ${isToday?'today':''}" data-action="home-cal-day" data-id="${ymd}">${day}${has?'<i class="hc-dot"></i>':''}</button>`);
+    }
+    const dayR=(s.d.records||[]).filter(x=>x.date===cal.sel);
+    return `<div class="hc-head"><button type="button" data-action="home-cal-prev" class="hc-nav" aria-label="上一月">‹</button><b>${cal.y}年${cal.m}月</b><button type="button" data-action="home-cal-next" class="hc-nav" aria-label="下一月">›</button></div>
+    <div class="hc-grid">${['一','二','三','四','五','六','日'].map(w=>`<span class="hc-wd">${w}</span>`).join('')}${cells.join('')}</div>
+    <div class="hc-daylist">${dayR.length?dayR.slice(0,6).map(x=>`<div class="v24-mini"><b>${esc((x.title||'工作记录').slice(0,22))}</b><span class="muted">${esc(x.project||'')}</span></div>`).join(''):'<div class="v24-empty">当天暂无工作记录</div>'}</div>`;
+  }
+
   function render(){
     const s=data(),d=s.d,t=s.t;
     const rows=focusRows(s);
@@ -159,6 +180,13 @@
             .map(x=>`<div class="v24-mini"><span class="tagx">${esc((x.date||'').slice(5))}</span><b>${esc((x.title||'工作记录').slice(0,24))}</b><span class="muted">${esc((x.project||'').slice(0,12))}</span></div>`).join('')
             ||'<div class="v24-empty">还没有动态，从上方指令条开始第一条</div>'}
           <div class="v24-mini" style="border:none"><span class="tagx ok">闭环</span><b>记录 → 成果卡 → 简历</b><span class="muted">素材 ${d.records.filter(x=>x.done||x.learn||x.issue).length} · 附件 ${(d.attachments||[]).length}</span></div>
+        </div>
+      </div>
+
+      <div class="v24-grid">
+        <div class="v24-card">
+          <div class="ch"><h3>📅 工作日历</h3><button class="link" data-nav="v22-workcal">完整日历 →</button></div>
+          ${calBlock(s)}
         </div>
       </div>
     </div>`;
