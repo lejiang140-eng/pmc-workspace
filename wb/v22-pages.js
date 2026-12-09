@@ -117,7 +117,7 @@
       <button data-action="new-app">＋ 投递</button><button data-action="new-interview">＋ 面试</button>
       <button data-action="new-question">＋ 面试题</button><button data-action="new-review">＋ 复盘</button></div></div>
     <div class="card"><h3 class="sectiontitle">🧭 常用页面</h3><div class="toolbar">
-      ${['v22-materials','records','projects','v22-daily','v22-weekly','v21backup','v22-theme','v22-navsettings','v22-sysinfo'].map(id=>`<button data-nav="${id}">${esc(N().labelOf(id))}</button>`).join('')}</div></div>`);
+      ${['records','projects','v22-daily','v22-weekly','v21backup','v22-theme','v22-navsettings','v22-sysinfo'].map(id=>`<button data-nav="${id}">${esc(N().labelOf(id))}</button>`).join('')}</div></div>`);
 
   /* ==================== 02 工作素材管理 ==================== */
 const recList=(title,list,field)=>`<div class="card"><h3 class="sectiontitle">${title}</h3>${list.map(x=>`<div class="rowitem"><b>${fmt(x.date)} ${esc(x.title)}</b><span class="muted">${esc(x.project||'')}</span></div>${x[field]?`<p class="snippet">${esc(x[field])}</p>`:''}`).join('')||empty('暂无内容')}</div>`;
