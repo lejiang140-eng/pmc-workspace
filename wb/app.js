@@ -71,7 +71,7 @@ function recProjectOptions(cur){
 function syncProjectRename(oldName,newName){
   if(!oldName||!newName||recNormName(oldName)===recNormName(newName))return 0;
   const sets=[['records','project'],['milestones','projectName'],['changes','projectName'],
-    ['attachments','project'],['materials','project'],['chatBatches','project'],['achievementCards','project']];
+    ['attachments','project'],['chatBatches','project'],['achievementCards','project']];
   let n=0;
   sets.forEach(([col,field])=>{(db[col]||[]).forEach(it=>{
     const cur=it[field]||'';
@@ -138,29 +138,7 @@ function batchRecordTags(){
   let n=0;ids.forEach(id=>{const r=db.records.find(x=>x.id===id);if(r){const have=new Set(r.tags||[]);add.forEach(t=>have.add(t));r.tags=[...have];r.updatedAt=new Date().toISOString();n++}});
   save();render();toast(`已给 ${n} 条记录加上标签：${add.join('、')}`);
 }
-/* L2 录入联动：记录保存后，把「学习沉淀 / 心得小结」镜像到当日素材；
-   不复制「完成工作」，避免日报 p1 把记录与素材重复列一遍；单向联动，素材不回写记录。 */
-function materialLinkTag(rec){return `【${rec.title||rec.id}】`}
-function syncMaterialFromRecord(rec,enabled){
-  const d=db;
-  let m=d.materials.find(x=>x.date===rec.date);
-  const tag=materialLinkTag(rec);
-  const dropTag=seg=>{ if(!m)return; m[seg]=(m[seg]||'').split('\n').filter(l=>!l.startsWith(tag)).join('\n').trim() };
-  if(!enabled){
-    if(m){ dropTag('learn');dropTag('insight'); m.linkedRecords=(m.linkedRecords||[]).filter(x=>x!==rec.id); m.updatedAt=new Date().toISOString(); }
-    return;
-  }
-  if(!m){
-    m={id:PMCSTORE.uid('MT'),date:rec.date,learn:'',work:'',insight:'',project:rec.project||'',tags:[...(rec.tags||[])],attachments:[],public:false,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),history:[],linkedRecords:[]};
-    d.materials.unshift(m);
-  }
-  const push=(seg,text)=>{ const t=String(text||'').trim(); if(!t)return; dropTag(seg); const lines=(m[seg]||'').split('\n').filter(Boolean); lines.push(tag+t); m[seg]=lines.join('\n'); };
-  push('learn',rec.learn);
-  push('insight',rec.insight);
-  m.project=m.project||rec.project||'';
-  m.linkedRecords=[...new Set([...(m.linkedRecords||[]),rec.id])];
-  m.updatedAt=new Date().toISOString();
-}
+/* L3 起素材已并入工作记录：记录的学习/心得即素材来源，原 L2 镜像到独立素材集合的链路退役。 */
 function recordForm(x){
   const projs=recProjectOptions(x&&x.project);
   const f=[{key:'date',label:'日期',type:'date',default:new Date().toISOString().slice(0,10)},
@@ -169,13 +147,11 @@ function recordForm(x){
     {key:'tags',label:'标签（逗号分隔）',placeholder:'公开部署,验收'},
     {key:'done',label:'今日完成工作',type:'textarea',full:true},
     {key:'learn',label:'学习沉淀',type:'textarea',full:true},
-    {key:'insight',label:'心得小结（同步到当日素材心得）',type:'textarea',full:true},
+    {key:'insight',label:'心得小结',type:'textarea',full:true},
     {key:'issue',label:'问题卡点（默认私密）',type:'textarea',full:true},
-    {key:'syncMaterial',label:'保存后同步到今日素材（学习沉淀 / 心得小结）',type:'checkbox'},
     {key:'public',label:'对外公开',type:'checkbox'}];
   const data=Object.assign({},x||{public:false});
   if(!data.project)data.project='';
-  if(data.syncMaterial===undefined)data.syncMaterial=true;
   const m=modal({title:x?'编辑工作记录':'新增工作记录',html:formHTML(f,data)});
   const form=m.querySelector('#form');
   form.insertAdjacentHTML('afterbegin',`<div class="field full" style="background:#f8faff;border:1px solid #e3e9ff;border-radius:12px;padding:12px">
@@ -247,9 +223,8 @@ function recordForm(x){
     if(fileInput&&fileInput.files&&fileInput.files.length){
       try{const ups=await PMCSTORE.uploadFiles([...fileInput.files],{project:v.project,tags:String(v.tags||'')});newIds=(ups||[]).map(a=>a.id)}catch(err){toast('附件保存失败：'+(err&&err.message||err))}
     }
-    const r={...v,id:(x&&x.id)||id(),attachmentIds:[...attIds,...newIds],tags:(v.tags||'').split(/[,，]/).map(s=>s.trim()).filter(Boolean),public:!!v.public,insight:String(v.insight||'').trim(),syncMaterial:!!v.syncMaterial};
+    const r={...v,id:(x&&x.id)||id(),attachmentIds:[...attIds,...newIds],tags:(v.tags||'').split(/[,，]/).map(s=>s.trim()).filter(Boolean),public:!!v.public,insight:String(v.insight||'').trim()};
     if(x){Object.assign(x,r);snap('工作单据',x,'编辑')}else{db.records.unshift(r);snap('工作单据',r,'新建')}
-    syncMaterialFromRecord(r, !!v.syncMaterial);
     save();m.remove();render();
   };
 }
@@ -344,7 +319,7 @@ function projectForm(x){
   };
 }
 function batchProject(){if(!db.projects.length)return toast('没有项目');let m=modal({title:'批量同步项目公开状态',html:`<p>选择后，项目下关联工作记录、节点和变更将同步状态。</p><select id="batchState"><option value="true">公开</option><option value="false">私密</option></select><button class="primary" id="batchOk">同步所有项目</button>`});$('#batchOk').onclick=()=>{let p=$('#batchState').value==='true';db.projects.forEach(x=>x.public=p);db.records.forEach(x=>{if(db.projects.some(p=>p.name===x.project))x.public=p});db.milestones.forEach(x=>{if(db.projects.some(p=>p.name===x.projectName))x.public=p});db.changes.forEach(x=>{if(db.projects.some(p=>p.name===x.projectName))x.public=p});save();m.remove();render()}}
-const PROJECT_SETS=[['records','project','工作记录'],['milestones','projectName','节点'],['changes','projectName','变更'],['attachments','project','附件'],['materials','project','素材'],['chatBatches','project','群批次'],['achievementCards','project','成果卡']];
+const PROJECT_SETS=[['records','project','工作记录'],['milestones','projectName','节点'],['changes','projectName','变更'],['attachments','project','附件'],['chatBatches','project','群批次'],['achievementCards','project','成果卡']];
 function scanDangling(){
   const projNames=(db.projects||[]).map(p=>p.name).filter(Boolean),byKey={};
   PROJECT_SETS.forEach(([col,field,label])=>{(db[col]||[]).forEach(it=>{
@@ -408,7 +383,7 @@ function mdReview(x){return `# 面试复盘\n公司：${x.company||''}\n日期�
 function csv(arr,fields){let rows=[fields.join(',')];arr.forEach(x=>rows.push(fields.map(k=>'"'+String(x[k]??'').replace(/"/g,'""')+'"').join(',')));return rows.join('\n')}
 function download(text,name,type){downloadBlob(new Blob([text],{type:type+';charset=utf-8'}),name)}function downloadBlob(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
 function exportBackup(){let data={...db,backupDate:new Date().toISOString(),version:APP_CONFIG.version};download(JSON.stringify(data,null,2),'PMC工作台账备份.json','application/json')}
-function importBackup(){let i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=()=>{let f=i.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!confirm('导入将覆盖现有本地数据。确定继续？'))return;db={...fresh(),...x};save();render();toast('备份导入成功')}catch(e){toast('JSON格式不正确')}};r.readAsText(f)};i.click()}
+function importBackup(){let i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=()=>{let f=i.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!confirm('导入将覆盖现有本地数据。确定继续？'))return;db={...fresh(),...x};if(window.PMCSTORE&&PMCSTORE.migrateMaterialsToRecords)PMCSTORE.migrateMaterialsToRecords();save();render();toast('备份导入成功')}catch(e){toast('JSON格式不正确')}};r.readAsText(f)};i.click()}
 function importVocab(){let i=document.createElement('input');i.type='file';i.accept='.csv,text/csv';i.onchange=()=>{let f=i.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{let lines=r.result.split(/\r?\n/).filter(Boolean),head=lines.shift().split(',').map(x=>x.replace(/^"|"$/g,''));lines.forEach(line=>{let vals=line.match(/("[^"]*(?:""[^"]*)*"|[^,]*)/g)||[],obj={};head.forEach((h,j)=>obj[h]=(vals[j]||'').replace(/^"|"$/g,'').replace(/""/g,'"'));if(obj.word)db.vocab.push({...obj,id:id(),next:obj.next||nextReview(0)})});save();render();toast('CSV词汇导入完成')};r.readAsText(f)};i.click()}
 function theme(){document.body.classList.toggle('dark');let dark=document.body.classList.contains('dark');if(dark){document.documentElement.style.setProperty('--bg','#17212d');document.documentElement.style.setProperty('--panel','#202d3a');document.documentElement.style.setProperty('--text','#e4edf5');document.documentElement.style.setProperty('--border','#394958')}else{['--bg','--panel','--text','--border'].forEach(k=>document.documentElement.style.removeProperty(k))}}
 function help(){modal({title:'使用说明与风险提示',html:`<h3>本地存储与备份</h3><p>数据保存在浏览器LocalStorage。清理浏览器缓存、换设备或使用隐私模式可能导致数据丢失，请定期导出JSON备份。</p><h3>录音与语音</h3><p>录音依赖浏览器MediaRecorder与设备权限；语音转写依赖浏览器SpeechRecognition实现，可能使用浏览器/系统服务，不保证纯离线或各平台一致。录音文件不包含在JSON备份中，请单独下载保存。</p><h3>使用方式</h3><p>双击index.html即可尝试打开；语音、录音、导出等能力在部分浏览器中需要HTTPS或localhost。GitHub Pages部署提供HTTPS，建议正式使用。</p><h3>简历公开</h3><p>公开视图仅读取公开记录、项目与复盘；英语模块、面试台账和私密工作卡点不参与简历渲染。请勿在公开素材中写入个人敏感信息。</p><h3>CSV词汇模板</h3><p>字段建议：word,meaning,category,tags,example,state,next</p>`})}

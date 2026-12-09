@@ -42,12 +42,12 @@
    * 一、个人素材数据库
    * ============================================================ */
   R('v22-materials','工作素材管理','个人素材数据库',()=>{
-    const d=db(),ms=[...d.materials].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+    const d=db(),ms=[...d.records].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
     const month=TODAY().slice(0,7);
     const q=state.matQ.trim();
-    const list=ms.filter(m=>!q||[m.date,m.project,m.learn,m.work,m.insight,(m.tags||[]).join(' ')].join(' ').toLowerCase().includes(q.toLowerCase()));
-    return `${head('个人素材数据库','每日学习 / 工作 / 心得三段式素材；默认私密，可单独设置公开')}
-    <div class="cards">${KPI('素材总天数',ms.length,'c-blue','🗂️')+KPI('本月素材',ms.filter(x=>String(x.date).startsWith(month)).length,'c-teal','📅')+KPI('公开素材',ms.filter(x=>x.public).length,'c-green','🌐')+KPI('关联附件',ms.reduce((a,x)=>a+(x.attachments||[]).length,0),'c-purple','📎')}</div>
+    const list=ms.filter(m=>!q||[m.date,m.project,m.title,m.learn,m.done,m.insight,(m.tags||[]).join(' ')].join(' ').toLowerCase().includes(q.toLowerCase()));
+    return `${head('个人素材数据库','每日学习 / 工作 / 心得三段式记录；默认私密，可单独设置公开')}
+    <div class="cards">${KPI('素材总天数',ms.length,'c-blue','🗂️')+KPI('本月素材',ms.filter(x=>String(x.date).startsWith(month)).length,'c-teal','📅')+KPI('公开素材',ms.filter(x=>x.public).length,'c-green','🌐')+KPI('关联附件',ms.reduce((a,x)=>a+(x.attachmentIds||[]).length,0),'c-purple','📎')}</div>
     <div class="card"><div class="toolbar">
       <button class="primary" data-nav="v22-material-new">＋ 每日素材录入</button>
       <input id="mat-q" placeholder="搜索日期 / 项目 / 内容 / 标签" value="${esc(state.matQ)}" style="max-width:280px">
@@ -58,10 +58,10 @@
     <div class="card"><div class="tablewrap"><table><thead><tr><th>日期</th><th>学习素材</th><th>工作素材</th><th>心得素材</th><th>项目 / 标签</th><th>附件</th><th>可见性</th><th>操作</th></tr></thead><tbody>
     ${list.map(m=>`<tr data-matrow="${esc(m.id)}"><td><b>${esc(m.date)}</b><div class="muted">${esc(D().dow(m.date))}</div></td>
       <td class="clip">${esc((m.learn||'').slice(0,60))||'<span class="muted">—</span>'}</td>
-      <td class="clip">${esc((m.work||'').slice(0,60))||'<span class="muted">—</span>'}</td>
+      <td class="clip">${esc((m.done||m.content||'').slice(0,60))||'<span class="muted">—</span>'}</td>
       <td class="clip">${esc((m.insight||'').slice(0,60))||'<span class="muted">—</span>'}</td>
       <td>${esc(m.project||'未关联')}<div class="muted">${(m.tags||[]).map(t=>esc(t)).join(' · ')||'无标签'}</div></td>
-      <td>${(m.attachments||[]).length}</td><td>${m.public?badge('公开','ok'):badge('私密')}</td>
+      <td>${(m.attachmentIds||[]).length}</td><td>${m.public?badge('公开','ok'):badge('私密')}</td>
       <td class="nowrap"><button class="small" data-action="v22-p2-mt-edit" data-id="${esc(m.id)}">编辑</button>
         <button class="small" data-action="v22-p2-mt-pub" data-id="${esc(m.id)}">${m.public?'转私密':'设公开'}</button>
         <button class="small danger" data-action="v22-p2-mt-del" data-id="${esc(m.id)}">删除</button></td></tr>`).join('')||`<tr><td colspan="8">${empty(q?'没有匹配的素材':'还没有素材，点「＋ 每日素材录入」开始')}</td></tr>`}
@@ -101,8 +101,8 @@
     </div>`).join('');
   }
   R('v22-material-new','工作素材管理','每日素材录入',()=>{
-    const m=(db().materials||[]).find(x=>x.date===state.materialDate);
-    const learn=m?.learn||'',work=m?.work||'',insight=m?.insight||'';
+    const m=(db().records||[]).find(x=>x.date===state.materialDate);
+    const learn=m?.learn||'',work=m?.done||m?.content||'',insight=m?.insight||'';
     return `${head('每日素材录入','学习 / 工作 / 心得三段式录入；联动清单仅作思考模板，需人工确认后才填入')}
     <div class="card formcard">
       <div class="fieldrow">
@@ -114,9 +114,9 @@
       <div class="field"><label>📚 今日学习素材</label><textarea id="mt-learn" rows="3" placeholder="今天学到的知识、方法、工具、流程…">${esc(learn)}</textarea></div>
       <div class="field"><label>🧱 今日工作素材</label><textarea id="mt-work" rows="4" placeholder="今天完成的工作、跟进的项目、会议结论、数据结果…">${esc(work)}</textarea></div>
       <div class="field"><label>💡 今日心得素材</label><textarea id="mt-insight" rows="3" placeholder="复盘、方法论、可改进点、可写进简历的提炼…">${esc(insight)}</textarea></div>
-      <div class="field"><label>附件（可多选，真实写入本地附件库）</label><input type="file" id="mt-files" multiple><div class="muted">已有附件：${(m?.attachments||[]).length} 个${(m?.attachments||[]).length?' · '+m.attachments.map(a=>esc(a.name)).join('、'):''}</div></div>
+      <div class="field"><label>附件（可多选，真实写入本地附件库）</label><input type="file" id="mt-files" multiple><div class="muted">已有附件：${(m?.attachmentIds||[]).length} 个</div></div>
       <div class="toolbar"><button class="primary" data-action="v22-p2-save-material">💾 保存素材</button>
-        <span class="muted">${m?'该日期已有素材，保存将更新并保留历史版本':'该日期尚无素材'}${m?.updatedAt?' · 最后更新 '+esc(m.updatedAt.slice(0,16).replace('T',' ')):''}</span>
+        <span class="muted">${m?'该日期已有素材，保存将更新':'该日期尚无素材'}${m?.updatedAt?' · 最后更新 '+esc(m.updatedAt.slice(0,16).replace('T',' ')):''}</span>
         <button data-nav="v22-materials">返回素材库</button></div>
     </div>
 
@@ -141,44 +141,39 @@
    * ============================================================ */
   function srcRef(date){
     const d=db();
-    const m=(d.materials||[]).find(x=>x.date===date);
     const recs=(d.records||[]).filter(x=>x.date===date);
     const ms=(d.milestones||[]).filter(x=>x.status!=='已闭环'&&x.due&&x.due<=date);
-    return {records:recs.map(r=>r.id),material:m?m.id:'',milestones:ms.map(x=>x.id)};
+    return {records:recs.map(r=>r.id),material:'',milestones:ms.map(x=>x.id)};
   }
   function srcRefWeek(ws,we){
     const d=db();
-    return {records:(d.records||[]).filter(x=>x.date>=ws&&x.date<=we).map(r=>r.id),
-      materials:(d.materials||[]).filter(x=>x.date>=ws&&x.date<=we).map(m=>m.id)};
+    return {records:(d.records||[]).filter(x=>x.date>=ws&&x.date<=we).map(r=>r.id)};
   }
   function srcTitles(ids,type){
-    const d=db(),arr=type==='records'?d.records:(type==='materials'?d.materials:d.milestones||[]);
+    const d=db(),arr=type==='records'?d.records:(d.milestones||[]);
     return (ids||[]).map(id=>{const x=(arr||[]).find(y=>y.id===id);return x?(x.title||x.date||x.id):'（已删除）'});
   }
   function srcLine(ref){
     if(!ref)return '';
-    const r=srcTitles(ref.records,'records'),m=srcTitles(ref.material?[ref.material]:[],'materials'),mi=srcTitles(ref.milestones,'milestones');
+    const r=srcTitles(ref.records,'records'),mi=srcTitles(ref.milestones,'milestones');
     const parts=[];
     if(r.length)parts.push('工作记录 '+r.length+' 条：'+r.slice(0,3).map(x=>esc(x)).join('、')+(r.length>3?' 等':''));
-    if(m.length)parts.push('当日素材 1 条');
     if(mi.length)parts.push('未闭环节点 '+mi.length+' 个');
     return parts.length?parts.join('；'):'（原始素材已被删除或改动）';
   }
   function dailySource(date){
     const d=db();
-    const m=(d.materials||[]).find(x=>x.date===date);
     const recs=(d.records||[]).filter(x=>x.date===date);
     const openMs=(d.milestones||[]).filter(x=>x.status!=='已闭环');
     const plans=(d.plans||[]).filter(x=>x.status!=='完成');
-    return {m,recs,openMs,plans};
+    return {recs,openMs,plans};
   }
   function genDaily(date){
-    const {m,recs,openMs,plans}=dailySource(date);
-    if(!m&&!recs.length)return {p1:'',p2:'',p3:'',warn:`${date} 没有录入任何素材或工作记录，日报内容保持空白。请先到「每日素材录入」或「工作记录」补录。`};
+    const {recs,openMs,plans}=dailySource(date);
+    if(!recs.length)return {p1:'',p2:'',p3:'',warn:`${date} 没有录入任何工作记录，日报内容保持空白。请先到「每日素材录入」或「工作记录」补录。`};
     const sents=t=>String(t||'').split(/[\n。；;]+/).map(s=>s.replace(/^\s*[\-·•]\s*/,'').trim()).filter(s=>s.length>=4);
     const p1=[
-      ...recs.map(r=>`· ${r.title||'工作记录'}：${r.done||r.content||'（未填写完成情况）'}`),
-      m&&m.work?`· ${m.work}`:''
+      ...recs.map(r=>`· ${r.title||'工作记录'}：${r.done||r.content||'（未填写完成情况）'}`)
     ].filter(Boolean).join('\n');
     const issueHits=[];
     recs.forEach(r=>{
@@ -195,10 +190,9 @@
     const p3=[
       ...plans.filter(x=>!x.due||x.due>=date).slice(0,5).map(x=>`· 推进「${x.name}」${x.due?'（计划 '+x.due+' 前完成）':''}`),
       ...openMs.filter(x=>!x.due||x.due>date).slice(0,5).map(x=>`· 跟进节点「${x.title||x.model||x.id}」${x.due?'（'+x.due+'）':''}`),
-      ...nextHits.slice(0,3),
-      m&&m.insight?`· 沉淀：${m.insight}`:''
+      ...nextHits.slice(0,3)
     ].filter(Boolean).join('\n')||(projNames.length?`· 推进「${projNames[0]}」：按今日结果补充待办并复查（草稿，可修改）。`:'· 明日优先：补齐今日记录中的问题与下一步计划（草稿，可修改）。');
-    return {p1,p2,p3,note:`依据 ${recs.length} 条工作记录、${m?'1 条当日素材':'0 条当日素材'}、${openMs.length} 个未闭环节点生成；第二、三部分优先取用记录原文，取不到时给草稿，可人工修改。`};
+    return {p1,p2,p3,note:`依据 ${recs.length} 条工作记录、${openMs.length} 个未闭环节点生成；第二、三部分优先取用记录原文，取不到时给草稿，可人工修改。`};
   }
   function dailyReportText(){
     return `【一、今日工作完成情况】\n${val('#dr-p1')}\n\n【二、今日问题及处理情况】\n${val('#dr-p2')}\n\n【三、下一步工作计划】\n${val('#dr-p3')}`;
@@ -218,9 +212,9 @@
         <div class="toolbar"><button class="primary" data-action="v22-p2-daily-check">检查当天素材</button><button data-action="v22-p2-daily-gen">🤖 生成日报</button><button data-action="v22-p2-daily-fill">补全空白段落</button></div>
         ${autoFilled.length?`<div class="notice">✍️ 已保存版本中第 ${autoFilled.map(k=>k.slice(1)).join('、')} 部分为空，已按当天记录自动补草稿（灰色提示，可直接改，保存后生效）。</div>`:''}
         <div class="srclist">
-          <div><b>当日素材</b>：${src.m?'已录入（学习 '+((src.m.learn||'').length)+' 字 / 工作 '+((src.m.work||'').length)+' 字 / 心得 '+((src.m.insight||'').length)+' 字）':badge('未录入','warn')}</div>
           <div><b>工作记录</b>：${src.recs.length} 条 ${src.recs.length?'· '+src.recs.map(r=>esc(r.title||'')).join('、').slice(0,80):''}</div>
-          <div><b>关联附件</b>：${(src.m?.attachments||[]).length} 个</div>
+          <div><b>学习 / 心得</b>：学习 ${src.recs.filter(r=>r.learn).length} 条 · 心得 ${src.recs.filter(r=>r.insight).length} 条</div>
+          <div><b>关联附件</b>：${src.recs.reduce((a,r)=>a+(r.attachmentIds||[]).length,0)} 个</div>
         </div>
         ${g.warn?`<div class="notice warn">⚠️ ${esc(g.warn)}</div>`:''}
         ${g.note?`<div class="notice">${esc(g.note)}</div>`:''}
@@ -246,35 +240,33 @@
    * ============================================================ */
   function weeklySource(ws,we){
     const d=db();
-    const mats=(d.materials||[]).filter(x=>x.date>=ws&&x.date<=we);
     const recs=(d.records||[]).filter(x=>x.date>=ws&&x.date<=we);
-    const days=[...new Set([...mats.map(x=>x.date),...recs.map(x=>x.date)])].sort();
-    return {mats,recs,days};
+    const days=[...new Set(recs.map(x=>x.date))].sort();
+    return {recs,days};
   }
   function genWeekly(ws,we){
-    const d=db(),{mats,recs,days}=weeklySource(ws,we);
-    if(!mats.length&&!recs.length)return {p1:'',p2:'',p3:'',warn:`${ws} ~ ${we} 没有素材或工作记录，周报内容保持空白。可切换周份或先补录素材。`};
+    const d=db(),{recs,days}=weeklySource(ws,we);
+    if(!recs.length)return {p1:'',p2:'',p3:'',warn:`${ws} ~ ${we} 没有工作记录，周报内容保持空白。可切换周份或先补录。`};
     const achv=recs.filter(r=>(r.tags||[]).includes('简历重点成果')||r.achievement);
     const cards=(d.achievementCards||[]).filter(c=>c.date>=ws&&c.date<=we||c.weekStart===ws);
     const byProj=recs.reduce((m,x)=>{const k=x.project||'未关联项目';(m[k]=m[k]||[]).push(x);return m},{});
     const p1=[
       ...achv.map(r=>`· ${r.title||'成果'}：${r.done||r.content||''}`),
       ...cards.map(c=>`· ${c.title}：${c.summary||''}`),
-      ...mats.filter(m=>m.insight).map(m=>`· ${m.date} 心得沉淀：${m.insight.split('\n')[0]}`)
+      ...recs.filter(r=>r.insight).map(r=>`· ${r.date} 心得沉淀：${r.insight.split('\n')[0]}`)
     ].filter(Boolean).join('\n')||'（本周记录中未标记成果，可在右侧「个人成果」补充，或点「帮我找成果」从真实记录中筛选候选）';
     const issues=recs.filter(r=>r.issue);
     const p2=issues.length?issues.map(r=>`· 问题：${r.issue}\n  原因：${r.reason||'待确认'}\n  措施：${r.measure||r.done||'待补充'}\n  状态：${r.status||'进行中'}`).join('\n'):'（本周记录中没有登记问题；如确有异常，请在右侧补充或点「帮我找问题」检索）';
-    const p3=`本周共录入 ${recs.length} 条工作记录、${mats.length} 天素材，覆盖 ${days.length} 天。\n`+
+    const p3=`本周共录入 ${recs.length} 条工作记录，覆盖 ${days.length} 天。\n`+
       Object.entries(byProj).map(([k,v])=>`· ${k}：${v.length} 条记录`).join('\n')+
-      (mats.length?`\n· 学习/心得素材：${mats.filter(m=>m.learn).length} 天学习、${mats.filter(m=>m.insight).length} 天心得。`:'')+
       '\n（以上数字均由系统按真实记录统计，可改写为更口语化的分享小结）';
-    return {p1,p2,p3,note:`依据 ${recs.length} 条工作记录、${mats.length} 天素材、${days.length} 个有记录日期统计生成，可人工修改；原始素材不受影响。`};
+    return {p1,p2,p3,note:`依据 ${recs.length} 条工作记录、${days.length} 个有记录日期统计生成，可人工修改；原始记录不受影响。`};
   }
   function weeklyText(){
     return `【第一部分：个人成果】\n${val('#wr-p1')}\n\n【第二部分：遇到的问题及改善（问题→原因→措施→状态）】\n${val('#wr-p2')}\n\n【第三部分：可分享的小结】\n${val('#wr-p3')}`;
   }
   R('v22-weekly','工作素材管理','周报生成',()=>{
-    const d=db(),ws=state.weeklyWs,we=D().weekEnd(ws),{mats,recs,days}=weeklySource(ws,we);
+    const d=db(),ws=state.weeklyWs,we=D().weekEnd(ws),{recs,days}=weeklySource(ws,we);
     const saved=(d.weeklyReports||[]).find(x=>x.ws===ws);
     const g=saved||genWeekly(ws,we);
     const dateList=Array.from({length:7},(_,i)=>D().addDays(ws,i));
@@ -313,10 +305,9 @@
     </div>
     <div class="card"><h3 class="sectiontitle">📚 本周真实素材明细（只读，生成依据）</h3>
       <div class="tablewrap"><table><thead><tr><th>日期</th><th>类型</th><th>内容摘要</th></tr></thead><tbody>
-      ${[...mats.map(m=>({date:m.date,type:'素材',text:`学习 ${(m.learn||'').slice(0,30)}｜工作 ${(m.work||'').slice(0,40)}｜心得 ${(m.insight||'').slice(0,30)}`})),
-        ...recs.map(r=>({date:r.date,type:'工作记录',text:`${r.title||''}｜${(r.done||'').slice(0,50)}${r.issue?'｜问题：'+r.issue.slice(0,30):''}`}))]
+      ${[...recs.map(r=>({date:r.date,type:'工作记录',text:`${r.title||''}｜${(r.done||r.content||'').slice(0,50)}${r.issue?'｜问题：'+r.issue.slice(0,30):''}`}))]
         .sort((a,b)=>String(a.date).localeCompare(String(b.date)))
-        .map(x=>`<tr><td>${esc(x.date)}</td><td>${badge(x.type,x.type==='素材'?'info':'')}</td><td class="clip">${esc(x.text)}</td></tr>`).join('')||`<tr><td colspan="3">${empty('本周暂无素材与记录')}</td></tr>`}
+        .map(x=>`<tr><td>${esc(x.date)}</td><td>${badge(x.type,x.type==='素材'?'info':'')}</td><td class="clip">${esc(x.text)}</td></tr>`).join('')||`<tr><td colspan="3">${empty('本周暂无记录')}</td></tr>`}
       </tbody></table></div></div>`;
   });
 
@@ -339,19 +330,19 @@
         ${o.undone?badge('已撤销',''):`<button class="small" data-action="v22-p2-undo-one" data-id="${esc(o.id)}">撤销</button>`}</div>`).join('')||empty('暂无操作历史')}</div>`;
   });
   R('v22-study-records','工作素材管理','学习记录',()=>{
-    const d=db(),ms=(d.materials||[]).filter(x=>x.learn).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-    return `${head('学习记录','自动汇总每日素材中的「学习素材」段；独立学习条目单独录入')}
+    const d=db(),ms=(d.records||[]).filter(x=>x.learn).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+    return `${head('学习记录','自动汇总工作记录中的「学习」段；独立学习条目单独录入')}
     <div class="card"><div class="toolbar"><button class="primary" data-action="v22-p2-study-new">＋ 新增学习记录</button><button data-nav="v22-material-new">去每日素材录入</button></div></div>
-    <div class="card"><h3 class="sectiontitle">来自每日素材（${ms.length} 天）</h3>
-      ${ms.slice(0,60).map(m=>`<div class="rowitem"><b>${esc(m.date)} · ${esc(m.project||'未关联项目')}</b><div class="muted">${esc((m.learn||'').slice(0,120))}</div></div>`).join('')||empty('暂未录入学习素材')}</div>
+    <div class="card"><h3 class="sectiontitle">来自工作记录（${ms.length} 条）</h3>
+      ${ms.slice(0,60).map(m=>`<div class="rowitem"><b>${esc(m.date)} · ${esc(m.project||'未关联项目')}</b><div class="muted">${esc((m.learn||'').slice(0,120))}</div></div>`).join('')||empty('暂未录入学习内容')}</div>
     <div class="card"><h3 class="sectiontitle">独立学习条目</h3>
       ${(d.studyRecords||[]).map(x=>`<div class="rowitem"><b>${esc(x.title||x.date)}</b><span class="muted">${esc(x.date||'')} · ${esc(x.category||'')}</span><button class="small danger" data-action="v22-p2-study-del" data-id="${esc(x.id)}">删除</button></div>`).join('')||empty('暂无独立学习条目')}</div>`;
   });
   R('v22-insights','工作素材管理','工作心得',()=>{
-    const d=db(),ms=(d.materials||[]).filter(x=>x.insight).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-    return `${head('工作心得','自动汇总每日素材中的「心得素材」段，可提炼为成果卡与简历素材')}
+    const d=db(),ms=(d.records||[]).filter(x=>x.insight).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+    return `${head('工作心得','自动汇总工作记录中的「心得」段，可提炼为成果卡与简历素材')}
     <div class="card"><div class="toolbar"><button class="primary" data-action="v22-p2-insight-new">＋ 新增心得</button><button data-nav="v22-material-new">去每日素材录入</button></div></div>
-    <div class="card"><h3 class="sectiontitle">来自每日素材（${ms.length} 天）</h3>
+    <div class="card"><h3 class="sectiontitle">来自工作记录（${ms.length} 条）</h3>
       ${ms.slice(0,60).map(m=>`<div class="rowitem"><b>${esc(m.date)} · ${esc(m.project||'未关联项目')}</b><div class="muted">${esc((m.insight||'').slice(0,140))}</div></div>`).join('')||empty('暂未录入心得')}</div>
     <div class="card"><h3 class="sectiontitle">独立心得条目</h3>
       ${(d.insights||[]).map(x=>`<div class="rowitem"><b>${esc(x.title||x.date)}</b><span class="muted">${esc(x.date||'')}</span><button class="small danger" data-action="v22-p2-insight-del" data-id="${esc(x.id)}">删除</button></div>`).join('')||empty('暂无独立心得')}</div>`;
@@ -363,38 +354,40 @@
   const on=(a,fn)=>S().on(a,fn);
   const refresh=()=>N().renderMain();
 
-  /* --- 素材保存 --- */
+  /* --- 素材保存（L3 起写入工作记录，不再写 materials） --- */
   on('v22-p2-save-material',async()=>{
     const date=val('#mt-date');if(!date){toast('请选择素材日期');return}
     let files=[];const fi=$('#mt-files');
     if(fi&&fi.files.length){try{toast('正在写入附件…');files=await S().uploadFiles(fi.files,{date,project:val('#mt-project')})}catch(e){toast('附件写入失败：'+e.message);return}}
     const d=db(),now=new Date().toISOString();
-    const data={date,learn:val('#mt-learn'),work:val('#mt-work'),insight:val('#mt-insight'),
-      project:val('#mt-project'),tags:[...$$('.mt-tag:checked')].map(x=>x.value),
-      public:val('#mt-public')==='1',attachments:files.map(f=>({id:f.id,name:f.name,size:f.size}))};
-    if(![data.learn,data.work,data.insight,data.project].some(Boolean)&&!files.length){toast('内容为空，未保存（请至少填写一段或上传附件）');return}
-    const prev=d.materials.find(x=>x.date===date);
+    const learn=val('#mt-learn'),work=val('#mt-work'),insight=val('#mt-insight'),project=val('#mt-project');
+    const data={date,learn,done:work,insight,project,tags:[...$$('.mt-tag:checked')].map(x=>x.value),
+      public:val('#mt-public')==='1',attachmentIds:files.map(f=>f.id)};
+    if(![learn,work,insight,project].some(Boolean)&&!files.length){toast('内容为空，未保存（请至少填写一段或上传附件）');return}
+    const firstLine=String(work||learn||insight||'').split(/[\n。；;]/)[0].trim();
+    const title=firstLine.slice(0,40)||`${project||'未关联项目'} · ${date} 记录`;
+    const prev=d.records.find(x=>x.date===date);
     if(prev){
       const before=clone(prev);
-      Object.assign(prev,data,{updatedAt:now,history:[...(prev.history||[]),{at:now,before}]});
-      S().logOp({source:'素材录入',action:'修改素材',entityType:'素材',entityId:prev.id,before,after:clone(prev),summary:`更新 ${date} 素材`});
+      Object.assign(prev,data,{title:prev.title||title,updatedAt:now});
+      S().logOp({source:'素材录入',action:'修改记录',entityType:'工作记录',entityId:prev.id,before,after:clone(prev),summary:`更新 ${date} 记录`});
     }else{
-      const rec={id:uid('MT'),...data,createdAt:now,updatedAt:now,history:[]};
-      d.materials.unshift(rec);
-      S().logOp({source:'素材录入',action:'新增素材',entityType:'素材',entityId:rec.id,before:null,after:clone(rec),summary:`新增 ${date} 素材`});
+      const rec={id:uid('R'),title,...data,createdAt:now,updatedAt:now,source:'录入',issue:'',content:''};
+      d.records.unshift(rec);
+      S().logOp({source:'素材录入',action:'新增记录',entityType:'工作记录',entityId:rec.id,before:null,after:clone(rec),summary:`新增 ${date} 记录`});
     }
     setS('materialDate',date);save();toast('素材已保存（原始内容未被生成结果覆盖）');refresh();
   });
-  on('v22-p2-mt-edit',id=>{const m=db().materials.find(x=>x.id===id);if(!m)return;setS('materialDate',m.date);N().navigate('v22-material-new')});
-  on('v22-p2-mt-pub',id=>{const m=db().materials.find(x=>x.id===id);if(!m)return;
-    const before=clone(m);m.public=!m.public;S().logOp({source:'素材库',action:'修改可见性',entityType:'素材',entityId:id,before,after:clone(m),summary:(m.public?'公开 ':'转私密 ')+m.date});
+  on('v22-p2-mt-edit',id=>{const m=db().records.find(x=>x.id===id);if(!m)return;setS('materialDate',m.date);N().navigate('v22-material-new')});
+  on('v22-p2-mt-pub',id=>{const m=db().records.find(x=>x.id===id);if(!m)return;
+    const before=clone(m);m.public=!m.public;S().logOp({source:'素材库',action:'修改可见性',entityType:'工作记录',entityId:id,before,after:clone(m),summary:(m.public?'公开 ':'转私密 ')+m.date});
     save();toast(m.public?'已设为公开':'已转为私密');refresh()});
-  on('v22-p2-mt-del',id=>{const m=db().materials.find(x=>x.id===id);if(!m)return;
-    if(!confirm(`确定删除 ${m.date} 的素材吗？将移入回收站，可恢复。`))return;
-    const r=S().softDelete('素材',id,'素材库删除');toast(r.msg);refresh()});
+  on('v22-p2-mt-del',id=>{const m=db().records.find(x=>x.id===id);if(!m)return;
+    if(!confirm(`确定删除 ${m.date} 的记录吗？将移入回收站，可恢复。`))return;
+    const r=S().softDelete('工作记录',id,'素材库删除');toast(r.msg);refresh()});
   on('v22-p2-mt-export',()=>{
-    S().exportCSV('个人素材库',['日期','学习素材','工作素材','心得素材','项目','标签','附件数','公开'],
-      db().materials.map(m=>[m.date,m.learn||'',m.work||'',m.insight||'',m.project||'',(m.tags||[]).join('|'),(m.attachments||[]).length,m.public?'公开':'私密']));
+    S().exportCSV('个人素材库',['日期','标题','学习','工作','心得','项目','标签','附件数','公开'],
+      db().records.map(m=>[m.date,m.title||'',m.learn||'',m.done||m.content||'',m.insight||'',m.project||'',(m.tags||[]).join('|'),(m.attachmentIds||[]).length,m.public?'公开':'私密']));
     toast('素材库 CSV 已导出')});
 
   /* --- 联动清单勾选交互（全局委托，避免重渲染丢失绑定） --- */
@@ -544,11 +537,10 @@
   function findCandidates(kind){
     const ws=state.weeklyWs,we=D().weekEnd(ws),d=db();
     const recs=d.records.filter(x=>x.date>=ws&&x.date<=we);
-    const mats=d.materials.filter(x=>x.date>=ws&&x.date<=we);
     let items;
     if(kind==='achv'){
-      items=[...recs.filter(r=>(r.tags||[]).includes('简历重点成果')||r.achievement||/完成|优化|提升|落地|推动|输出/.test(r.done||'')).map(r=>({id:r.id,label:`${r.date} ${r.title||''}`,text:(r.done||'').slice(0,120)})),
-        ...mats.filter(m=>m.insight).map(m=>({id:m.id,label:`${m.date} 心得素材`,text:m.insight.slice(0,120)}))];
+      items=[...recs.filter(r=>(r.tags||[]).includes('简历重点成果')||r.achievement||/完成|优化|提升|落地|推动|输出/.test(r.done||'')).map(r=>({id:r.id,label:`${r.date} ${r.title||''}`,text:(r.done||r.content||'').slice(0,120)})),
+        ...recs.filter(r=>r.insight).map(r=>({id:r.id,label:`${r.date} 心得沉淀`,text:(r.insight||'').slice(0,120)}))];
     }else{
       items=[...recs.filter(r=>r.issue).map(r=>({id:r.id,label:`${r.date} ${r.title||''}`,text:`问题：${r.issue}${r.reason?'｜原因：'+r.reason:''}${r.measure?'｜措施：'+r.measure:''}${r.status?'｜状态：'+r.status:''}`})),
         ...d.milestones.filter(x=>x.status!=='已闭环'&&x.gap).map(x=>({id:x.id,label:`节点 ${x.title||x.model||x.id}`,text:`缺口/风险：${x.gap}${x.due?'｜到期 '+x.due:''}`}))];
@@ -597,6 +589,9 @@
 
   /* 供阶段3/4调用的真实业务能力（不经过 AI 猜测） */
   window.PMCP2={genDaily,genWeekly,dailySource,weeklySource,copyText,
-    createMaterial:o=>{const d=db(),now=new Date().toISOString(),rec={id:uid('MT'),date:o.date||TODAY(),learn:o.learn||'',work:o.work||'',insight:o.insight||'',project:o.project||'',tags:o.tags||[],attachments:[],public:!!o.public,createdAt:now,updatedAt:now,history:[]};
-      d.materials.unshift(rec);S().logOp({source:o.source||'自然语言指令',action:'新增素材',entityType:'素材',entityId:rec.id,before:null,after:clone(rec),summary:rec.date+' 素材'});save();return rec}};
+    createMaterial:o=>{const d=db(),now=new Date().toISOString(),
+      firstLine=String(o.work||o.learn||o.insight||'').split(/[\n。；;]/)[0].trim(),
+      title=firstLine.slice(0,40)||`${o.project||'未关联项目'} · ${o.date||TODAY()} 记录`,
+      rec={id:uid('R'),date:o.date||TODAY(),learn:o.learn||'',done:o.work||'',insight:o.insight||'',project:o.project||'',tags:o.tags||[],attachmentIds:[],public:!!o.public,title,createdAt:now,updatedAt:now,source:o.source||'自然语言指令',issue:'',content:''};
+      d.records.unshift(rec);S().logOp({source:o.source||'自然语言指令',action:'新增记录',entityType:'工作记录',entityId:rec.id,before:null,after:clone(rec),summary:rec.date+' 记录'});save();return rec}};
 })();

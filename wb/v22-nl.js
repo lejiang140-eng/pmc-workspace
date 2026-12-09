@@ -276,20 +276,26 @@
   }
   function doAddMaterial(e){
     const d=db(),now=new Date().toISOString();
-    const prev=d.materials.find(x=>x.date===e.date);
+    const prev=d.records.find(x=>x.date===e.date);
     let rec;
     if(prev){
       const before=clone(prev);
-      ['learn','work','insight','project'].forEach(k=>{if(e[k])prev[k]=prev[k]?prev[k]+'；'+e[k]:e[k]});
+      if(e.learn)prev.learn=prev.learn?prev.learn+'；'+e.learn:e.learn;
+      if(e.work)prev.done=prev.done?prev.done+'；'+e.work:e.work;
+      if(e.insight)prev.insight=prev.insight?prev.insight+'；'+e.insight:e.insight;
+      if(e.project)prev.project=e.project;
+      if(e.tags)prev.tags=[...new Set([...(prev.tags||[]),...e.tags])];
       prev.updatedAt=now;rec=prev;
-      S().logOp({source:'自然语言指令',action:'更新素材',entityType:'素材',entityId:rec.id,before,after:clone(rec),summary:rec.date+' 素材'});
+      S().logOp({source:'自然语言指令',action:'更新记录',entityType:'工作记录',entityId:rec.id,before,after:clone(rec),summary:rec.date+' 记录'});
     }else{
-      rec={id:uid('MT'),date:e.date,learn:e.learn||'',work:e.work||'',insight:e.insight||'',project:e.project||'',tags:e.tags||[],attachments:[],public:false,createdAt:now,updatedAt:now,history:[]};
-      d.materials.unshift(rec);
-      S().logOp({source:'自然语言指令',action:'新增素材',entityType:'素材',entityId:rec.id,before:null,after:clone(rec),summary:rec.date+' 素材'});
+      const firstLine=String(e.work||e.learn||e.insight||'').split(/[\n。；;]/)[0].trim();
+      const title=firstLine.slice(0,40)||`${e.project||'未关联项目'} · ${e.date} 记录`;
+      rec={id:uid('R'),date:e.date,title,project:e.project||'',tags:e.tags||[],done:e.work||'',learn:e.learn||'',insight:e.insight||'',issue:'',content:'',attachmentIds:[],public:false,createdAt:now,updatedAt:now,source:'自然语言指令'};
+      d.records.unshift(rec);
+      S().logOp({source:'自然语言指令',action:'新增记录',entityType:'工作记录',entityId:rec.id,before:null,after:clone(rec),summary:rec.date+' 记录'});
     }
     save();
-    return {ok:true,html:`✅ 已保存 ${esc(rec.date)} 的素材${prev?'（合并到已有素材）':''}<div class="nl-kv"><span>学习</span>${esc(rec.learn||'—')}</div><div class="nl-kv"><span>工作</span>${esc(rec.work||'—')}</div><div class="nl-kv"><span>心得</span>${esc(rec.insight||'—')}</div>`,opId:null};
+    return {ok:true,html:`✅ 已保存 ${esc(rec.date)} 的记录${prev?'（合并到已有记录）':''}<div class="nl-kv"><span>学习</span>${esc(rec.learn||'—')}</div><div class="nl-kv"><span>工作</span>${esc(rec.done||'—')}</div><div class="nl-kv"><span>心得</span>${esc(rec.insight||'—')}</div>`,opId:null};
   }
   function doModify(recId,field,value){
     const r=db().records.find(x=>x.id===recId);if(!r)return {ok:false,html:'要修改的记录已不存在'};
@@ -366,8 +372,7 @@
     const label=e.range?`${e.range.label}（${e.range.a} ~ ${e.range.b}）`:'全部';
     if(e.q==='count'){
       const rs=d.records.filter(x=>inRange(x)&&(!e.project||x.project===e.project));
-      const mats=(d.materials||[]).filter(x=>inRange(x));
-      return {ok:true,html:`📊 <b>${label}</b>${e.project?' · '+esc(e.project):''}：<div class="nl-stats"><div><b>${rs.length}</b><span>工作记录</span></div><div><b>${mats.length}</b><span>素材天数</span></div><div><b>${rs.filter(x=>x.issue).length}</b><span>含问题记录</span></div></div>`};
+      return {ok:true,html:`📊 <b>${label}</b>${e.project?' · '+esc(e.project):''}：<div class="nl-stats"><div><b>${rs.length}</b><span>工作记录</span></div><div><b>${rs.filter(x=>x.learn||x.insight).length}</b><span>含学习/心得</span></div><div><b>${rs.filter(x=>x.issue).length}</b><span>含问题记录</span></div></div>`};
     }
     if(e.q==='open_issues'){
       const ms=d.milestones.filter(x=>x.status!=='已闭环'&&(!e.project||x.projectName===e.project));
@@ -497,10 +502,10 @@
     }
     if(p.intent==='add_material'){
       const e=p.entities;state.pending={kind:'add_material',entities:e,risk:'mid'};
-      pushSys(`<b>将保存每日素材，请确认</b>${previewFields([
-        {key:'date',label:'素材日期',value:e.date},{key:'project',label:'关联项目',value:e.project||'（未关联）'},
-        {key:'learn',label:'学习素材',value:e.learn,type:'textarea'},{key:'work',label:'工作素材',value:e.work,type:'textarea'},{key:'insight',label:'心得素材',value:e.insight,type:'textarea'}])}
-        <div class="nl-risk mid">中风险：同日已有素材时会合并，不覆盖原内容</div>`,
+      pushSys(`<b>将保存工作记录，请确认</b>${previewFields([
+        {key:'date',label:'记录日期',value:e.date},{key:'project',label:'关联项目',value:e.project||'（未关联）'},
+        {key:'learn',label:'学习',value:e.learn,type:'textarea'},{key:'work',label:'工作',value:e.work,type:'textarea'},{key:'insight',label:'心得',value:e.insight,type:'textarea'}])}
+        <div class="nl-risk mid">中风险：同日已有记录时会合并，不覆盖原内容</div>`,
         [{id:'confirm',label:'确认保存',cls:'primary'},{id:'cancel',label:'取消'}]);
       return renderPanel();
     }

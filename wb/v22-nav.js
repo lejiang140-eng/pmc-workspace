@@ -71,7 +71,7 @@ window.PMCV22=(()=>{
     return `<div class="v22-shell">
     <header class="v22-topbar">
       <button class="v22-icobtn" id="v22MenuBtn" title="菜单">☰</button>
-      <div class="v22-brand"><span class="logo">💎</span><span class="bt">PMC工作台 · 免费公开版</span><span class="ver">V3.5.6</span></div>
+      <div class="v22-brand"><span class="logo">💎</span><span class="bt">PMC工作台 · 免费公开版</span><span class="ver">V3.5.7</span></div>
       <div class="v22-search"><input id="v22Search" placeholder="搜索记录、项目、节点、词汇、面试…" value="${esc(C().searchTerm)}" autocomplete="off"><div id="v22SearchResults" class="v22-search-res"></div></div>
       <div class="v22-topactions">
         <button class="tbtn v22-cmdbtn" id="v22CmdBtn" title="全局命令面板（⌘K / Ctrl+K）">⌘ <span class="k">K</span></button>
@@ -197,7 +197,6 @@ window.PMCV22=(()=>{
     const projs=(d.projects||[]).filter(hit).map(p=>({title:p.name,sub:[p.brand,p.category,p.stage].filter(Boolean).join(' · '),page:'projects'}));
     const ms=(d.milestones||[]).filter(hit).map(x=>({title:x.title||x.model||x.id,sub:(x.projectName||x.project||'')+' · 到期 '+(x.due||'未设')+' · '+(x.status||''),page:'milestones',action:'edit-milestone',id:x.id}));
     const ch=(d.changes||[]).filter(hit).map(x=>({title:x.title||x.id,sub:(x.projectName||'')+' · '+(x.status||''),page:'changes',action:'edit-change',id:x.id}));
-    const mt=(d.materials||[]).filter(hit).map(m=>({title:m.project||m.id,sub:(m.date||'')+' · '+(m.work||m.insight||''),page:'v22-materials'}));
     const cm=(d.chatMessages||[]).filter(hit).map(m=>({title:(m.sender||'未知')+' · '+(m.date||''),sub:String(m.content||'').slice(0,40),page:'v22-chat-judge'}));
     const cb=(d.chatBatches||[]).filter(hit).map(b=>({title:b.groupName||b.note||b.id,sub:b.note||'群消息批次',page:'v22-chat-judge'}));
     const vc=(d.vocab||[]).filter(hit).map(v=>({title:v.word||v.en||v.id,sub:v.meaning||v.cn||'',page:'english'}));
@@ -205,7 +204,7 @@ window.PMCV22=(()=>{
     const iv=(d.interviews||[]).filter(hit).map(i=>({title:(i.company||'')+' '+(i.role||i.position||''),sub:(i.date||'')+' · '+(i.result||''),page:'jobs'}));
     const ac=(d.achievementCards||[]).filter(hit).map(a=>({title:a.title||a.id,sub:a.summary||'',page:'achievements'}));
     const at=(d.attachments||[]).filter(hit).map(a=>({title:a.name||a.id,sub:a.project||'未关联',page:'attachments'}));
-    push('工作记录',recs);push('项目',projs);push('跟踪节点',ms);push('需求变更',ch);push('每日素材',mt);
+    push('工作记录',recs);push('项目',projs);push('跟踪节点',ms);push('需求变更',ch);
     push('群消息',[...cb,...cm]);push('词汇',vc);push('投递/面试',[...ap,...iv]);push('成果卡',ac);push('附件',at);
     return groups;
   }

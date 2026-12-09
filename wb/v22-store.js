@@ -31,7 +31,8 @@
 
   /* ---------- 新数据集合（幂等、不落盘直到真正保存） ---------- */
   const COLLECTIONS={
-    materials:[],            // 每日素材 {id,date,learn,work,insight,project,tags,attachments,public,createdAt,updatedAt,history}
+    materials:[],            // 每日素材（L3 起停止写入，旧数据迁移到 records；保留空数组兼容旧库读取）
+    materialArchive:[],      // L3 迁移前旧素材的归档快照，可回溯，不参与日常展示
     linkTemplates:[],        // 学习/工作/心得联动清单模板 {id,topic,learn,work,insight,builtin}
     dailyReports:[],         // 日报 {id,date,p1,p2,p3,source,updatedAt}
     weeklyReports:[],        // 周报 {id,ws,we,p1,p2,p3,achievements,issues,updatedAt}
@@ -57,6 +58,36 @@
     chatJudgments:[]        // 研判候选 {id,messageId,batchId,type,todo|risk,fields,engine,status,note,updatedAt}
   };
   function ensure(){const d=db();for(const k in COLLECTIONS){if(!Array.isArray(d[k]))d[k]=clone(COLLECTIONS[k])}return d}
+
+  /* ---------- L3 迁移：旧 materials 逐条迁入 records；旧素材归档可回溯；幂等可重复调用 ---------- */
+  function matFingerprint(o){return [o.date||'',o.learn||'',o.work||o.done||'',o.insight||''].join('|')}
+  function migrateMaterialsToRecords(){
+    const d=ensure();
+    if(!Array.isArray(d.materials)||!d.materials.length)return {migrated:0,archived:(d.materialArchive||[]).length};
+    try{localStorage.setItem('pmc_pre_l3_backup',JSON.stringify(d))}catch{} // 迁前整库快照（独立键，覆盖保留最近一份）
+    const existing=new Set((d.records||[]).map(r=>r._legacyId||matFingerprint(r)));
+    const archive=Array.isArray(d.materialArchive)?clone(d.materialArchive):[];
+    let n=0;
+    d.materials.forEach(m=>{
+      const fp=matFingerprint(m);
+      const dup=existing.has(m.id)||existing.has(fp);
+      if(!archive.some(a=>a.id===m.id))archive.push(clone(m));
+      if(dup)return;
+      const attIds=(m.attachments||[]).map(a=>a&&a.id).filter(Boolean);
+      const firstLine=String(m.work||m.learn||m.insight||'').split(/[\n。；;]/)[0].trim();
+      const title=firstLine.slice(0,40)||`${m.project||'未关联项目'} · ${m.date||''} 素材沉淀`;
+      d.records.unshift({id:uid('R'),date:m.date||TODAY(),project:m.project||'',title,
+        tags:[...(m.tags||[])],done:m.work||'',learn:m.learn||'',insight:m.insight||'',issue:'',
+        attachmentIds:attIds,public:!!m.public,source:'L3迁移',_legacyId:m.id,
+        createdAt:m.createdAt||new Date().toISOString(),updatedAt:m.updatedAt||new Date().toISOString()});
+      existing.add(m.id);existing.add(fp);n++;
+    });
+    d.materialArchive=archive;
+    d.materials=[];
+    logOp({source:'L3迁移',action:'素材迁入记录',entityType:'工作记录',entityId:'',before:null,after:{migrated:n},summary:`迁移 ${n} 条旧素材到工作记录`});
+    if(n>0)save();
+    return {migrated:n,archived:archive.length};
+  }
 
   /* ---------- 初始联动清单模板（5 主题 · 三段式；仅模板，绝不自动写入真实日报） ---------- */
   const SEED_TEMPLATES=[
@@ -111,7 +142,7 @@
     return rec;
   }
   const ARRAY_OF={
-    '工作记录':'records','记录':'records','素材':'materials','项目':'projects','节点':'milestones','里程碑':'milestones',
+    '工作记录':'records','记录':'records','素材':'records','项目':'projects','节点':'milestones','里程碑':'milestones',
     '计划':'plans','成果卡':'achievementCards','词汇':'vocab','词汇本':'vocab','投递':'applications','面试':'interviews',
     '附件':'attachments','关联':'v21Links','模板':'linkTemplates','日报':'dailyReports','周报':'weeklyReports',
     '试产事项':'pilotItems','齐套项':'materialReady','需求':'demands','复盘':'retros','简历版本':'resumeVersions',
@@ -267,6 +298,7 @@
   window.PMCSTORE={ensure,seedTemplates,uid,clone,db,save,persist,renderApp,renderMain,toast,esc,
     ymd,parseYmd,addDays,TODAY,weekStart,weekEnd,monthStart,cnDate,weekLabel,dow,
     logOp,undoById,undoLast,arrOf,softDelete,restoreBin,purgeBin,openIDB,uploadFiles,getFile,attachMetaCount,storageStats,trimOps,
+    migrateMaterialsToRecords,
     dl,downloadBlob,wordDoc,printPDF,exportPPTX,exportCSV,zipStore,escHtml,on,SEED_TEMPLATES,ARRAY_OF};
-  ensure();seedTemplates();
+  ensure();seedTemplates();migrateMaterialsToRecords();
 })();

@@ -560,9 +560,7 @@
   function ctxPool(){
     const d=db(),out=[];
     (d.records||[]).slice(0,40).forEach(r=>out.push({t:'记录',label:`${r.date||''} ${r.title||''}`,
-      text:cut(`[工作记录 ${r.date||''}] ${r.title||''}｜完成：${r.done||r.content||'—'}｜问题：${r.issue||'—'}${r.reason?'｜原因：'+r.reason:''}${r.measure?'｜措施：'+r.measure:''}${r.status?'｜状态：'+r.status:''}${r.project?'｜项目：'+r.project:''}`,200)}));
-    (d.materials||[]).slice(0,20).forEach(m=>out.push({t:'素材',label:`${m.date||''} ${m.project||''}`,
-      text:cut(`[每日素材 ${m.date||''}] 学习：${m.learn||'—'}｜工作：${m.work||'—'}｜心得：${m.insight||'—'}${m.project?'｜项目：'+m.project:''}`,200)}));
+      text:cut(`[工作记录 ${r.date||''}] ${r.title||''}｜完成：${r.done||r.content||'—'}｜学习：${r.learn||'—'}｜心得：${r.insight||'—'}｜问题：${r.issue||'—'}${r.reason?'｜原因：'+r.reason:''}${r.measure?'｜措施：'+r.measure:''}${r.status?'｜状态：'+r.status:''}${r.project?'｜项目：'+r.project:''}`,200)}));
     (d.projects||[]).forEach(p=>out.push({t:'项目',label:p.name,
       text:cut(`[项目] ${p.name}｜阶段：${p.stage||'—'}｜状态：${p.status||'—'}｜${p.description||''}`,200)}));
     (d.milestones||[]).filter(x=>x.status!=='已闭环').forEach(x=>out.push({t:'节点',label:x.title||x.model||x.id,
@@ -1023,8 +1021,7 @@
   }
   function asstCtx(scope,question){
     const d=db(),t=T(),out=[];
-    const recLine=r=>cut(`[记录 ${r.date||''}] ${r.title||''}｜项目：${r.project||'—'}｜完成：${r.done||r.content||'—'}｜学习：${r.learn||'—'}｜问题：${r.issue||'—'}${r.reason?'｜原因：'+r.reason:''}${r.measure?'｜措施：'+r.measure:''}${r.status?'｜状态：'+r.status:''}`,240);
-    const materialLine=m=>cut(`[素材 ${m.date||''}] 项目：${m.project||'—'}｜学习：${m.learn||'—'}｜工作：${m.work||'—'}｜心得：${m.insight||'—'}`,240);
+    const recLine=r=>cut(`[记录 ${r.date||''}] ${r.title||''}｜项目：${r.project||'—'}｜完成：${r.done||r.content||'—'}｜学习：${r.learn||'—'}｜心得：${r.insight||'—'}｜问题：${r.issue||'—'}${r.reason?'｜原因：'+r.reason:''}${r.measure?'｜措施：'+r.measure:''}${r.status?'｜状态：'+r.status:''}`,240);
     const msOpen=(d.milestones||[]).filter(x=>x.status!=='已闭环');
     const plansOpen=(d.plans||[]).filter(x=>x.status!=='完成');
     const projectLines=()=>{(d.projects||[]).forEach(p=>out.push(cut(`[项目] ${p.name}｜阶段：${p.stage||'—'}｜状态：${p.status||'—'}｜说明：${p.description||'—'}`,220)))};
@@ -1035,13 +1032,11 @@
       if(!recs.length){const dates=[...new Set((d.records||[]).map(r=>r.date).filter(Boolean))].sort().reverse();if(dates.length){day=dates[0];recs=(d.records||[]).filter(r=>r.date===day)}}
       out.push(`[生成口径] 日报日期=${day}；今天=${t}；${day===t?'使用今日记录':'今日无记录，自动使用最近有记录的工作日'}`);
       recs.forEach(r=>out.push(recLine(r)));
-      (d.materials||[]).filter(m=>m.date===day).forEach(m=>out.push(materialLine(m)));
       projectLines();nodeLines();
     }else if(scope==='weekly'){
       const ws=S().weekStart(),we=S().weekEnd(ws);
       out.push(`[生成口径] 周报周期=${ws}~${we}`);
       (d.records||[]).filter(r=>r.date>=ws&&r.date<=we).forEach(r=>out.push(recLine(r)));
-      (d.materials||[]).filter(m=>m.date>=ws&&m.date<=we).forEach(m=>out.push(materialLine(m)));
       projectLines();nodeLines();
     }else if(scope==='minutes'){
       out.push('[说明] 会议原文由我直接输入；仅用原文信息，不要补写原文没有的讨论。');
@@ -1052,14 +1047,12 @@
       (d.records||[]).slice(0,8).forEach(r=>out.push(recLine(r)));
     }else if(scope==='progress'||scope==='advice'||scope==='chat'||scope==='star'||scope==='retro'||scope==='resume'){
       (d.records||[]).slice(0,scope==='chat'?14:24).forEach(r=>out.push(recLine(r)));
-      (d.materials||[]).slice(0,8).forEach(m=>out.push(materialLine(m)));
       projectLines();nodeLines();
       (d.achievementCards||[]).slice(0,8).forEach(c=>out.push(cut(`[成果卡] ${c.title||''}｜${c.summary||''}`,220)));
     }
     if(scope==='study'){
       plansOpen.slice(0,14).forEach(p=>out.push(cut(`[学习计划] ${p.name}｜截止：${p.due||'—'}｜状态：${p.status||'—'}｜内容：${p.note||p.content||'—'}`,220)));
       out.push(`[英语] 单词共 ${(d.vocab||[]).length} 个，错词 ${(d.vocab||[]).filter(v=>v.state==='错词').length} 个`);
-      (d.materials||[]).slice(0,8).forEach(m=>out.push(materialLine(m)));
       (d.sops||[]).slice(0,6).forEach(s=>out.push(cut(`[SOP] ${s.title||s.name||''}｜${s.content||s.body||''}`,220)));
     }
     if(scope==='overdue'||scope==='advice'){
