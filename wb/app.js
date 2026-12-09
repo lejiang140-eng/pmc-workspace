@@ -139,6 +139,19 @@ function batchRecordTags(){
   save();render();toast(`已给 ${n} 条记录加上标签：${add.join('、')}`);
 }
 /* L3 起素材已并入工作记录：记录的学习/心得即素材来源，原 L2 镜像到独立素材集合的链路退役。 */
+
+/* 截图识别填草稿：提示词 / JSON 解析 / 图片读 dataUrl（复用 v24-vision 链路，不持有 Key） */
+const VISION_DRAFT_PROMPT='这是一张工作截图（进度表 / 排期表 / 群聊 / 会议纪要 / 清单）。请把图中可见信息整理成一条工作记录草稿。'
+  +'只写图片里真实可见的内容，看不清写「未识别」，禁止编造责任人、日期、数量或结论。\n'
+  +'只输出下面这种 JSON，不要解释文字：\n'
+  +'{"title":"≤30字事项标题","done":"完成工作：事项与结果","learn":"学习沉淀：方法/要点，没有留空","insight":"心得小结：反思，没有留空","issue":"问题卡点：风险/缺料/责任人/时限，没有留空","tags":"逗号分隔关键词，没有留空"}';
+function parseVisionJSON(text){
+  const m=String(text||'').match(/\{[\s\S]*\}/);
+  if(!m)return null;
+  try{return JSON.parse(m[0])}catch{return null}
+}
+function fileToDataUrl(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('图片读取失败'));r.readAsDataURL(file)})}
+
 function recordForm(x){
   const projs=recProjectOptions(x&&x.project);
   const f=[{key:'date',label:'日期',type:'date',default:new Date().toISOString().slice(0,10)},
@@ -161,12 +174,22 @@ function recordForm(x){
     <div id="recIdeaOut"></div>
   </div>`);
   const attIds=[...((x&&x.attachmentIds)||[])];
+  const visionFiles=[];   // 截图识别选中的本地 File，保存时并入附件上传
   const renderAttList=()=>{
     const wrap=form.querySelector('#recAttList');if(!wrap)return;
     if(!attIds.length){wrap.innerHTML='<div class="muted">暂无附件</div>';return}
     wrap.innerHTML=attIds.map(aid=>{const a=db.attachments.find(z=>z.id===aid);return `<div class="muted" style="margin:3px 0">📎 ${esc(a?a.name:aid)} <button type="button" class="small" data-att-del="${esc(aid)}">移除</button></div>`}).join('');
     wrap.querySelectorAll('[data-att-del]').forEach(b=>b.onclick=()=>{const i=attIds.indexOf(b.dataset.attDel);if(i>=0)attIds.splice(i,1);renderAttList()});
   };
+  form.insertAdjacentHTML('beforeend',`<div class="field full" style="background:#f8faff;border:1px solid #e3e9ff;border-radius:12px;padding:12px">
+    <label>🖼 从截图识别填草稿</label>
+    <div class="toolbar" style="margin-top:8px">
+      <button type="button" class="primary" id="recVisionPick">选择截图识别</button>
+      <span id="recVisionStatus" class="muted">未识别</span>
+    </div>
+    <input type="file" id="recVisionFile" accept="image/*" hidden>
+    <div class="muted" style="margin-top:6px;line-height:1.6">识别结果只填草稿，保存前可修改；图片会一并挂到记录。未配置图片识别时仅存档、不发送任何请求。</div>
+  </div>`);
   form.insertAdjacentHTML('beforeend',`<div class="field full">
     <label>附件（可选，文件只存本机浏览器，不进 JSON 备份）</label>
     <div id="recAttList"></div>
@@ -186,6 +209,44 @@ function recordForm(x){
   };
   fillBlank();
   form.querySelector('#recFillBlank').onclick=()=>{const n=fillBlank();toast(n?`已补全 ${n} 个空白项，可直接修改`:'没有需要补全的空白项')};
+  /* 截图识别填草稿：D1-A 只填空不覆盖；D2-A 单张识别；D3-A 自动挂附件；D4-A 项目不由模型填 */
+  const visionPick=form.querySelector('#recVisionPick');
+  const visionFile=form.querySelector('#recVisionFile');
+  const visionStatus=form.querySelector('#recVisionStatus');
+  const setVisionStatus=(txt,busy)=>{visionStatus.textContent=txt;visionPick.disabled=!!busy};
+  visionPick.onclick=()=>visionFile.click();
+  visionFile.onchange=async()=>{
+    const files=[...(visionFile.files||[])];
+    if(!files.length)return;
+    files.forEach(f=>{if(!visionFiles.includes(f))visionFiles.push(f)});
+    const V=window.PMC_VISION;
+    if(!V||!V.enabled()){
+      setVisionStatus('图片理解未启用：图片已留作附件，文字请手动输入');
+      toast('图片理解未启用，图片只存本机浏览器；可在「系统设置 → AI后端配置 → 图片识别」开启');
+      return;
+    }
+    const file=files[0];
+    setVisionStatus('识别中…（模型 '+(V.cfg().model||'视觉模型')+'，最长 '+(V.cfg().timeout||45)+' 秒）',true);
+    try{
+      const dataUrl=await fileToDataUrl(file);
+      const r=await V.extract({dataUrl,maxTokens:1600,prompt:VISION_DRAFT_PROMPT});
+      const j=parseVisionJSON(r.text);
+      if(!j){setVisionStatus('模型未返回可识别内容，可手动填写');toast('模型未返回结构化内容，未编造');return}
+      ['title','done','learn','insight','issue','tags'].forEach(k=>{
+        const el=grab(k);if(!el)return;
+        const v=String(j[k]||'').trim();
+        if(v&&!el.value.trim()){el.value=v}
+      });
+      fillBlank();
+      const cost=r.estimate?('｜约 '+r.estimate.text):'';
+      setVisionStatus('已填入识别草稿，可修改后保存'+cost);
+      toast('识别完成，草稿已填入，保存前可修改');
+    }catch(err){
+      const msg=V&&V.explain?V.explain(err):(err&&err.message||String(err));
+      setVisionStatus('识别失败：'+msg);
+      toast('识别失败，未编造内容：'+msg);
+    }
+  };
   const aiFillBtn=form.querySelector('#recAiFill');
   aiFillBtn.onclick=async()=>{
     if(!(window.PMCAI&&PMCAI.available&&PMCAI.available())){const n=fillBlank();toast('AI 未启用，已按本地规则补全 '+n+' 项；配置本机 Key 后可 AI 润色');return}
@@ -220,8 +281,11 @@ function recordForm(x){
     if(!v.project||v.project==='（未关联）')v.project='';v.project=String(v.project).trim();
     let newIds=[];
     const fileInput=form.querySelector('#recAttFiles');
-    if(fileInput&&fileInput.files&&fileInput.files.length){
-      try{const ups=await PMCSTORE.uploadFiles([...fileInput.files],{project:v.project,tags:String(v.tags||'')});newIds=(ups||[]).map(a=>a.id)}catch(err){toast('附件保存失败：'+(err&&err.message||err))}
+    const pickedMap=new Map();
+    [...(fileInput&&fileInput.files?[...fileInput.files]:[]),...visionFiles].forEach(f=>pickedMap.set(f.name+'|'+f.size,f));
+    const picked=[...pickedMap.values()];
+    if(picked.length){
+      try{const ups=await PMCSTORE.uploadFiles(picked,{project:v.project,tags:String(v.tags||'')});newIds=(ups||[]).map(a=>a.id)}catch(err){toast('附件保存失败：'+(err&&err.message||err))}
     }
     const r={...v,id:(x&&x.id)||id(),attachmentIds:[...attIds,...newIds],tags:(v.tags||'').split(/[,，]/).map(s=>s.trim()).filter(Boolean),public:!!v.public,insight:String(v.insight||'').trim()};
     if(x){Object.assign(x,r);snap('工作单据',x,'编辑')}else{db.records.unshift(r);snap('工作单据',r,'新建')}
