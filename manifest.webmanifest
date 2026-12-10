@@ -8,7 +8,7 @@
   "display": "standalone",
   "orientation": "any",
   "background_color": "#F5F7FB",
-  "theme_color": "#2E6BE6",
+  "theme_color": "#4778D5",
   "categories": ["productivity", "business"],
   "icons": [
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },

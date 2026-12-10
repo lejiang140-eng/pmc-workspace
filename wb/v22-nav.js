@@ -72,7 +72,7 @@ window.PMCV22=(()=>{
     return `<div class="v22-shell">
     <header class="v22-topbar">
       <button class="v22-icobtn" id="v22MenuBtn" title="菜单">☰</button>
-      <div class="v22-brand"><span class="logo">💎</span><span class="bt">PMC工作台 · 免费公开版</span><span class="ver">V3.5.14</span></div>
+      <div class="v22-brand"><span class="logo">💎</span><span class="btext"><span class="bt">PMC工作台 · 免费公开版</span><small class="brand-sub">PERSONAL WORKSPACE · CHATGPT EDITION</small></span><span class="ver">V3.5.15</span></div>
       <div class="v22-search"><input id="v22Search" placeholder="搜索记录、项目、节点、词汇、面试…" value="${esc(C().searchTerm)}" autocomplete="off"><div id="v22SearchResults" class="v22-search-res"></div></div>
       <div class="v22-topactions">
         <button class="tbtn v22-cmdbtn" id="v22CmdBtn" title="全局命令面板（⌘K / Ctrl+K）">⌘ <span class="k">K</span></button>
@@ -95,6 +95,7 @@ window.PMCV22=(()=>{
         <div class="v22-navsearch"><input id="v22MenuSearch" placeholder="搜索菜单…"><button class="navcmpbtn ${ui.compact?'on':''}" id="v22CompactNav" title="精简导航：隐藏 P3 及以后的规划页">⇕</button></div>
         <div id="v22Fav"></div>
         <nav id="v22Nav">${navHTML()}</nav>
+        <div class="v22-side-note">本地体验版 · 数据保存在当前浏览器，更换设备请先导出 JSON 备份。</div>
       </aside>
       <main class="v22-main">
         <div class="v22-crumb" id="v22Crumb"></div>

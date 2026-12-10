@@ -183,20 +183,21 @@
     const riskRate=s.allMs.length?Math.round(s.closedMs/s.allMs.length*100):0;
 
     return `<div class="v24-home">
-      <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:2px 2px 0">
-        <div style="font-size:18px;font-weight:650;color:var(--text-strong)">${hello}，今天把 1–2 件事推进一点</div>
-        <div class="muted" style="font-size:12.5px">${t} ${wd} · 本周已记 ${s.weekR.length} 条 · 连续 ${s.streak} 天</div>
+      <div class="v24-pagehead">
+        <div class="eyebrow">PERSONAL COMMAND CENTER</div>
+        <h1>工作台首页</h1>
+        <div class="sub">${hello}，今天把 1–2 件事推进一点 · ${t} ${wd} · 本周已记 ${s.weekR.length} 条 · 连续 ${s.streak} 天</div>
       </div>
 
-      ${show('quick')?`<div class="v24-card" style="padding:12px 16px">
-        <div class="ch" style="margin-bottom:8px"><h3>⚡ 快捷记录</h3><span class="muted" style="font-size:12px">直达真实表单，全部本地保存</span></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="small" data-action="new-record">＋ 工作记录</button>
-          <button class="small" data-action="new-project">＋ 新建项目</button>
-          <button class="small" data-action="new-milestone">＋ 节点</button>
-          <button class="small" data-action="new-change">＋ 变更</button>
-          <button class="small" data-action="new-record">⚠️ 异常登记</button>
-          <button class="small" data-nav="attachments">📎 附件上传</button>
+      ${show('quick')?`<div class="v24-card" style="padding:16px 18px">
+        <div class="ch" style="margin-bottom:12px"><h3>⚡ 快捷记录</h3><span class="muted" style="font-size:12px">直达真实表单，全部本地保存</span></div>
+        <div class="v24-quick">
+          <button class="small" data-action="new-record"><span class="qi">📝</span><span>工作记录</span></button>
+          <button class="small" data-action="new-project"><span class="qi">📁</span><span>新建项目</span></button>
+          <button class="small" data-action="new-milestone"><span class="qi">◷</span><span>节点</span></button>
+          <button class="small" data-action="new-change"><span class="qi">▤</span><span>变更</span></button>
+          <button class="small" data-action="new-record"><span class="qi">⚠️</span><span>异常登记</span></button>
+          <button class="small" data-nav="attachments"><span class="qi">📎</span><span>附件上传</span></button>
         </div>
       </div>`:''}
 

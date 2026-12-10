@@ -324,3 +324,86 @@ td{padding:12px 13px!important;border-bottom:1px solid #eef1f5!important}
 .v22-topactions .tbtn{background:var(--card)!important;border-color:var(--line)!important;color:var(--text)!important}
 .v22-topactions .tbtn.ai{background:var(--ai-weak)!important;background-image:none!important;color:var(--ai)!important}
 .v22-topactions .tbtn.on{background:var(--ok-weak)!important;color:var(--ok)!important}
+
+/* ============================================================
+ * 第二轮：原型版式对齐（ChatGPT 体验版 · 布局/间距/层级）
+ * 只调视觉：不改路由、页面 id、集合、字段、AI 调用与事件绑定。
+ * ============================================================ */
+
+/* ---- 顶栏：60px 白底、品牌双行、搜索居中、按钮胶囊 ---- */
+.v22-topbar{height:60px!important;padding:0 24px!important;gap:16px!important}
+.v22-brand{gap:8px}
+.v22-brand .btext{display:flex;flex-direction:column;gap:2px}
+.v22-brand .bt{font-size:16px!important;font-weight:750!important;letter-spacing:.2px}
+.v22-brand .brand-sub{display:block;font-size:10px!important;color:var(--muted)!important;font-weight:500;letter-spacing:.8px;line-height:1.2}
+.v22-search{max-width:440px!important;flex:1;margin:0 auto}
+.v22-search input{background:#f6f8fb!important;border:1px solid var(--line)!important;border-radius:10px!important;height:38px;padding:9px 13px!important}
+.v22-topactions{gap:8px}
+.tbtn{height:32px!important;padding:0 13px!important;border-radius:10px!important;font-weight:600!important;box-shadow:none!important}
+.tbtn:hover{transform:none!important}
+.v24-theme select{height:32px!important;border-radius:10px!important}
+
+/* ---- 侧栏：238px、分组标签小字、导航项 10px 圆角 ---- */
+.v22-sidebar{width:238px!important;padding:22px 14px!important}
+.navgroup{margin-bottom:14px}
+.navgroup-head{font-size:10px!important;letter-spacing:1px!important;color:#9aa5b6!important;padding:0 12px 7px!important;border-radius:0!important;text-transform:uppercase}
+.navgroup-head .chev{display:none}
+.navgroup-head .gcount{background:transparent!important;color:#9aa5b6!important;font-size:10px}
+.navitem{border-radius:10px!important;gap:11px!important;padding:10px 12px!important;color:#536176!important;margin:2px 0}
+.navitem:hover{background:#f0f4fa!important}
+.navitem.active,.navitem.on{background:var(--primary-weak)!important;color:#315fae!important;font-weight:700}
+.v22-side-note{margin:12px 4px;padding:12px 14px;border-radius:11px;background:#f1f6ff;color:#4d6389;font-size:12px;line-height:1.6}
+
+/* ---- 页头与卡片层级 ---- */
+.pagehead h1{font-size:25px!important;font-weight:700!important;letter-spacing:-.5px}
+.sub{font-size:13px!important}
+.v24-card>h3,.card h3,.sectiontitle{font-size:15px!important}
+.v22-crumb{margin-bottom:14px}
+.v24-pagehead{margin:2px 2px 18px}
+.v24-pagehead .eyebrow{color:var(--primary);font-size:11px;font-weight:750;letter-spacing:1px}
+.v24-pagehead h1{margin:4px 0;font-size:25px;letter-spacing:-.5px;color:var(--text-strong)}
+.v24-pagehead .sub{color:var(--muted);font-size:13px;margin-top:2px}
+
+/* ---- 首页 KPI 层级（原型 stat：label 12 / num 27 750 / hint 11） ---- */
+.v24-kpi{padding:17px!important}
+.v24-kpi .k{font-size:12.5px}
+.v24-kpi .v{font-size:27px!important;font-weight:750!important}
+.v24-kpi .d{font-size:11px}
+
+/* 快捷入口：2×2 大格（原型快速入口） */
+.v24-quick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.v24-quick button{padding:15px 10px!important;border-radius:12px!important;display:flex;flex-direction:column;align-items:center;gap:7px;font-weight:600}
+.v24-quick button .qi{font-size:19px}
+
+/* ---- 旧蓝硬编码统一到令牌主蓝 ---- */
+#v25Fab{background:rgba(255,255,255,.92)!important;color:var(--primary)!important;border-color:var(--primary-weak)!important}
+#v25Fab:hover{background:#fff!important}
+.v25-grp button.primary{background:var(--primary)!important;border-color:var(--primary)!important}
+#v25AiBar b{color:var(--primary)!important}
+.calcell.today{box-shadow:inset 0 0 0 1px var(--primary)!important}
+.calcell.sel{background:var(--primary-weak)!important;border-color:var(--primary)!important}
+.calcell.sel .caldot{color:var(--primary)!important}
+.v25-kv code,.v25-link{color:var(--primary)!important}
+.v25-ai-acts button{color:var(--primary)!important;border-color:var(--primary-weak)!important}
+.v25-genbtn{color:var(--primary)!important;border-color:var(--primary-weak)!important}
+.v25-row button.primary{background:var(--primary)!important;border-color:var(--primary)!important}
+.v25-spin{border-top-color:var(--primary)!important}
+.caldot{color:var(--primary)!important}
+
+/* ---- 组件质感对齐 ---- */
+.card{border-radius:16px!important;padding:17px!important}
+.btn,button.small,button.mini{border-radius:10px!important}
+.field input,.field select,.field textarea{border-radius:9px!important}
+table th{background:#f9fafc!important}
+.modalbox{border-radius:18px!important}
+
+/* ---- 全局指令条：收紧高度与留白（不删功能、不改逻辑） ---- */
+.pmc-composer{padding:12px 14px 10px!important;margin-bottom:14px!important}
+.pmc-composer textarea.cc-input{min-height:120px!important}
+
+/* ---- 移动端 ---- */
+@media(max-width:560px){
+  .v22-topbar{padding:0 12px!important;gap:6px}
+  .v22-brand .brand-sub{display:none}
+  .v24-quick{grid-template-columns:1fr 1fr}
+}
