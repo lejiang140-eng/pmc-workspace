@@ -1,8 +1,7 @@
 /* ============================================================
  * PMC V3.6 · 行动中心首页 (v24-home.js)
- * 结构：问候 + 快捷记录条 → KPI → 今日待办 / 项目风险
- *       → 即将到期 / 成果沉淀 → 学习计划 / 近期动态
- *       → 本周节奏(趋势) / 英语成长 → 工作日历
+ * 五层布局：① 页头 → ② 统计卡片 → ③ 今日行动 / 快速入口
+ *          → ④ 近期工作动态 / 项目进度 → ⑤ 其余沉淀与辅助模块
  * 所有数字来自 PMC_CORE.db()，不使用演示数据；空库显示空态引导。
  * 只读聚合：不新增集合、不改字段、不改存储方式。
  * ============================================================ */
@@ -90,10 +89,20 @@
     const byDay=days.map(x=>d.records.filter(r=>r.date===x).length);
     const upcome=(d.interviews||[]).filter(x=>x.date&&x.date>=t).sort((a,b)=>String(a.date).localeCompare(String(b.date)))[0];
 
+    /* —— 项目进度聚合（只读：节点闭环率 + 最近未闭环节点） —— */
+    const projProgress=activeP.map(p=>{
+      const ms=allMs.filter(m=>m.projectName===p.name);
+      const closed=ms.filter(x=>x.status==='已闭环').length;
+      const total=ms.length;
+      const pct=total?Math.round(closed/total*100):0;
+      const openMs=ms.filter(x=>x.status!=='已闭环').sort((a,b)=>String(a.due||'').localeCompare(String(b.due||'')));
+      return {name:p.name,stage:p.stage||p.status||'进行中',status:p.status,brand:p.brand||p.category||'',pct,total,closed,next:openMs[0]||null};
+    }).slice(0,5);
+
     const riskN=shortMat.length+lateDemands.length+riskJudg.length+stale.length+overdue.length+openGapMs.length;
     return {d,t,ws,days,todayR,weekR,openMs,overdue,dueSoon,due7,duePlans,planDue7,dueVocab,activeP,
       cards,pendingAchv,shortMat,lateDemands,riskJudg,openGapMs,issueRecs,stale,needQuant,demandDue7,
-      closedMs,allMs,recentFeed,streak,byDay,upcome,riskN};
+      closedMs,allMs,recentFeed,streak,byDay,upcome,riskN,projProgress};
   }
 
   const kpi=(tone,ico,label,val,unit,desc,nav)=>`<div class="v24-kpi" data-tone="${tone}" ${nav?`data-nav="${nav}"`:''} style="cursor:pointer">
@@ -185,6 +194,16 @@
     <div class="hc-daylist">${dayR.length?dayR.slice(0,6).map(x=>`<div class="v24-mini"><b>${esc((x.title||'工作记录').slice(0,22))}</b><span class="muted">${esc(x.project||'')}</span></div>`).join(''):'<div class="v24-empty">当天暂无工作记录</div>'}</div>`;
   }
 
+  /* 项目进度行（只读聚合：节点闭环率 + 最近未闭环节点） */
+  function projRow(x){
+    const meta=x.total?`节点闭环 ${x.closed}/${x.total} · ${x.pct}%`:'暂无跟踪节点';
+    const next=x.next?` · 关键节点：${esc(x.next.title||x.next.model||'未命名节点')}${x.next.due?'（'+fmt(x.next.due)+'）':''}`:'';
+    return `<div class="v24-proj" data-nav="projects" style="cursor:pointer">
+      <div class="pr-top"><b>${esc(x.name)}</b><span class="tagx blue">${esc(x.stage)}</span></div>
+      <div class="pr-bar"><i style="width:${x.pct}%"></i></div>
+      <div class="pr-meta">${meta}${next}</div></div>`;
+  }
+
   function render(){
     const s=data(),d=s.d,t=s.t;
     const rows=focusRows(s);
@@ -197,6 +216,7 @@
     const riskRate=s.allMs.length?Math.round(s.closedMs/s.allMs.length*100):0;
 
     return `<div class="v24-home">
+      <!-- 第一层：页面标题 -->
       <div class="v24-pagehead">
         <div class="ph-main">
           <div class="eyebrow">PERSONAL COMMAND CENTER</div>
@@ -208,45 +228,62 @@
         </div>
       </div>
 
-      ${show('quick')?`<div class="v24-card" style="padding:16px 18px">
-        <div class="ch" style="margin-bottom:12px"><h3>快捷记录</h3><span class="muted" style="font-size:12px">直达真实表单，全部本地保存</span></div>
-        <div class="v24-quick">
-          <button class="small" data-action="new-record"><span class="qi">${IC.rec}</span><span>工作记录</span></button>
-          <button class="small" data-action="new-project"><span class="qi">${IC.folder}</span><span>新建项目</span></button>
-          <button class="small" data-action="new-milestone"><span class="qi">${IC.node}</span><span>节点</span></button>
-          <button class="small" data-action="new-change"><span class="qi">${IC.change}</span><span>变更</span></button>
-          <button class="small" data-action="new-record"><span class="qi">${IC.alert}</span><span>异常登记</span></button>
-          <button class="small" data-nav="attachments"><span class="qi">${IC.attach}</span><span>附件上传</span></button>
-        </div>
-      </div>`:''}
-
+      <!-- 第二层：统计卡片（口径不变：本周记录仍为本周累计） -->
       <div class="v24-kpis">
         ${kpi('blue','todo','今日待办',s.overdue.length+s.duePlans.length,' 项',`逾期 ${s.overdue.length} · 到期计划 ${s.duePlans.length}`,'v22-today-todo')}
         ${kpi('violet','week','本周记录',s.weekR.length,' 条',`今日 ${s.todayR.length} 条 · 目标完成 ${pct}%`,'v22-week')}
         ${kpi('green','projects','在办项目',s.activeP.length,' 个',`未闭环节点 ${s.openMs.length} 个`,'projects')}
-        ${kpi('amber','achv','待整理成果',s.pendingAchv.length,' 条',`成果卡 ${s.cards.length} 张`,'achievements')}
+        ${kpi('amber','achv','待沉淀成果',s.pendingAchv.length,' 条',`已有成果卡 ${s.cards.length} 张`,'achievements')}
       </div>
 
+      <!-- 第三层：今日行动 + 快速入口 -->
       <div class="v24-grid">
-        ${show('todo')?`<div class="v24-card">
-          <div class="ch"><h3>今日待办</h3>
-            <span class="muted" style="font-size:12px">${rows.length?rows.length+' 项 · 点右侧按钮直接完成':'暂无到期项'}</span></div>
+        ${(show('todo')||show('risk'))?`<div class="v24-card">
+          <div class="ch"><h3>今日行动</h3><button class="link" data-nav="v22-projalert">全部提醒 →</button></div>
+          ${show('todo')?`<div class="v24-group-label">待办与临近节点</div>
           ${rows.length?rows.map(r=>`<div class="v24-todo">
             <span class="dot" ${r.act||`data-nav="${r.nav}"`} title="${r.btn}"></span>
             <div class="tx"><div>${esc(r.title)}</div><div class="meta">${r.meta.map(esc).join(' · ')}</div></div>
             <span class="tagx ${r.tag}">${r.t}</span>
             <button class="small" ${r.act||`data-nav="${r.nav}"`}>${r.btn}</button>
-          </div>`).join(''):`<div class="v24-empty">今天没有逾期或到期的待办。<br>用上方快捷记录写一句「记录今天…」，系统就开始帮你算节奏。</div>`}
-        </div>`:''}
-
-        ${show('risk')?`<div class="v24-card">
-          <div class="ch"><h3>项目风险</h3><button class="link" data-nav="v22-projalert">全部提醒 →</button></div>
+          </div>`).join(''):`<div class="v24-empty">今天没有逾期或到期的待办。<br>用右侧快速入口写一句「记录今天…」，系统就开始帮你算节奏。</div>`}`:''}
+          ${show('risk')?`<div class="v24-group-label">风险提醒</div>
           ${risk.length?risk.map(r=>`<div class="v24-mini" ${r.nav?`data-nav="${r.nav}"`:''} style="cursor:pointer">
             <span class="tagx ${r.tag}">${r.t}</span><b>${esc(r.title)}</b><span class="muted">${r.meta.map(esc).join(' · ')}</span></div>`).join('')
-          :`<div class="v24-empty">暂无缺料、逾期、停滞或缺口风险，节奏健康。</div>`}
+          :`<div class="v24-empty">暂无缺料、逾期、停滞或缺口风险，节奏健康。</div>`}`:''}
+        </div>`:''}
+
+        ${show('quick')?`<div class="v24-card">
+          <div class="ch"><h3>快速入口</h3><span class="muted" style="font-size:12px">直达真实表单，本地保存</span></div>
+          <div class="v24-quick">
+            <button class="small" data-action="new-record"><span class="qi">${IC.rec}</span><span>工作记录</span></button>
+            <button class="small" data-action="new-project"><span class="qi">${IC.folder}</span><span>新建项目</span></button>
+            <button class="small" data-action="new-milestone"><span class="qi">${IC.node}</span><span>添加节点</span></button>
+            <button class="small" data-action="new-change"><span class="qi">${IC.change}</span><span>需求变更</span></button>
+            <button class="small" data-action="new-record"><span class="qi">${IC.alert}</span><span>异常登记</span></button>
+            <button class="small" data-nav="attachments"><span class="qi">${IC.attach}</span><span>附件上传</span></button>
+          </div>
+          <button class="small v24-quick-report" data-v24ask="把这周的工作记录整理成周报，按成果/问题/小结三段">✨ 生成周报</button>
+          <div class="v24-quick-tip">建议每天花 3 分钟记录：完成事项、异常问题、跟进动作和下一步计划。</div>
         </div>`:''}
       </div>
 
+      <!-- 第四层：近期工作动态 + 项目进度 -->
+      <div class="v24-grid">
+        ${show('recent')?`<div class="v24-card">
+          <div class="ch"><h3>近期工作动态</h3><button class="link" data-nav="v22-week">全部记录 →</button></div>
+          ${s.recentFeed.map(x=>`<div class="v24-mini"><span class="tagx">${esc(x.type)}</span><b>${esc((x.title||'').slice(0,24))}</b><span class="muted">${esc(x.meta||'')}${x.date?' · '+fmt(x.date):''}</span></div>`).join('')
+          ||'<div class="v24-empty">还没有动态，从右侧快速入口开始第一条</div>'}
+          <div class="v24-mini" style="border:none"><span class="tagx ok">闭环</span><b>记录 → 成果卡 → 简历</b><span class="muted">素材 ${d.records.filter(x=>x.done||x.learn||x.issue).length} · 附件 ${(d.attachments||[]).length}</span></div>
+        </div>`:''}
+
+        <div class="v24-card">
+          <div class="ch"><h3>项目进度</h3><button class="link" data-nav="projects">项目管理 →</button></div>
+          ${s.projProgress.map(projRow).join('')||`<div class="v24-empty">添加新品项目后，在这里查看项目概况、阶段与关键节点。</div>`}
+        </div>
+      </div>
+
+      <!-- 第五层：其余沉淀与辅助模块 -->
       <div class="v24-grid">
         ${show('due')?`<div class="v24-card">
           <div class="ch"><h3>即将到期（7 天）</h3><span class="muted" style="font-size:12px">节点 / 计划 / 订单</span></div>
@@ -273,15 +310,6 @@
           ${!s.duePlans.length&&!s.dueVocab.length?'<div class="v24-empty">今天没有到期的学习任务。</div>':''}
         </div>`:''}
 
-        ${show('recent')?`<div class="v24-card">
-          <div class="ch"><h3>近期动态</h3><span class="muted" style="font-size:12px">记录 · 节点 · 变更</span></div>
-          ${s.recentFeed.map(x=>`<div class="v24-mini"><span class="tagx">${esc(x.type)}</span><b>${esc((x.title||'').slice(0,24))}</b><span class="muted">${esc(x.meta||'')}${x.date?' · '+fmt(x.date):''}</span></div>`).join('')
-          ||'<div class="v24-empty">还没有动态，从上方快捷记录开始第一条</div>'}
-          <div class="v24-mini" style="border:none"><span class="tagx ok">闭环</span><b>记录 → 成果卡 → 简历</b><span class="muted">素材 ${d.records.filter(x=>x.done||x.learn||x.issue).length} · 附件 ${(d.attachments||[]).length}</span></div>
-        </div>`:''}
-      </div>
-
-      <div class="v24-grid">
         ${show('week')?`<div class="v24-card">
           <div class="ch"><h3>本周节奏与趋势</h3><span class="muted" style="font-size:12px">${s.weekR.length} / ${Number(localStorage.getItem('pmc_v23_week_goal')||12)} 条</span></div>
           <div class="v24-bars">
@@ -295,14 +323,14 @@
             <button class="small" data-v24ask="把这周的工作记录整理成周报，按成果/问题/小结三段">✨ 生成周报</button>
           </div>
         </div>`:''}
+      </div>
 
+      <div class="v24-grid">
         ${show('eng')?`<div class="v24-card">
           <div class="ch"><h3>英语成长</h3><button class="link" data-nav="english">英语中心 →</button></div>
           ${engBlock(s)}
         </div>`:''}
-      </div>
 
-      <div class="v24-grid">
         <div class="v24-card">
           <div class="ch"><h3>工作日历</h3><button class="link" data-nav="v22-workcal">完整日历 →</button></div>
           ${calBlock(s)}
