@@ -6,7 +6,7 @@
 window.PMCT=(()=>{
   const KEY='pmc_v22_theme';
   const THEMES={
-    business:{name:'商务蓝',dark:false,primary:'#2563eb',accent:'#7c3aed',ok:'#16a34a',warn:'#f59e0b',bad:'#dc2626',info:'#0891b2',bg:'#eef2f7',panel:'#ffffff',text:'#1e293b',muted:'#64748b',border:'#e2e8f0',side:'#1d3557',side2:'#26405e',sideText:'#dbe7f4'},
+    business:{name:'商务蓝',dark:false,primary:'#4778D5',accent:'#7c3aed',ok:'#23856B',warn:'#B67B26',bad:'#C95757',info:'#0891b2',bg:'#F5F7FB',panel:'#ffffff',text:'#172338',muted:'#758197',border:'#E8EDF4',side:'#1d3557',side2:'#26405e',sideText:'#dbe7f4'},
     vibrant:{name:'活力蓝紫',dark:false,primary:'#4f46e5',accent:'#a855f7',ok:'#16a34a',warn:'#f59e0b',bad:'#e11d48',info:'#06b6d4',bg:'#eef0fb',panel:'#ffffff',text:'#25254f',muted:'#63667f',border:'#e3e4f0',side:'#312e81',side2:'#3b38a8',sideText:'#e2e0ff'},
     green:{name:'清新绿',dark:false,primary:'#059669',accent:'#7c3aed',ok:'#16a34a',warn:'#d97706',bad:'#dc2626',info:'#0891b2',bg:'#edf5f1',panel:'#ffffff',text:'#1b332c',muted:'#5c7468',border:'#dceae2',side:'#14532d',side2:'#1d6a41',sideText:'#d7efe1'},
     orange:{name:'暖橙色',dark:false,primary:'#ea580c',accent:'#7c3aed',ok:'#16a34a',warn:'#d97706',bad:'#dc2626',info:'#0891b2',bg:'#fbf2ea',panel:'#ffffff',text:'#3a2a20',muted:'#7a6a5d',border:'#efe0d3',side:'#7c2d12',side2:'#93402a',sideText:'#f7e4d7'},

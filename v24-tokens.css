@@ -9,33 +9,33 @@
   --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px; --sp-8:32px;
   --side-w:236px; --side-w-collapsed:64px;
 
-  /* 语义色 */
+  /* 语义色（默认 blue · 对齐 ChatGPT 体验版低饱和沉稳蓝） */
   --bg:#F5F7FB;
-  --bg-soft:#EEF2F9;
+  --bg-soft:#F6F8FB;
   --card:#FFFFFF;
   --card-2:#FAFBFE;
-  --line:#E7EBF3;
-  --line-strong:#D8DEEA;
-  --text:#344054;
-  --text-strong:#1D2433;
-  --muted:#8A94A6;
+  --line:#E8EDF4;
+  --line-strong:#DDE4EE;
+  --text:#172338;
+  --text-strong:#172338;
+  --muted:#758197;
 
-  --primary:#6688E8;
-  --primary-weak:rgba(102,136,232,.12);
-  --primary-weak-2:rgba(102,136,232,.06);
+  --primary:#4778D5;
+  --primary-weak:rgba(71,120,213,.12);
+  --primary-weak-2:rgba(71,120,213,.06);
   --ai:#9179D6;
   --ai-weak:rgba(145,121,214,.12);
-  --ok:#55A989;
-  --ok-weak:rgba(85,169,137,.12);
-  --warn:#D99A5D;
-  --warn-weak:rgba(217,154,93,.14);
-  --danger:#D97878;
-  --danger-weak:rgba(217,120,120,.12);
+  --ok:#23856B;
+  --ok-weak:rgba(35,133,107,.12);
+  --warn:#B67B26;
+  --warn-weak:rgba(182,123,38,.14);
+  --danger:#C95757;
+  --danger-weak:rgba(201,87,87,.12);
 
   /* 阴影与动效 */
-  --sh-1:0 1px 2px rgba(16,24,40,.04);
-  --sh-2:0 4px 14px rgba(16,24,40,.06);
-  --sh-3:0 12px 32px rgba(16,24,40,.10);
+  --sh-1:0 1px 2px rgba(28,48,82,.05);
+  --sh-2:0 8px 28px rgba(28,48,82,.06);
+  --sh-3:0 12px 32px rgba(28,48,82,.12);
   --ease:cubic-bezier(.22,.61,.36,1);
   --dur:.18s;
 

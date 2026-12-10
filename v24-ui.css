@@ -43,7 +43,7 @@ body.sbcollapsed .v22-body{grid-template-columns:var(--side-w-collapsed) minmax(
 .tbtn.on{background:var(--primary-weak)!important;border-color:transparent!important;color:var(--primary)!important}
 
 /* ---------------- 侧栏（浅色） ---------------- */
-.v22-sidebar{background:var(--card)!important;border-right:1px solid var(--line)!important;
+.v22-sidebar{background:#fbfcfe!important;border-right:1px solid var(--line)!important;
   box-shadow:none!important;color:var(--text)!important;padding:var(--sp-3) 10px!important;
   height:calc(100vh - 56px);position:sticky;top:56px;overflow-y:auto;overflow-x:hidden;
   transition:width var(--dur) var(--ease)}
@@ -67,8 +67,7 @@ body.sbcollapsed .v22-body{grid-template-columns:var(--side-w-collapsed) minmax(
   padding:7px 10px 7px 26px!important;margin:1px 0;
   transition:background var(--dur) var(--ease),color var(--dur) var(--ease),transform var(--dur) var(--ease)}
 .navitem:hover{background:var(--bg-soft)!important;color:var(--text)!important;transform:translateX(2px)}
-.navitem.active, .navitem.on{background:var(--primary-weak)!important;color:var(--primary)!important;font-weight:600;
-  box-shadow:inset 2px 0 0 var(--primary)}
+.navitem.active, .navitem.on{background:var(--primary-weak)!important;color:var(--primary)!important;font-weight:600;box-shadow:none!important}
 .navitem.active:hover{color:var(--primary)!important}
 .navitem .favbtn{color:var(--line-strong)!important}
 .navitem .favbtn:hover,.navitem .favbtn.on{color:var(--warn)!important}
@@ -270,3 +269,58 @@ label{color:var(--muted);font-size:12px}
 @media(prefers-reduced-motion:reduce){
   *{animation:none!important;transition:none!important}
 }
+
+/* ============================================================
+ * 原型风格对齐覆盖（ChatGPT 体验版参照）
+ * 只统一质感：圆角 / 阴影 / 胶囊 / 表单 / 表格 / 弹窗；不改结构与逻辑。
+ * 覆盖对象为 V2.2 旧 style.css 中未被 V2.4 接管的残留类。
+ * ============================================================ */
+
+/* 按钮：次要/小型统一 10px 圆角、600 字重 */
+button.small, button.mini, .btn{border-radius:10px!important;padding:7px 12px!important;font-weight:600}
+button.small:hover, button.mini:hover{border-color:var(--primary)!important;color:var(--primary)!important}
+button.primary, .btn.primary{border-radius:10px!important}
+
+/* 表单：9px 圆角，聚焦浅蓝光晕 */
+input,select,textarea{border-radius:9px!important}
+.field input,.field select,.field textarea{border-radius:9px!important;padding:9px 10px!important}
+input:focus,select:focus,textarea:focus{border-color:#83A5E7!important;box-shadow:0 0 0 3px #edf3ff!important}
+.field label{font-size:12px!important;color:var(--muted)!important;font-weight:600}
+
+/* 表格：浅灰表头、细分隔线、宽松单元格 */
+table{font-size:12px}
+th{background:#f9fafc!important;color:var(--muted)!important;font-size:11.5px!important;padding:11px 13px!important;border-bottom:1px solid #eef1f5!important}
+td{padding:12px 13px!important;border-bottom:1px solid #eef1f5!important}
+
+/* 胶囊标签：浅底彩字、全圆角（覆盖旧 .badge） */
+.badge{border-radius:999px!important;font-weight:600!important;font-size:11.5px!important}
+.badge.public{background:var(--ok-weak)!important;color:var(--ok)!important}
+.badge.private{background:var(--danger-weak)!important;color:var(--danger)!important}
+.badge.warn{background:var(--warn-weak)!important;color:var(--warn)!important}
+
+/* 进度条：去渐变，纯色主蓝 */
+.bar{background:var(--bg-soft)!important}
+.bar>span{background:var(--primary)!important;background-image:none!important}
+
+/* 标签页：圆角胶囊、激活浅蓝底 */
+.tab{border-radius:10px!important;padding:8px 13px!important}
+.tab.active{background:var(--primary-weak)!important;color:var(--primary)!important}
+
+/* 空态 / 摘录 */
+.empty{border-radius:12px!important;padding:24px!important}
+.snippet{border-left:3px solid var(--primary)!important;border-radius:0 8px 8px 0!important}
+
+/* 弹窗：18px 圆角、弥散轻阴影 */
+.modalbox{border-radius:18px!important;box-shadow:0 20px 60px rgba(23,35,56,.22)!important}
+.modal{background:rgba(22,34,56,.42)!important}
+
+/* 通知条：中性深色，避免沿用旧深蓝侧栏色 */
+.toast{background:#172338!important;color:#fff!important;border-radius:12px!important}
+
+/* 去渐变残留：NL 头 / 趋势柱 / 阶段标签 / 顶部 AI 按钮，统一纯色或浅底 */
+.nl-head{background:var(--card-2)!important;background-image:none!important}
+.weekbars .wb-bar{background:var(--primary)!important;background-image:none!important}
+.rm-tag{background:var(--primary-weak)!important;color:var(--primary)!important;background-image:none!important}
+.v22-topactions .tbtn{background:var(--card)!important;border-color:var(--line)!important;color:var(--text)!important}
+.v22-topactions .tbtn.ai{background:var(--ai-weak)!important;background-image:none!important;color:var(--ai)!important}
+.v22-topactions .tbtn.on{background:var(--ok-weak)!important;color:var(--ok)!important}
