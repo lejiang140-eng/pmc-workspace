@@ -27,7 +27,7 @@
   const setSettings=(key,v)=>{try{localStorage.setItem(key,JSON.stringify(v))}catch{}};
 
   /* ==================== 01 工作台 ==================== */
-  const HOMEPREF=()=>settings('pmc_v22_home',{todo:1,today:1,week:1,projects:1,risk:1,achv:1,study:1,eng:1,recent:1,ai:1});
+  const HOMEPREF=()=>settings('pmc_v22_home',{todo:1,today:1,week:1,projects:1,risk:1,achv:1,study:1,eng:1,recent:1,ai:1,quick:1,due:1});
 
   R('v22-today-todo','工作台','今日待办',()=>{
     const d=db(),t=today();
@@ -230,7 +230,7 @@ AIRM('v22-ai-daily','AI日报生成',3,['基于当日真实素材生成三段式
   });
   R('v22-homelayout','系统设置','首页布局设置',()=>{
     const pref=HOMEPREF();
-    const items=[['ai','AI智能输入框（第3阶段预览）'],['todo','今日待办'],['today','今日工作记录'],['week','本周工作概览'],['projects','进行中项目'],['risk','项目风险提醒'],['achv','待整理成果'],['study','学习计划'],['eng','今日英语复习'],['recent','最近使用']];
+    const items=[['ai','AI智能输入框（第3阶段预览）'],['quick','快捷记录条'],['todo','今日待办'],['due','即将到期（7天）'],['today','今日工作记录'],['week','本周工作概览'],['projects','进行中项目'],['risk','项目风险提醒'],['achv','待整理成果'],['study','学习计划'],['eng','今日英语复习'],['recent','最近使用']];
     return `${C().head('首页布局设置','控制工作台首页显示哪些卡片')}
     <div class="card"><div class="formgrid">${items.map(([k,t])=>`<label class="checkboxline"><input type="checkbox" ${pref[k]?'checked':''} data-homeset="${k}"> ${t}</label>`).join('')}</div>
     <div class="toolbar"><button class="primary" data-action="v22-home-save">保存布局</button></div></div>`;
