@@ -163,7 +163,7 @@
           ${projBlock(s)}
         </div>
         <div class="v24-card">
-          <div class="ch"><h3>🏅 成果积累与简历</h3><button class="link" data-nav="achievements">成果卡 →</button></div>
+          <div class="ch"><h3>🏅 成果积累与简历</h3><button class="link" data-nav="achievements">成果卡 →</button><button class="link" data-nav="v22-insights">心得 →</button></div>
           ${achvBlock(s)}
           ${s.upcome?`<div class="v24-mini" style="border:none"><span class="tagx ai">面试</span><b>${esc(fmt(s.upcome.date))}</b><span class="muted">${esc(s.upcome.company||'')}</span></div>`:''}
         </div>

@@ -228,7 +228,6 @@
   function defaultConfig(){const b=backend();return available()?{id:'BACKEND',name:b.mode==='key'?'本机 Key':'后端中转',model:b.verifiedModel||b.model||'',baseUrl:b.baseUrl}:null}
   function defaultName(){return available()?(backend().mode==='key'?(backend().verifiedModel||backend().model||'本机 Key'):'后端中转'):''}
   function maskKey(k){if(!k)return'（未填写）';if(k.length<=4)return'••••';return k.slice(0,2)+'••••••'+k.slice(-2)}
-  function configs(){return S().ensure().aiConfigs}
   function logCall(ok,ms,chars,err){
     const d=S().ensure();
     d.aiCallLogs.unshift({id:uid('CALL'),at:new Date().toISOString(),configId:'BACKEND',model:'服务端配置',ok,latency:ms,promptChars:chars,error:err||''});
@@ -1337,7 +1336,7 @@
   /* ============================================================
    * 十二、对外 API
    * ============================================================ */
-  window.PMCAI={call,testConn,available,defaultConfig,defaultName,configs,maskKey,CAPS,
+  window.PMCAI={call,testConn,available,defaultConfig,defaultName,maskKey,CAPS,
     PRESETS:{后端中转:{note:'密钥在服务端环境变量'}},BUILTIN_PROMPTS,ctxItems,BENCHES,
     backend,setBackend,asstOpen,asstAsk,
     standards,standardsText,buildMessages,SYS,OUTFMT,SCENES};

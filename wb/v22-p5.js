@@ -67,7 +67,8 @@
     ${arr.map(r=>`<tr data-p5row data-proj="${esc(r.project||r.projectName||'')}" data-txt="${esc((JSON.stringify(r)||'').toLowerCase().slice(0,400))}">
       ${cfg.cols.map(c=>`<td>${cell(c,r)}</td>`).join('')}
       <td class="nowrap"><button class="small" data-action="v22-p5-edit" data-id="${cfg.id}::${esc(r.id)}">编辑</button>
-      <button class="small danger" data-action="v22-p5-del" data-id="${cfg.id}::${esc(r.id)}">删除</button></td></tr>`).join('')
+      <button class="small danger" data-action="v22-p5-del" data-id="${cfg.id}::${esc(r.id)}">删除</button>
+      ${cfg.id==='retro'?`<button class="small" data-action="v22-retro-to-sop" data-id="${esc(r.id)}">沉淀 SOP</button>`:''}</td></tr>`).join('')
       ||`<tr><td colspan="${cfg.cols.length+1}">${empty('暂无记录，点「＋ 新增」开始')}</td></tr>`}
     </tbody></table></div>`;
   }
@@ -97,15 +98,21 @@
     return `<div class="field"><label>${esc(f.l)}</label><input name="${f.k}" type="${f.t==='number'?'number':f.t==='date'?'date':'text'}" value="${esc(v??'')}" ${f.req?'required':''}></div>`;
   }
   function openForm(cfg,rec){
-    const m=C().modal({title:(rec?'编辑':'新增')+cfg.title.replace(/管理|跟踪/,''),html:`<form id="p5form"><div class="formgrid">${cfg.fields.map(f=>fieldHTML(f,rec?rec[f.k]:undefined)).join('')}</div>
+    const toSopBox=cfg.id==='retro'?`<label class="field full"><input type="checkbox" name="toSop"> 沉淀为可复用 SOP（把改进措施/可复用经验写入 SOP 库）</label>`:'';
+    const m=C().modal({title:(rec?'编辑':'新增')+cfg.title.replace(/管理|跟踪/,''),html:`<form id="p5form"><div class="formgrid">${cfg.fields.map(f=>fieldHTML(f,rec?rec[f.k]:undefined)).join('')}</div>${toSopBox}
       <div class="toolbar" style="margin-top:12px"><button class="primary">保存</button><button type="button" id="p5cancel">取消</button></div></form>`});
     m.querySelector('#p5cancel').onclick=()=>m.remove();
     m.querySelector('#p5form').onsubmit=e=>{e.preventDefault();const fd=new FormData(e.target),data={};
       cfg.fields.forEach(f=>{let v=fd.get(f.k);if(f.t==='number')v=v===''?'':+v;data[f.k]=v});
+      const toSop=cfg.id==='retro'&&fd.get('toSop')==='on';
       const arr=db()[cfg.coll];
       if(rec){const before=clone(rec);Object.assign(rec,data);S().logOp({source:'项目管理',action:'编辑'+cfg.entity,entityType:cfg.entity,entityId:rec.id,before,after:clone(rec),summary:String(rec[cfg.cols[0].k]||rec.id)})}
       else{const r={id:uid(cfg.id.toUpperCase().slice(0,3)),...data,createdAt:new Date().toISOString()};arr.unshift(r);
         S().logOp({source:'项目管理',action:'新增'+cfg.entity,entityType:cfg.entity,entityId:r.id,before:null,after:clone(r),summary:String(r[cfg.cols[0].k]||r.id)})}
+      if(cfg.id==='retro'&&toSop){
+        const sop=sopFromRetro(data);S().ensure().sops.unshift(sop);
+        S().logOp({source:'项目复盘',action:'沉淀为 SOP',entityType:'SOP',entityId:sop.id,before:null,after:clone(sop),summary:sop.title});
+      }
       save();m.remove();toast(cfg.entity+'已保存');REFRESH()};
   }
   on('v22-p5-new',id=>{const key=Object.keys(CFG).find(k=>CFG[k].id===id);if(!key)return;openForm(CFG[key],null)});
@@ -398,6 +405,76 @@ ${s.records.map(r=>`· ${r.date} ${r.title}${r.project?'（'+r.project+'）':''}
     S().logOp({source:'错词本',action:'标记已掌握',entityType:'词汇',entityId:id,before,after:clone(v),summary:v.word});save();toast('已标记为已掌握');REFRESH()});
   on('v22-p5-word-again',id=>{const v=db().vocab.find(x=>x.id===id);if(!v)return;const before=clone(v);v.state='复习中';v.next=T();v.level=0;
     S().logOp({source:'错词本',action:'重新加入复习',entityType:'词汇',entityId:id,before,after:clone(v),summary:v.word});save();toast('已重新加入今日复习');REFRESH()});
+
+  /* ============================================================
+   * 七、心得与分析（AI 问题/面试/英语结果回流查看）
+   * ============================================================ */
+  R('v22-insights','成果与能力管理','心得与分析',()=>{
+    const arr=(db().insights||[]).slice().sort((a,b)=>String(b.date||b.createdAt||'').localeCompare(String(a.date||a.createdAt||'')));
+    return `${head('心得与分析','AI 问题分析、面试辅导、英语学习结果汇总到这里，可转工作记录或移入回收站')}
+    <div class="cards">${KPI('心得/分析',arr.length,'c-purple','💡')+KPI('AI 来源',arr.filter(x=>x.source==='ai').length,'c-blue','🤖')}</div>
+    <div class="card">
+      ${arr.length?`<div class="tablewrap keep"><table><thead><tr><th>日期</th><th>标题</th><th>内容</th><th>来源</th><th>操作</th></tr></thead><tbody>
+        ${arr.map(x=>`<tr>
+          <td>${esc(x.date||'')}</td>
+          <td><b>${esc(x.title||'')}</b></td>
+          <td>${esc(String(x.content||'').slice(0,80))}</td>
+          <td>${badge(x.source==='ai'?'AI':'手动','info')}</td>
+          <td class="nowrap">
+            <button class="small" data-action="v22-insight-to-record" data-id="${esc(x.id)}">→ 转记录</button>
+            <button class="small danger" data-action="v22-insight-del" data-id="${esc(x.id)}">删除</button>
+          </td></tr>`).join('')}
+        </tbody></table></div>`
+      :empty('还没有心得/分析。AI 问题分析、面试辅导、英语学习结果会汇总到这里。')}
+    </div>`;
+  });
+  on('v22-insight-to-record',id=>{
+    const x=(db().insights||[]).find(y=>y.id===id);if(!x){toast('找不到这条心得');return}
+    const rec={id:uid('R'),date:T(),title:String(x.title||'AI分析').slice(0,40),project:'',tags:['心得'],
+      done:String(x.content||''),issue:'',public:false,createdAt:new Date().toISOString(),source:'心得回流'};
+    S().ensure().records.unshift(rec);
+    S().logOp({source:'心得与分析',action:'转为工作记录',entityType:'工作记录',entityId:rec.id,before:null,after:clone(rec),summary:rec.title});
+    save();toast('已转成工作记录，可到「工作记录」页查看');
+  });
+  on('v22-insight-del',id=>{
+    const x=(db().insights||[]).find(y=>y.id===id);if(!x)return;
+    if(!confirm('删除这条心得/分析？将移入回收站，可恢复。'))return;
+    const r=S().softDelete('心得',id,'心得删除');toast(r.msg);REFRESH();
+  });
+
+  /* ============================================================
+   * 八、工作方法 / SOP（复盘可复用经验沉淀）
+   * ============================================================ */
+  function sopFromRetro(r){
+    const parts=[r.action?('改进措施：'+r.action):'',r.lesson?('可复用经验：'+r.lesson):''].filter(Boolean);
+    return {id:uid('SOP'),title:String(r.project||'复盘')+' · '+(r.goal||r.date||'未命名').slice(0,24),
+      project:r.project||'',body:parts.join('\n'),source:'retro',createdAt:new Date().toISOString()};
+  }
+  R('v22-sops','成果与能力管理','工作方法/SOP',()=>{
+    const arr=(db().sops||[]).slice().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+    return `${head('工作方法 / SOP','从复盘沉淀的可复用方法与步骤；AI 上下文会引用已有 SOP')}
+    <div class="cards">${KPI('SOP 条目',arr.length,'c-teal','📘')}</div>
+    <div class="card">
+      ${arr.length?arr.map(x=>`<div class="rowitem">
+        <div><b>${esc(x.title||'未命名 SOP')}</b>
+          <div class="muted">${esc(x.project||'')} · ${esc((x.createdAt||'').slice(0,10))}${x.source==='retro'?' · 来自复盘':''}</div>
+          <div style="margin-top:6px;white-space:pre-wrap">${esc(String(x.body||''))}</div></div>
+        <div class="nowrap">
+          <button class="small" data-action="v22-sop-copy" data-id="${esc(x.id)}">复制</button>
+          <button class="small danger" data-action="v22-sop-del" data-id="${esc(x.id)}">删除</button>
+        </div></div>`).join('')
+      :empty('还没有 SOP。在「项目复盘」保存时勾选「沉淀为可复用 SOP」，可复用经验会汇总到这里。')}
+    </div>`;
+  });
+  on('v22-sop-copy',id=>{const x=(db().sops||[]).find(y=>y.id===id);if(!x)return;
+    if(window.PMCP2&&window.PMCP2.copyText)window.PMCP2.copyText(x.title+'\n'+(x.body||''));toast('SOP 已复制')});
+  on('v22-sop-del',id=>{const x=(db().sops||[]).find(y=>y.id===id);if(!x)return;
+    if(!confirm('删除这条 SOP？将移入回收站，可恢复。'))return;
+    const r=S().softDelete('SOP',id,'SOP删除');toast(r.msg);REFRESH()});
+  on('v22-retro-to-sop',id=>{const r=(db().retros||[]).find(y=>y.id===id);if(!r){toast('找不到这条复盘');return}
+    const sop=sopFromRetro(r);S().ensure().sops.unshift(sop);
+    S().logOp({source:'项目复盘',action:'沉淀为 SOP',entityType:'SOP',entityId:sop.id,before:null,after:clone(sop),summary:sop.title});
+    save();toast('已沉淀为 SOP，可到「工作方法/SOP」查看');REFRESH()});
 
   window.PMCP5={CFG,snapshot,snapshotText,statusBadge};
 })();

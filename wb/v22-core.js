@@ -58,20 +58,22 @@
       r.onload=async()=>{
         try{
           const x=JSON.parse(r.result);
-          const src=x.db&&x.schema?x.db:x;                    // 兼容裸备份与完整备份两种格式
+          // 兼容三种历史格式：完整备份(db/files)、面板备份(data/attachments)、裸业务库 JSON
+          const src=x.db||x.data||x;
+          const files=(x.files||x.attachments||[]).map(f=>({id:f.id||f.key,name:f.name||'',type:f.type||'',size:f.size||0,data:f.data||''}));
           const knownArrs=['records','projects','milestones','changes','plans','applications','vocab'];
           const hit=knownArrs.filter(k=>Array.isArray(src[k])).length;
           if(hit<2)throw Error('不是本系统的备份文件（未识别出业务集合）');
           const unknown=Object.keys(src).filter(k=>!KNOWN.includes(k));
           const msg=`识别到业务数据：${knownArrs.join('、')} 等集合。\n`+
             (unknown.length?`⚠️ 发现 ${unknown.length} 个未知字段：${unknown.slice(0,8).join('、')}${unknown.length>8?'…':''}\n`:'')+
-            (x.files?`包含 ${x.files.length} 个附件本体，将恢复到 IndexedDB。\n`:'')+
+            (files.length?`包含 ${files.length} 个附件本体，将恢复到 IndexedDB。\n`:'')+
             '导入将覆盖当前本地数据，建议先导出备份。确定继续？';
           if(!confirm(msg))return;
-          if(x.files){
+          if(files.length){
             const v=await openIDB(),tx=v.transaction('files','readwrite');
             tx.objectStore('files').clear();
-            for(const file of x.files)tx.objectStore('files').put({id:file.id,name:file.name,type:file.type,size:file.size,blob:dataURLBlob(file.data)});
+            for(const file of files)tx.objectStore('files').put({id:file.id,name:file.name,type:file.type,size:file.size,blob:dataURLBlob(file.data)});
             tx.oncomplete=()=>{C().setDb({...C().fresh(),...src});save();toast('完整备份恢复成功');renderApp()};
             tx.onerror=()=>toast('附件恢复失败（业务数据已恢复）');
           }else{
@@ -197,5 +199,6 @@
   function todayStr(){return new Date().toISOString().slice(0,10)}
 
   /* ---------- 启动 ---------- */
+  window.PMCBACKUP={export:fullBackup,import:importJSON};
   N().init();
 })();

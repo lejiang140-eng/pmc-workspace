@@ -89,7 +89,7 @@
     return `${C().head('本周工作概览',fmt(ws)+' ~ '+fmt(we)+' · '+rs.length+' 条记录')}
     <div class="card"><h3 class="sectiontitle">按项目分组</h3>${Object.entries(g).map(([k,v])=>`<div class="rowitem"><b>${esc(k)}</b><span class="muted">${v.length} 条 · ${v.filter(x=>x.done).length} 含完成情况</span></div>`).join('')||empty('本周暂无记录')}</div>
     <div class="card"><h3 class="sectiontitle">明细</h3>${rs.map(x=>`<div class="rowitem"><b>${fmt(x.date)} ${esc(x.title)}</b><span class="muted">${esc(x.project||'')}</span></div>`).join('')}</div>
-    <div class="toolbar"><button class="primary" data-action="v22-week-draft">导出周报草稿(MD)</button><button data-nav="v22-weekly">正式周报（第2阶段）</button></div>`;
+    <div class="toolbar"><button class="primary" data-action="v22-week-draft">导出周报草稿(MD)</button><button data-nav="v22-weekly">正式周报</button></div>`;
   });
 
   R('v22-projalert','工作台','项目进度提醒',()=>{
@@ -305,13 +305,14 @@ AIRM('v22-ai-daily','AI日报生成',3,['基于当日真实素材生成三段式
   });
   R('v22-sysinfo','系统设置','系统信息',()=>{
     const d=db();
+    const buildVer=(document.querySelector('meta[name="pmc-build"]')||{}).content||'';
     return `${C().head('系统信息','版本、模块与运行状态')}
     ${T(['项目','信息'],[
-      `<tr><td>系统版本</td><td>PMC个人智能工作台 V2.2（第1阶段：审计/导航/UI/主题）</td></tr>`,
-      `<tr><td>V1 核心（工作/项目/求职/英语/简历）</td><td>✅ 运行中 · localStorage 键 pmc_erp_v1 · 记录 ${d.records.length} 条</td></tr>`,
-      `<tr><td>V2 内联层（附件库/成果卡）</td><td>✅ 运行中 · IndexedDB PMC_ERP_V2_Vault · 附件 ${d.attachments.length} · 成果卡 ${d.achievementCards.length}</td></tr>`,
-      `<tr><td>V2.1 功能层（关联/快照恢复/完整备份/检查）</td><td>✅ 已在本阶段移植生效（原版为死代码，见 PROJECT_AUDIT.md）</td></tr>`,
-      `<tr><td>V2.2 新功能</td><td>多级导航/主题系统已上线；素材库·日报周报=第2阶段；AI指令=第3/4阶段</td></tr>`,
+      `<tr><td>系统版本</td><td>PMC个人智能工作台 · 本地免费公开版（纯静态、数据存本机浏览器）${buildVer?' · '+esc(buildVer):''}</td></tr>`,
+      `<tr><td>核心模块（记录/项目/节点/求职/英语/简历）</td><td>✅ 运行中 · 记录 ${d.records.length} 条</td></tr>`,
+      `<tr><td>内联层（附件库/成果卡）</td><td>✅ 运行中 · IndexedDB 附件库 · 附件 ${d.attachments.length} · 成果卡 ${d.achievementCards.length}</td></tr>`,
+      `<tr><td>数据层（关联/快照恢复/完整备份/一致性检查）</td><td>✅ 已启用</td></tr>`,
+      `<tr><td>扩展模块（日报周报/复盘沉淀 SOP/AI 助手/英语学习）</td><td>✅ 已上线</td></tr>`,
       `<tr><td>浏览器</td><td>${esc(navigator.userAgent.slice(0,80))}…</td></tr>`,
       `<tr><td>主题引擎</td><td>✅ ${window.PMCT.get().id}（${window.PMCT.isDark()?'暗色':'明亮'}）</td></tr>`
     ].join(''))}

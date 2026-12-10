@@ -369,109 +369,14 @@
     if (ib && installEvt) ib.style.display = '';
   }
 
-  /* ---------- 备份 / 恢复（含附件本体） ---------- */
-  function readVault() {
-    return new Promise(function (res) {
-      var r;
-      try { r = indexedDB.open(VAULT, 1); } catch (e) { return res([]); }
-      r.onupgradeneeded = function () { var d = r.result; if (!d.objectStoreNames.contains('files')) d.createObjectStore('files'); };
-      r.onsuccess = function () {
-        var d = r.result;
-        if (!d.objectStoreNames.contains('files')) { d.close(); return res([]); }
-        var req = d.transaction('files', 'readonly').objectStore('files').getAll();
-        req.onsuccess = function () {
-          var rows = req.result || [];
-          d.close();
-          if (!rows.length) return res([]);
-          var out = [], pending = rows.length, done = 0;
-          var tick = function (entry) { out.push(entry); if (++done === pending) res(out); };
-          rows.forEach(function (v) {
-            var blob = v.blob || v.data || v;
-            if (blob instanceof Blob) {
-              var fr = new FileReader();
-              fr.onload = function () { tick({ key: v.id || v.key, name: v.name || (blob.name || ''), type: blob.type, size: blob.size, data: String(fr.result).split(',')[1] }); };
-              fr.onerror = function () { tick({ key: v.id || v.key, name: v.name || '', type: blob.type, size: blob.size, data: '' }); };
-              fr.readAsDataURL(blob);
-            } else {
-              tick({ key: v.id || v.key, name: v.name || '', type: '', size: 0, data: '' });
-            }
-          });
-        };
-        req.onerror = function () { d.close(); res([]); };
-      };
-      r.onerror = function () { res([]); };
-    });
-  }
-  function writeVault(files) {
-    return new Promise(function (res) {
-      if (!files || !files.length) return res(0);
-      var r;
-      try { r = indexedDB.open(VAULT, 1); } catch (e) { return res(0); }
-      r.onupgradeneeded = function () { var d = r.result; if (!d.objectStoreNames.contains('files')) d.createObjectStore('files'); };
-      r.onsuccess = function () {
-        var d = r.result; var n = 0;
-        var tx = d.transaction('files', 'readwrite').objectStore('files');
-        files.forEach(function (f) {
-          try {
-            var bin = atob(f.data || ''); var arr = new Uint8Array(bin.length);
-            for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-            tx.put(new Blob([arr], { type: f.type || 'application/octet-stream' }), f.key);
-            n++;
-          } catch (e) {}
-        });
-        tx.oncomplete = function () { d.close(); res(n); };
-        tx.onerror = function () { d.close(); res(n); };
-      };
-      r.onerror = function () { res(0); };
-    });
-  }
+  /* ---------- 备份 / 恢复（统一走 core.js 一套实现；兼容完整备份/面板备份/裸库三种格式） ---------- */
   function exportBackup() {
-    var d = window.PMCSTORE ? PMCSTORE.db() : cache;
-    var btn = document.getElementById('v25Backup');
-    if (btn) { btn.disabled = true; btn.textContent = '正在打包附件…'; }
-    readVault().then(function (files) {
-      var pack = {
-        schema: 'PMC_SHARE_BACKUP_1', exported_at: nowISO(),
-        workspace: { workspace_id: meta.workspace_id, schema: SCHEMA, visibility: 'private' },
-        data: d,
-        attachments: files
-      };
-      var txt = JSON.stringify(pack);
-      var blob = new Blob([txt], { type: 'application/json' });
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'PMC工作台备份_' + new Date().toISOString().slice(0, 10) + '.json';
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
-      lsSet('pmc_share_last_backup', nowISO());
-      if (btn) { btn.disabled = false; btn.textContent = '⬇️ 立即备份（含附件）'; }
-      alert('已导出：' + (txt.length / 1024).toFixed(0) + ' KB，含 ' + files.length + ' 个附件。请把文件存到电脑网盘或 U 盘。');
-    });
+    if (window.PMCBACKUP && PMCBACKUP.export) return PMCBACKUP.export();
+    toast('备份模块尚未就绪');
   }
   function importBackup() {
-    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
-    inp.id = 'v25ImportInput'; inp.style.display = 'none';
-    document.body.appendChild(inp);
-    inp.onchange = function () {
-      var f = inp.files && inp.files[0]; if (!f) return;
-      var fr = new FileReader();
-      fr.onload = function () {
-        var pack;
-        try { pack = JSON.parse(fr.result); } catch (e) { return alert('备份文件不是有效 JSON，导入已取消（现有数据未改动）。'); }
-        if (!pack || !pack.data) return alert('备份文件结构不认识（缺少 data 字段），导入已取消。');
-        if (!confirm('恢复会用备份内容覆盖当前浏览器里的数据。\n记录：' + ((pack.data.records || []).length) + ' 条；附件：' + ((pack.attachments || []).length) + ' 个。\n\n确定继续？')) return;
-        cache = pack.data;
-        cache.meta = cache.meta || {};
-        cache.meta.workspace_id = meta.workspace_id;
-        cache.meta.updated_at = nowISO();
-        Promise.resolve(flush()).then(function () { return writeVault(pack.attachments || []); }).then(function (n) {
-          alert('恢复完成：' + ((cache.records || []).length) + ' 条记录，' + n + ' 个附件已写回。页面会重新加载。');
-          location.reload();
-        });
-      };
-      fr.readAsText(f);
-    };
-    inp.click();
+    if (window.PMCBACKUP && PMCBACKUP.import) return PMCBACKUP.import();
+    toast('备份模块尚未就绪');
   }
   function exportCsv() {
     var d = window.PMCSTORE ? PMCSTORE.db() : cache || {};

@@ -33,7 +33,6 @@
   const COLLECTIONS={
     materials:[],            // 每日素材（L3 起停止写入，旧数据迁移到 records；保留空数组兼容旧库读取）
     materialArchive:[],      // L3 迁移前旧素材的归档快照，可回溯，不参与日常展示
-    linkTemplates:[],        // 学习/工作/心得联动清单模板 {id,topic,learn,work,insight,builtin}
     dailyReports:[],         // 日报 {id,date,p1,p2,p3,source,updatedAt}
     weeklyReports:[],        // 周报 {id,ws,we,p1,p2,p3,achievements,issues,updatedAt}
     opLog:[],                // 全量操作历史 {id,at,source,action,entityType,entityId,before,after,summary,undone}
@@ -44,14 +43,10 @@
     retros:[],               // 项目复盘
     resumeVersions:[],       // 简历版本
     sops:[],                 // 工作方法与SOP
-    wrongWords:[],           // 错词本
-    aiConfigs:[],            // 大模型配置
     aiPrompts:[],            // AI提示词
     aiHistory:[],            // AI对话历史
     aiCallLogs:[],           // 模型调用与错误记录
-    nlHistory:[],            // 自然语言指令历史
     insights:[],             // 工作心得（独立条目）
-    studyRecords:[],         // 学习记录（独立条目）
     achievementCards:[],     // 成果卡（V2 既有集合，此处兜底确保存在）
     chatBatches:[],         // 群消息批次 {id,date,groupName,project,source,note,createdAt}
     chatMessages:[],        // 群消息条目 {id,batchId,time,sender,content,mentions[],attachmentIds[],ocrText,ocrStatus}
@@ -90,21 +85,6 @@
   }
 
   /* ---------- 初始联动清单模板（5 主题 · 三段式；仅模板，绝不自动写入真实日报） ---------- */
-  const SEED_TEMPLATES=[
-    {topic:'A. 生产流程与工艺认知',learn:'学习从备料→SMT→组装→测试→包装的整机流程，理解每道工序的节拍与质检点。',work:'今天跟线核对了试产工单的实际工序流转，记录了 2 处与工艺文件不一致的地方。',insight:'工艺文件是计划排程的依据；现场节拍与文件不一致时，计划要预留缓冲并推动文件更新。'},
-    {topic:'B. PMC计划与生产协同',learn:'学习主生产计划(MPS)与物料需求计划(MRP)的联动逻辑，以及产销协调会的关键输入。',work:'根据订单变动重算了未来两周排产，与生产、采购确认了可执行的齐套节点。',insight:'计划的价值不在表本身，而在把变更同步到所有相关方并留下可追溯的确认记录。'},
-    {topic:'C. 新品NPI管理',learn:'学习 NPI 各阶段（EVT/DVT/PVT/MP）的 gate 评审要素与准入准出标准。',work:'跟进 CX 系列新品 EVT 试产，汇总研发测试排期与样品缺口，输出进度跟踪表。',insight:'新品进度风险多来自"未确认信息"；把待确认项单列并指定责任人与截止日，比笼统写"延期"更有用。'},
-    {topic:'D. 物料与供应链管理',learn:'学习 BOM 层级、齐套率计算、安全库存与采购提前期的设置方法。',work:'核对新品 BOM 136 项物料齐套情况，定位 2 项缺料并推动采购给出到料承诺。',insight:'齐套检查要区分"未下单/在途/已到未检"，不同状态对应完全不同的跟催动作。'},
-    {topic:'E. 数据分析与Excel',learn:'学习用数据透视表与 SUMIFS/COUNTIFS 做多维统计，以及条件格式做风险预警。',work:'把本周记录按项目、状态汇总成透视表，对逾期节点自动标红并生成周报数据源。',insight:'先定义统计口径再建表；口径不清的报表会让人反复返工，甚至得出相反结论。'}
-  ];
-  function seedTemplates(){
-    const d=ensure();
-    if(d.linkTemplates.length)return;
-    /* 仅内存种子：不主动写库、不弹提示，避免启动时覆盖用户数据；
-       用户首次保存素材/模板时才随业务数据一起落盘。 */
-    d.linkTemplates=SEED_TEMPLATES.map((t,i)=>({id:'LT_'+(i+1),...t,builtin:true,createdAt:new Date().toISOString()}));
-  }
-
   /* ---------- 操作历史 / 撤销 ---------- */
   /* 体积治理：单条上限 200 条、总载荷约 700KB，超限丢弃最旧记录（撤销仅对保留区有效） */
   const OP_MAX=200, OP_BYTES=700*1024, LS_SOFT=4.2*1024*1024;
@@ -144,9 +124,9 @@
   const ARRAY_OF={
     '工作记录':'records','记录':'records','素材':'records','项目':'projects','节点':'milestones','里程碑':'milestones',
     '计划':'plans','成果卡':'achievementCards','词汇':'vocab','词汇本':'vocab','投递':'applications','面试':'interviews',
-    '附件':'attachments','关联':'v21Links','模板':'linkTemplates','日报':'dailyReports','周报':'weeklyReports',
+    '附件':'attachments','关联':'v21Links','日报':'dailyReports','周报':'weeklyReports',
     '试产事项':'pilotItems','齐套项':'materialReady','需求':'demands','复盘':'retros','简历版本':'resumeVersions',
-    'SOP':'sops','错词':'wrongWords','心得':'insights','学习记录':'studyRecords','模型':'aiConfigs','提示词':'aiPrompts',
+    'SOP':'sops','心得':'insights','提示词':'aiPrompts',
     '变更':'changes','技能':'skills','标签':'tags','文章':'essays','口语':'speaking','问题':'questions','回顾':'reviews'
   };
   function arrOf(type){const k=ARRAY_OF[type]||type;return ensure()[k]||null}
@@ -295,10 +275,10 @@
     const r=trimOps(40);toast(r.msg);renderMain();
   });
 
-  window.PMCSTORE={ensure,seedTemplates,uid,clone,db,save,persist,renderApp,renderMain,toast,esc,
+  window.PMCSTORE={ensure,uid,clone,db,save,persist,renderApp,renderMain,toast,esc,
     ymd,parseYmd,addDays,TODAY,weekStart,weekEnd,monthStart,cnDate,weekLabel,dow,
     logOp,undoById,undoLast,arrOf,softDelete,restoreBin,purgeBin,openIDB,uploadFiles,getFile,attachMetaCount,storageStats,trimOps,
     migrateMaterialsToRecords,
-    dl,downloadBlob,wordDoc,printPDF,exportPPTX,exportCSV,zipStore,escHtml,on,SEED_TEMPLATES,ARRAY_OF};
-  ensure();seedTemplates();migrateMaterialsToRecords();
+    dl,downloadBlob,wordDoc,printPDF,exportPPTX,exportCSV,zipStore,escHtml,on,ARRAY_OF};
+  ensure();migrateMaterialsToRecords();
 })();

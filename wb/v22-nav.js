@@ -32,7 +32,7 @@ window.PMCV22=(()=>{
       I('v22-materialready','物料齐套管理',{phase:5}),I('v22-retro','项目复盘',{phase:5}),
       I('v22-pilot','试产准备管理',{phase:5}),I('v22-demand','需求与订单跟踪',{phase:5}),I('v22-projectfiles','项目附件',{phase:5})]),
     G('g4','🏆','成果与能力管理',[
-      I('achievements','成果总览'),I('v22-star','STAR成果提炼',{phase:5}),I('plans','学习任务')]),
+      I('achievements','成果总览'),I('v22-star','STAR成果提炼',{phase:5}),I('v22-insights','心得与分析',{phase:5}),I('v22-sops','工作方法/SOP',{phase:5}),I('plans','学习任务')]),
     G('g5','💼','求职与面试管理',[
       I('jobs','求职工作台'),I('v22-apps','投递记录',TAB('jobs','jobtab','apps')),I('v22-companies','企业信息'),
       I('v22-positions','岗位信息'),I('v22-interviewcal','面试日历'),I('v22-interviews','面试记录',TAB('jobs','jobtab','interviews')),
@@ -72,7 +72,7 @@ window.PMCV22=(()=>{
     return `<div class="v22-shell">
     <header class="v22-topbar">
       <button class="v22-icobtn" id="v22MenuBtn" title="菜单">☰</button>
-      <div class="v22-brand"><span class="logo">💎</span><span class="bt">PMC工作台 · 免费公开版</span><span class="ver">V3.5.13</span></div>
+      <div class="v22-brand"><span class="logo">💎</span><span class="bt">PMC工作台 · 免费公开版</span><span class="ver">V3.5.14</span></div>
       <div class="v22-search"><input id="v22Search" placeholder="搜索记录、项目、节点、词汇、面试…" value="${esc(C().searchTerm)}" autocomplete="off"><div id="v22SearchResults" class="v22-search-res"></div></div>
       <div class="v22-topactions">
         <button class="tbtn v22-cmdbtn" id="v22CmdBtn" title="全局命令面板（⌘K / Ctrl+K）">⌘ <span class="k">K</span></button>

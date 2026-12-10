@@ -22,7 +22,7 @@
     ['n1','🏡','今天',['v22-home','v22-today','v22-week']],
     ['n2','✍️','记录与素材',['records','v22-chat-judge','v22-daily','v22-weekly','tags','attachments']],
     ['n3','📦','项目',['projects','milestones','changes','v22-exception','v22-materialready','v22-retro','v22-pilot','v22-demand','v22-projectfiles']],
-    ['n4','🏅','成果与成长',['achievements','v22-star','skills','plans']],
+    ['n4','🏅','成果与成长',['achievements','v22-star','v22-insights','v22-sops','skills','plans']],
     ['n5','💼','求职',['jobs','v22-apps','v22-interviews','v22-questions','v22-reviews','v22-companies','v22-positions','v22-interviewcal','v22-jobstats']],
     ['n6','🔤','英语',['english','v22-dictation','v22-flash','v22-vocab','v22-essays','v22-wordbook','v22-wrongbook','v22-shadow','v22-speaking','v22-engdaily','v22-engstats']],
     ['n7','✨','AI 助手',['v22-aihome','v22-ai-history']],
