@@ -256,43 +256,6 @@
     save();toast(`成果卡已保存（关联 ${recs.length} 条记录）`);N().navigate('achievements')});
 
   /* ============================================================
-   * 三、项目附件
-   * ============================================================ */
-  R('v22-projectfiles','项目管理','项目附件',()=>{
-    const d=db(),ats=d.attachments||[];
-    const byProj=ats.reduce((m,a)=>{const k=a.project||'未关联项目';(m[k]=m[k]||[]).push(a);return m},{});
-    return `${head('项目附件','按项目归档证据材料（真实保存到本机 IndexedDB 附件库），可下载与删除')}
-    <div class="card"><h3 class="sectiontitle">⬆️ 上传附件</h3>
-      <div class="toolbar"><select id="pf-proj"><option value="">未关联项目</option>${(d.projects||[]).map(p=>`<option>${esc(p.name)}</option>`).join('')}</select>
-      <input type="file" id="pf-files" multiple><button class="primary" data-action="v22-p5-upload">上传</button>
-      <span class="muted">共 ${ats.length} 个附件</span></div>
-      <div class="notice">附件本体保存在本机浏览器（IndexedDB），不会上传到网络；完整备份会包含附件本体。</div></div>
-    <div class="card"><h3 class="sectiontitle">📎 按项目查看</h3>
-      ${Object.keys(byProj).length?Object.entries(byProj).map(([k,v])=>`<div class="projfiles"><h4>${esc(k)} <em>${v.length} 个</em></h4>
-        ${v.map(a=>`<div class="rowitem"><div><b>${esc(a.name)}</b><div class="muted">${esc(a.date||'')} · ${fmtSize(a.size)} · ${esc(a.type||'')}</div></div>
-        <span class="nowrap"><button class="small" data-action="v22-p5-dlfile" data-id="${esc(a.id)}">下载</button>
-        <button class="small danger" data-action="v22-p5-delfile" data-id="${esc(a.id)}">删除</button></span></div>`).join('')}</div>`).join(''):empty('还没有附件')}
-    </div>`;
-  });
-  const fmtSize=n=>{if(!n)return'—';if(n<1024)return n+'B';if(n<1048576)return (n/1024).toFixed(1)+'KB';return (n/1048576).toFixed(1)+'MB'};
-  on('v22-p5-upload',async()=>{
-    const fi=$('#pf-files');if(!fi||!fi.files.length){toast('请选择文件');return}
-    try{toast('正在写入附件…');const recs=await S().uploadFiles(fi.files,{project:$('#pf-proj')?.value||'',date:T()});
-      S().logOp({source:'项目附件',action:'上传附件',entityType:'附件',entityId:recs.map(r=>r.id).join(','),before:null,after:recs,summary:recs.map(r=>r.name).join('、')});
-      save();toast('已上传 '+recs.length+' 个附件');REFRESH()}catch(e){toast('上传失败：'+e.message)}
-  });
-  on('v22-p5-dlfile',async id=>{
-    const meta=(db().attachments||[]).find(a=>a.id===id);const f=await S().getFile(id);
-    if(!f||!f.blob){toast('附件本体缺失（可能未包含在导入的备份中）');return}
-    const u=URL.createObjectURL(f.blob),a=document.createElement('a');a.href=u;a.download=meta?.name||f.name||'附件';document.body.append(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(u),3000);toast('已开始下载');
-  });
-  on('v22-p5-delfile',id=>{
-    const a=(db().attachments||[]).find(x=>x.id===id);if(!a)return;
-    if(!confirm(`删除附件「${a.name}」？将移入回收站（附件元数据）。`))return;
-    const r=S().softDelete('附件',id,'项目附件删除');toast(r.msg);REFRESH()});
-
-  /* ============================================================
    * 四、简历版本管理
    * ============================================================ */
   function profile(){try{return JSON.parse(localStorage.getItem('pmc_v22_profile')||'{}')}catch{return {}}}
@@ -335,7 +298,6 @@ ${s.records.map(r=>`· ${r.date} ${r.title}${r.project?'（'+r.project+'）':''}
       <button class="small danger" data-action="v22-p5-rv-del" data-id="${esc(v.id)}">删除</button></span></div>
       <pre class="promptpre">${esc((v.content||'').slice(0,300))}${(v.content||'').length>300?'…':''}</pre></div>`).join('')||empty('还没有简历版本，点「创建当前简历快照」')}`;
   }
-  R('v22-resume-versions','求职与面试管理','简历投递版本',resumeVersionsPage);
   R('v22-resume-versions2','简历与个人档案','简历版本管理',resumeVersionsPage);
   on('v22-p5-rv-new',()=>{
     const s=snapshot(),text=snapshotText(s);
@@ -368,7 +330,7 @@ ${s.records.map(r=>`· ${r.date} ${r.title}${r.project?'（'+r.project+'）':''}
       const b=S().ymd(new Date(d2.getTime()+6*864e5));return {label:a.slice(5).replace('-','/'),n:apps.filter(x=>x.date>=a&&x.date<=b).length}});
     const maxW=Math.max(1,...last8.map(x=>x.n));
     return `${head('求职数据统计','基于真实投递与面试记录统计，不用估算')}
-    <div class="cards">${KPI('投递总数',apps.length,'c-blue','📮')+KPI('面试记录',ivs.length,'c-purple','🗣️')+KPI('Offer',offered,'c-green','🎉')+KPI('面试转化率',(apps.length?Math.round(Math.max(interviewed,ivs.length)/apps.length*100):0)+'%','c-teal','📈')}</div>
+    <div class="cards">${KPI('投递总数',apps.length,'c-blue','📮')+KPI('面试记录',ivs.length,'c-purple','🗣️')+KPI('Offer',offered,'c-green','🎉')+KPI('面试转化率',(apps.length?Math.round(Math.max(interviewed,ivs.length)/apps.length*100):0)+'%','c-teal','📈')+KPI('简历重点成果',d.records.filter(x=>(x.tags||[]).includes('简历重点成果')).length,'c-green','🏆')+KPI('复盘',d.reviews.length,'c-teal','🔁')}</div>
     <div class="grid2">
       <div class="card"><h3 class="sectiontitle">漏斗</h3>
         ${funnel.map(([l,n])=>`<div class="fnl"><span class="fnl-l">${l}</span><div class="bar"><span style="width:${Math.round(n/maxF*100)}%"></span></div><b>${n}</b></div>`).join('')}</div>

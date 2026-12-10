@@ -1,11 +1,13 @@
 /* ============================================================
- * PMC 个人智能工作台 V2.4 · 导航重构层（沿用 V2.3 分组） (v23-nav.js)
- * 目标：10 组 / 106 项 → 8 个高频组 + 1 个「更多功能」兜底组
+ * PMC 个人智能工作台 V3.6 · 导航重构层（六区域）
+ * 目标：10 组 / 高频+兜底 → 六区域：
+ *   工作台 / 工作管理 / 成果与能力 / 学习中心 / 职业发展 / 系统设置
  * 原则：
- *   1) 不改任何页面 id、不改 PAGES 注册，只重排 NAVTREE 的分组与顺序，
- *      所以 V2.2 的 76 个注册页 + 13 个内核页全部保留、零丢失；
- *   2) 低频项自动归入「更多功能」（默认折叠），没有硬编码清单可漏；
- *   3) 与「精简导航」开关兼容：P3+ 规划页仍可一键隐藏。
+ *   1) 不改页面 id、不改 PAGES 注册，只重排 NAVTREE 分组与顺序，
+ *      全部注册页与内核页保留、零丢失；
+ *   2) 退役重复入口用别名兼容：旧 id 跳到保留页（旧链接/收藏/快照可达）；
+ *   3) 未列入高频项进「更多功能」兜底（默认折叠）；
+ *   4) 与「精简导航」开关兼容：P3+ 规划页仍可一键隐藏。
  * 加载顺序：必须晚于 v22-nav.js、早于 v22-core.js（启动渲染前）。
  * ============================================================ */
 (()=>{
@@ -15,26 +17,49 @@
   const OLD=N.NAVTREE.slice();
   const POOL={};
   OLD.forEach(g=>g.items.forEach(it=>{POOL[it.id]=it}));
-  const pick=ids=>ids.map(id=>POOL[id]).filter(Boolean);
 
-  /* 高频入口：顺序即使用频率，短标签 = 更少的视觉噪音 */
+  /* POOL 外补录（孤儿页 / V1 页），保证导航可达 */
+  const EXTRA=[
+    {id:'v22-today-todo',t:'今日待办'},
+    {id:'v22-projalert',t:'项目提醒'},
+    {id:'v22-quick',t:'快捷操作'},
+    {id:'v22-public',t:'公开内容管理'},
+    {id:'v22-standards',t:'写作标准库'},
+    {id:'v22-ai-promptgen',t:'提示词生成器'},
+    {id:'history',t:'历史快照/恢复'},
+    {id:'changes',t:'需求变更'},
+    {id:'skills',t:'能力档案'}
+  ];
+  EXTRA.forEach(it=>{if(!POOL[it.id])POOL[it.id]=it});
+
+  /* 退役重复/别名入口：旧 id → 保留页（兼容旧链接、收藏、历史快照） */
+  const ALIAS={
+    'v22-projectfiles':'attachments',
+    'v22-stats-job':'v22-jobstats',
+    'v22-stats-study':'v22-engstats',
+    'v22-resume-versions':'v22-resume-versions2',
+    'v22-profileset':'v22-profile',
+    'v22-attachmgr':'attachments'
+  };
+  const oldNav=N.navigate;
+  N.navigate=id=>{ if(ALIAS[id]){id=ALIAS[id];} oldNav(id); };
+
+  /* 六区域（顺序即使用频率） */
   const GROUPS=[
-    ['n1','🏡','今天',['v22-home','v22-today','v22-week']],
-    ['n2','✍️','记录与素材',['records','v22-chat-judge','v22-daily','v22-weekly','tags','attachments']],
-    ['n3','📦','项目',['projects','milestones','changes','v22-exception','v22-materialready','v22-retro','v22-pilot','v22-demand','v22-projectfiles']],
-    ['n4','🏅','成果与成长',['achievements','v22-star','v22-insights','v22-sops','skills','plans']],
-    ['n5','💼','求职',['jobs','v22-apps','v22-interviews','v22-questions','v22-reviews','v22-companies','v22-positions','v22-interviewcal','v22-jobstats']],
-    ['n6','🔤','英语',['english','v22-dictation','v22-flash','v22-vocab','v22-essays','v22-wordbook','v22-wrongbook','v22-shadow','v22-speaking','v22-engdaily','v22-engstats']],
-    ['n7','✨','AI 助手',['v22-aihome','v22-ai-history']],
-    ['n8','📊','数据与设置',['v22-stats-work','v22-backup','v22-theme','v22-navsettings','v22-profileset','v22-sysinfo','v22-help']]
+    ['n1','🏠','工作台',['v22-home','v22-today','v22-week','v22-today-todo','v22-projalert','v22-quick','v22-workcal','v22-timeline','v22-chat-judge']],
+    ['n2','🗂️','工作管理',['records','projects','milestones','changes','v22-exception','v22-materialready','v22-pilot','v22-demand','v22-retro','attachments','v22-daily','v22-weekly','tags','v22-recycle']],
+    ['n3','🏆','成果与能力',['achievements','v22-star','v22-insights','v22-sops','skills','v22-stats-work','v22-stats-achv']],
+    ['n4','🔤','学习中心',['english','plans','v22-engdaily','v22-vocab','v22-wordbook','v22-flash','v22-review','v22-wrongbook','v22-essays','v22-dictation','v22-shadow','v22-speaking','v22-transcribe','v22-engretro','v22-engstats']],
+    ['n5','💼','职业发展',['v22-profile','v22-resume-config','v22-resume-preview','v22-resume-versions2','v22-resume-export','jobs','v22-apps','v22-companies','v22-positions','v22-interviewcal','v22-interviews','v22-questions','v22-reviews','v22-jobstats','v22-public']],
+    ['n6','⚙️','系统设置',['v22-aiconfig','v22-aiprompts','v22-standards','v22-ai-promptgen','v22-theme','v22-navsettings','v22-homelayout','v22-storage','v22-privacy','v22-backupstrategy','v22-sysinfo','v22-help','v22-backup','v22-ai-history','v22-aihome','history']]
   ];
 
+  const pick=ids=>ids.map(id=>POOL[id]).filter(Boolean);
   const used=new Set();
   GROUPS.forEach(([, , , ids])=>ids.forEach(id=>used.add(id)));
-  const REST=Object.keys(POOL).filter(id=>!used.has(id));
+  const REST=Object.keys(POOL).filter(id=>!used.has(id)&&!ALIAS[id]);
 
-  const TREE=GROUPS.map(([id,icon,label,ids])=>({id,icon,label,items:pick(ids)}))
-    .filter(g=>g.items.length);
+  const TREE=GROUPS.map(([id,icon,label,ids])=>({id,icon,label,items:pick(ids)})).filter(g=>g.items.length);
   if(REST.length)TREE.push({id:'n9',icon:'🧰',label:'更多功能',items:REST.map(id=>POOL[id])});
 
   /* 就地替换（routeOf / navHTML 都读同一数组引用） */
@@ -49,11 +74,11 @@
     try{N.persistUI&&N.persistUI()}catch(e){}
   }
 
-  /* 首次进入 V2.3：直接落在新首页（之后仍记住上次页面） */
+  /* 首次进入：直接落在首页（之后仍记住上次页面） */
   try{
     if(!localStorage.getItem('pmc_v24_landed')){
       ui.lastPage='v22-home';
-      ui.drawerOpen=false;          /* 首页已含概览与提醒，右侧抽屉默认收起 */
+      ui.drawerOpen=false;
       localStorage.setItem('pmc_v24_landed','1');
       N.persistUI&&N.persistUI();
     }
@@ -64,7 +89,7 @@
     groups:N.NAVTREE.length,
     itemsTotal:Object.keys(POOL).length,
     visible:N.NAVTREE.filter(g=>g.id!=='n9').reduce((s,g)=>s+g.items.length,0),
-    rest:REST.length
+    rest:REST.length,
+    restItems:REST
   };
 })();
-

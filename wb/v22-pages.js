@@ -28,41 +28,6 @@
 
   /* ==================== 01 工作台 ==================== */
   const HOMEPREF=()=>settings('pmc_v22_home',{todo:1,today:1,week:1,projects:1,risk:1,achv:1,study:1,eng:1,recent:1,ai:1});
-  R('v22-home','工作台','工作台首页',()=>{
-    const d=db(),t=today(),ws=weekStart(),we=weekEnd(),pref=HOMEPREF();
-    const todayR=d.records.filter(x=>x.date===t),weekR=d.records.filter(x=>inRange(x.date,ws,we));
-    const openMs=d.milestones.filter(x=>x.status!=='已闭环'),overdue=openMs.filter(x=>x.due&&x.due<t);
-    const dueVocab=d.vocab.filter(x=>x.next&&x.next<=t),activeP=d.projects.filter(x=>x.status!=='已完成');
-    const keyAchv=d.records.filter(x=>(x.tags||[]).includes('简历重点成果'));
-    /* 今日待办 = 逾期未闭环节点 + 今天新建的待办节点 + 今日到期词汇 + 今日到期未完成计划 */
-    const newToday=d.milestones.filter(x=>x.status!=='已闭环'&&(x.createdAt||'').slice(0,10)===t&&!(x.due&&x.due<t));
-    const todoN=overdue.length+newToday.length+dueVocab.length+d.plans.filter(x=>x.status!=='完成'&&x.due&&x.due<=t).length;
-    /* 兼容两种调用：card(key,cls,icon,title,inner) 与 card(key,'',colorClass,title,inner) */
-    const card=(key,cls,a,b,c)=>{
-      let cls2=cls,icon='',title='',inner='';
-      if(!cls&&/^c-/.test(a)){cls2=a;title=b;inner=c}      // card(key,'',colorClass,title,inner)
-      else{cls2=cls;icon=a;title=b;inner=c}                // card(key,cls,icon,title,inner)
-      return pref[key]?`<div class="card ${cls2}"><h3 class="sectiontitle">${icon?icon+' ':''}${title}</h3>${inner}</div>`:''};
-    return `${C().head('工作台首页','今日待办 · 工作概览 · 项目风险 · 学习计划 统一入口')}
-    <div class="cards">${KPI('今日待办',todoN,'c-blue','📌')+KPI('今日记录',todayR.length,'c-teal','📝')+KPI('本周记录',weekR.length,'c-purple','📅')+KPI('逾期节点',overdue.length,'c-red','⚠️')}</div>
-    ${card('ai','aibox','✨','AI智能工作指令',`<div class="ai-input"><textarea id="homeAIInput" rows="2" placeholder="告诉我你想做什么，例如：记录今天的新品进度、修改昨天的工作记录、生成本周周报……"></textarea><div class="ai-foot"><button class="primary small" id="homeAISend">发送</button><button class="small" data-nav="v22-aihome">AI助手对话</button><span class="badge info">本地规则引擎 · 真实执行</span><span class="muted" style="font-size:12px">关键信息缺失会追问，修改可撤销</span></div></div>`)}
-    <div class="grid2">
-      ${card('todo','','c-blue','📌 今日待办',C().todoList())}
-      ${card('today','','c-teal','📝 今日工作记录',todayR.length?todayR.map(x=>`<div class="rowitem"><b>${esc(x.title)}</b><span class="muted">${esc(x.project||'')}</span></div>`).join(''):empty('今天还没有工作记录，点右上"新增"或用快捷操作录入'))}
-      ${card('week','','c-purple','📅 本周工作概览（'+fmt(ws)+' ~ '+fmt(we)+'）',
-        weekR.length?Object.entries(weekR.reduce((m,x)=>{const k=x.project||'未关联';(m[k]=m[k]||[]).push(x);return m},{})).map(([k,v])=>`<div class="rowitem"><b>${esc(k)}</b><span class="muted">${v.length} 条</span></div>`).join(''):empty('本周暂无记录'))}
-      ${card('projects','','c-blue','📁 进行中的新品项目',activeP.length?activeP.map(x=>`<div class="rowitem"><b>${esc(x.name)}</b><span class="muted">${esc(x.stage||'')} · ${esc(x.status||'')}</span></div>`).join(''):empty('暂无进行中项目'))}
-      ${card('risk','','c-orange','⚠️ 项目风险提醒',overdue.length?overdue.map(x=>`<div class="rowitem"><b>${esc(x.title||x.model)}</b>${badge('逾期 '+fmt(x.due),'warn')}</div>`).join(''):openMs.filter(x=>x.due&&x.due<=new Date(Date.now()+7*864e5).toISOString().slice(0,10)).map(x=>`<div class="rowitem"><b>${esc(x.title||x.model)}</b>${badge('临近 '+fmt(x.due),'warn')}</div>`).join('')||empty('暂无风险节点'))}
-      ${card('achv','','c-green','🏆 待整理成果',`<p>简历重点标签记录 ${keyAchv.length} 条 · 成果卡 ${d.achievementCards.length} 张</p><div class="toolbar"><button class="small" data-nav="achievements">成果卡</button><button class="small" data-nav="v22-star">STAR提炼</button></div>`)}
-      ${card('study','','c-purple','📚 学习计划',d.plans.filter(x=>x.status!=='完成').slice(0,5).map(x=>`<div class="rowitem"><b>${esc(x.name)}</b><span class="muted">${esc(x.due||'')}</span></div>`).join('')||empty('暂无进行中的学习计划'))}
-      ${card('eng','','c-teal','🇬🇧 今日英语复习',`今日到期 ${dueVocab.length} 个词汇`+(dueVocab.length?`<div class="toolbar"><button class="small primary" data-nav="v22-flash">开始闪卡复习</button></div>`:'<div class="muted">今日无到期词汇，保持节奏 👍</div>'))}
-    </div>
-    ${card('recent','','c-blue','🕒 最近使用',(N().ui.recents||[]).slice(0,6).map(id=>`<button class="small" data-nav="${id}">${esc(N().labelOf(id))}</button>`).join('')||empty('暂无最近访问'))}
-    <div class="card"><h3 class="sectiontitle">⚡ 快捷操作</h3><div class="toolbar">
-      <button class="primary" data-action="new-record">＋ 工作记录</button><button data-action="new-project">＋ 项目</button>
-      <button data-action="new-milestone">＋ 节点</button><button data-action="new-plan">＋ 学习计划</button>
-      <button data-action="new-word">＋ 词汇</button><button data-nav="v22-quick">全部快捷操作</button></div></div>`;
-  });
 
   R('v22-today-todo','工作台','今日待办',()=>{
     const d=db(),t=today();
@@ -143,11 +108,6 @@ const recList=(title,list,field)=>`<div class="card"><h3 class="sectiontitle">${
     <p class="muted">结果：${esc(x.result||'未记录')}</p>${x.jd?`<p class="snippet">JD：${esc(x.jd)}</p>`:''}</div>`).join('')||empty('暂无面试记录')}
     <div class="toolbar"><button class="primary" data-action="new-interview">＋ 登记面试</button></div>`;
   });
-  const jobStatsBody=()=>{const d=db(),apps=d.applications,iv=d.interviews;
-    const by=f=>{const m={};apps.forEach(x=>{const k=x[f]||'未记录';m[k]=(m[k]||0)+1});return Object.entries(m)};
-    return `<div class="cards">${KPI('投递',apps.length,'c-blue','📮')+KPI('面试',iv.length,'c-purple','🤝')+KPI('简历重点成果',d.records.filter(x=>(x.tags||[]).includes('简历重点成果')).length,'c-green','🏆')+KPI('复盘',d.reviews.length,'c-teal','🔁')}</div>
-    <div class="grid2"><div class="card"><h3 class="sectiontitle">投递状态</h3>${by('status').map(([k,v])=>`<div class="rowitem"><b>${esc(k)}</b><span>${badge(v+' 个')}</span></div>`).join('')||empty('暂无投递')}</div>
-    <div class="card"><h3 class="sectiontitle">渠道分布</h3>${by('channel').map(([k,v])=>`<div class="rowitem"><b>${esc(k)}</b><span>${badge(v+' 个')}</span></div>`).join('')||empty('暂无数据')}</div></div>`};
 
   /* ==================== 06 英语学习 ==================== */
   R('v22-engdaily','英语学习中心','每日学习任务',()=>{
@@ -237,8 +197,6 @@ AIRM('v22-ai-daily','AI日报生成',3,['基于当日真实素材生成三段式
   R('v22-stats-achv','数据中心','工作成果统计',()=>{const d=db();
     return `${C().head('工作成果统计','成果卡与重点标签的真实计数')}
     <div class="cards">${KPI('成果卡',d.achievementCards.length,'c-green','🏆')+KPI('重点标签记录',d.records.filter(x=>(x.tags||[]).includes('简历重点成果')).length,'c-teal','⭐')+KPI('公开记录',d.records.filter(x=>x.public).length,'c-blue','👁')+KPI('附件',d.attachments.length,'c-purple','📎')}</div>`});
-  R('v22-stats-study','数据中心','学习数据分析',()=>`${C().head('学习数据分析','词汇与计划的真实计数')}${N().PAGES['v22-engstats'].render()}`);
-  R('v22-stats-job','数据中心','求职数据统计',()=>`${C().head('求职数据统计','投递/面试/复盘的真实计数')}${jobStatsBody()}`);
 
   /* ==================== 10 系统设置 ==================== */
   R('v22-theme','系统设置','外观与主题',()=>{
