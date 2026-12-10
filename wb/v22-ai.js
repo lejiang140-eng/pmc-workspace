@@ -1207,7 +1207,8 @@
       document.head.appendChild(st);
     }
     if($('#asstBall'))return;
-    const ball=document.createElement('button');ball.id='asstBall';ball.title='PMC 小助手';ball.textContent='🤖';
+    const ball=document.createElement('button');ball.id='asstBall';ball.title='PMC 小助手';
+    ball.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.7 4.6L18.3 9l-4.6 1.7L12 15.3 10.3 10.7 5.7 9l4.6-1.4L12 3z"/><path d="M19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9L19 14z"/></svg>';
     const panel=document.createElement('div');panel.id='asstPanel';
     panel.innerHTML=`<div class="asst-head"><b>🤖 PMC 智能助手</b><span class="asst-st" id="asstSt">…</span><button data-asst="close" title="收起">✕</button></div>
       <div class="asst-tabs">${QUICK.map(q=>`<button data-asst="quick" data-k="${q.k}">${q.label}</button>`).join('')}</div>

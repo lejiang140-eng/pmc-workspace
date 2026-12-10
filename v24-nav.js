@@ -54,13 +54,25 @@
     ['n6','⚙️','系统设置',['v22-aiconfig','v22-aiprompts','v22-standards','v22-ai-promptgen','v22-theme','v22-navsettings','v22-homelayout','v22-storage','v22-privacy','v22-backupstrategy','v22-sysinfo','v22-help','v22-backup','v22-ai-history','v22-aihome','history']]
   ];
 
+  /* 线性分组图标（Lucide 风格，stroke=currentColor，随主题变量） */
+  const S=(p)=>`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+  const NAVICONS={
+    n1:S('<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/>'),
+    n2:S('<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>'),
+    n3:S('<path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v6a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a1 1 0 0 0-1 1c0 2.2 1.8 4 4 4M17 6h3a1 1 0 0 1 1 1c0 2.2-1.8 4-4 4"/>'),
+    n4:S('<path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/>'),
+    n5:S('<rect x="2" y="7" width="20" height="14" rx="3"/><path d="M16 21V11a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v10"/><path d="M2 13h20"/>'),
+    n6:S('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'),
+    n9:S('<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>')
+  };
+
   const pick=ids=>ids.map(id=>POOL[id]).filter(Boolean);
   const used=new Set();
   GROUPS.forEach(([, , , ids])=>ids.forEach(id=>used.add(id)));
   const REST=Object.keys(POOL).filter(id=>!used.has(id)&&!ALIAS[id]);
 
-  const TREE=GROUPS.map(([id,icon,label,ids])=>({id,icon,label,items:pick(ids)})).filter(g=>g.items.length);
-  if(REST.length)TREE.push({id:'n9',icon:'🧰',label:'更多功能',items:REST.map(id=>POOL[id])});
+  const TREE=GROUPS.map(([id,icon,label,ids])=>({id,icon:NAVICONS[id]||icon,label,items:pick(ids)})).filter(g=>g.items.length);
+  if(REST.length)TREE.push({id:'n9',icon:NAVICONS.n9,label:'更多功能',items:REST.map(id=>POOL[id])});
 
   /* 就地替换（routeOf / navHTML 都读同一数组引用） */
   N.NAVTREE.length=0;

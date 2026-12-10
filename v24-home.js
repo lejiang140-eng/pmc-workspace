@@ -11,6 +11,20 @@
   if(!N||!C())return;
 
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  /* 线性图标（Lucide 风格，stroke=currentColor） */
+  const S=(p)=>`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+  const IC={
+    todo:S('<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M8 12l2.5 2.5L16 9"/>'),
+    week:S('<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>'),
+    projects:S('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
+    achv:S('<path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v6a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a1 1 0 0 0-1 1c0 2.2 1.8 4 4 4M17 6h3a1 1 0 0 1 1 1c0 2.2-1.8 4-4 4"/>'),
+    rec:S('<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>'),
+    folder:S('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
+    node:S('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'),
+    change:S('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
+    alert:S('<path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.01"/>'),
+    attach:S('<path d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 1 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>')
+  };
   const ymd=d=>{const z=d||new Date();return z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0')};
   const addD=(b,n)=>{const d=new Date(b+'T00:00:00');d.setDate(d.getDate()+n);return ymd(d)};
   const today=()=>ymd();
@@ -83,7 +97,7 @@
   }
 
   const kpi=(tone,ico,label,val,unit,desc,nav)=>`<div class="v24-kpi" data-tone="${tone}" ${nav?`data-nav="${nav}"`:''} style="cursor:pointer">
-    <div class="k"><i>${ico}</i>${esc(label)}</div>
+    <div class="k"><i>${IC[ico]||''}</i>${esc(label)}</div>
     <div class="v">${val}<small>${unit}</small></div>
     <div class="d">${desc}</div></div>`;
 
@@ -184,33 +198,38 @@
 
     return `<div class="v24-home">
       <div class="v24-pagehead">
-        <div class="eyebrow">PERSONAL COMMAND CENTER</div>
-        <h1>工作台首页</h1>
-        <div class="sub">${hello}，今天把 1–2 件事推进一点 · ${t} ${wd} · 本周已记 ${s.weekR.length} 条 · 连续 ${s.streak} 天</div>
+        <div class="ph-main">
+          <div class="eyebrow">PERSONAL COMMAND CENTER</div>
+          <h1>工作台首页</h1>
+          <div class="sub">${hello}，今天把 1–2 件事推进一点 · ${t} ${wd} · 本周已记 ${s.weekR.length} 条 · 连续 ${s.streak} 天</div>
+        </div>
+        <div class="ph-actions">
+          <button class="primary" data-action="new-record">＋ 新增工作记录</button>
+        </div>
       </div>
 
       ${show('quick')?`<div class="v24-card" style="padding:16px 18px">
-        <div class="ch" style="margin-bottom:12px"><h3>⚡ 快捷记录</h3><span class="muted" style="font-size:12px">直达真实表单，全部本地保存</span></div>
+        <div class="ch" style="margin-bottom:12px"><h3>快捷记录</h3><span class="muted" style="font-size:12px">直达真实表单，全部本地保存</span></div>
         <div class="v24-quick">
-          <button class="small" data-action="new-record"><span class="qi">📝</span><span>工作记录</span></button>
-          <button class="small" data-action="new-project"><span class="qi">📁</span><span>新建项目</span></button>
-          <button class="small" data-action="new-milestone"><span class="qi">◷</span><span>节点</span></button>
-          <button class="small" data-action="new-change"><span class="qi">▤</span><span>变更</span></button>
-          <button class="small" data-action="new-record"><span class="qi">⚠️</span><span>异常登记</span></button>
-          <button class="small" data-nav="attachments"><span class="qi">📎</span><span>附件上传</span></button>
+          <button class="small" data-action="new-record"><span class="qi">${IC.rec}</span><span>工作记录</span></button>
+          <button class="small" data-action="new-project"><span class="qi">${IC.folder}</span><span>新建项目</span></button>
+          <button class="small" data-action="new-milestone"><span class="qi">${IC.node}</span><span>节点</span></button>
+          <button class="small" data-action="new-change"><span class="qi">${IC.change}</span><span>变更</span></button>
+          <button class="small" data-action="new-record"><span class="qi">${IC.alert}</span><span>异常登记</span></button>
+          <button class="small" data-nav="attachments"><span class="qi">${IC.attach}</span><span>附件上传</span></button>
         </div>
       </div>`:''}
 
       <div class="v24-kpis">
-        ${kpi('blue','📌','今日待办',s.overdue.length+s.duePlans.length,' 项',`逾期 ${s.overdue.length} · 到期计划 ${s.duePlans.length}`,'v22-today-todo')}
-        ${kpi('violet','📝','本周记录',s.weekR.length,' 条',`今日 ${s.todayR.length} 条 · 目标完成 ${pct}%`,'v22-week')}
-        ${kpi('green','📦','在办项目',s.activeP.length,' 个',`未闭环节点 ${s.openMs.length} 个`,'projects')}
-        ${kpi('amber','🏅','待整理成果',s.pendingAchv.length,' 条',`成果卡 ${s.cards.length} 张`,'achievements')}
+        ${kpi('blue','todo','今日待办',s.overdue.length+s.duePlans.length,' 项',`逾期 ${s.overdue.length} · 到期计划 ${s.duePlans.length}`,'v22-today-todo')}
+        ${kpi('violet','week','本周记录',s.weekR.length,' 条',`今日 ${s.todayR.length} 条 · 目标完成 ${pct}%`,'v22-week')}
+        ${kpi('green','projects','在办项目',s.activeP.length,' 个',`未闭环节点 ${s.openMs.length} 个`,'projects')}
+        ${kpi('amber','achv','待整理成果',s.pendingAchv.length,' 条',`成果卡 ${s.cards.length} 张`,'achievements')}
       </div>
 
       <div class="v24-grid">
         ${show('todo')?`<div class="v24-card">
-          <div class="ch"><h3>📌 今日待办</h3>
+          <div class="ch"><h3>今日待办</h3>
             <span class="muted" style="font-size:12px">${rows.length?rows.length+' 项 · 点右侧按钮直接完成':'暂无到期项'}</span></div>
           ${rows.length?rows.map(r=>`<div class="v24-todo">
             <span class="dot" ${r.act||`data-nav="${r.nav}"`} title="${r.btn}"></span>
@@ -221,7 +240,7 @@
         </div>`:''}
 
         ${show('risk')?`<div class="v24-card">
-          <div class="ch"><h3>🚨 项目风险</h3><button class="link" data-nav="v22-projalert">全部提醒 →</button></div>
+          <div class="ch"><h3>项目风险</h3><button class="link" data-nav="v22-projalert">全部提醒 →</button></div>
           ${risk.length?risk.map(r=>`<div class="v24-mini" ${r.nav?`data-nav="${r.nav}"`:''} style="cursor:pointer">
             <span class="tagx ${r.tag}">${r.t}</span><b>${esc(r.title)}</b><span class="muted">${r.meta.map(esc).join(' · ')}</span></div>`).join('')
           :`<div class="v24-empty">暂无缺料、逾期、停滞或缺口风险，节奏健康。</div>`}
@@ -230,7 +249,7 @@
 
       <div class="v24-grid">
         ${show('due')?`<div class="v24-card">
-          <div class="ch"><h3>⏳ 即将到期（7 天）</h3><span class="muted" style="font-size:12px">节点 / 计划 / 订单</span></div>
+          <div class="ch"><h3>即将到期（7 天）</h3><span class="muted" style="font-size:12px">节点 / 计划 / 订单</span></div>
           ${due.length?due.map(r=>`<div class="v24-todo">
             <span class="dot" ${r.act||`data-nav="${r.nav}"`} title="${r.btn||'查看'}"></span>
             <div class="tx"><div>${esc(r.title)}</div><div class="meta">${r.meta.map(esc).join(' · ')}</div></div>
@@ -240,7 +259,7 @@
         </div>`:''}
 
         ${show('achv')?`<div class="v24-card">
-          <div class="ch"><h3>🏅 成果沉淀</h3><button class="link" data-nav="achievements">成果卡 →</button><button class="link" data-nav="v22-insights">心得 →</button></div>
+          <div class="ch"><h3>成果沉淀</h3><button class="link" data-nav="achievements">成果卡 →</button><button class="link" data-nav="v22-insights">心得 →</button></div>
           ${achvBlock(s)}
           ${s.upcome?`<div class="v24-mini" style="border:none"><span class="tagx ai">面试</span><b>${esc(fmt(s.upcome.date))}</b><span class="muted">${esc(s.upcome.company||'')}</span></div>`:''}
         </div>`:''}
@@ -248,14 +267,14 @@
 
       <div class="v24-grid">
         ${show('study')?`<div class="v24-card">
-          <div class="ch"><h3>📚 学习计划</h3><button class="link" data-nav="plans">学习计划 →</button></div>
+          <div class="ch"><h3>学习计划</h3><button class="link" data-nav="plans">学习计划 →</button></div>
           ${s.duePlans.length?s.duePlans.slice(0,3).map(x=>`<div class="v24-mini"><span class="tagx warn">计划</span><b>${esc(x.name||'学习计划')}</b><span class="muted">${x.due?'到期 '+fmt(x.due):''}</span></div>`).join(''):''}
           ${s.dueVocab.length?`<div class="v24-mini"><span class="tagx ok">英语</span><b>${s.dueVocab.length} 个词今天到期</b><span class="muted">去闪卡复习</span></div>`:''}
           ${!s.duePlans.length&&!s.dueVocab.length?'<div class="v24-empty">今天没有到期的学习任务。</div>':''}
         </div>`:''}
 
         ${show('recent')?`<div class="v24-card">
-          <div class="ch"><h3>🕒 近期动态</h3><span class="muted" style="font-size:12px">记录 · 节点 · 变更</span></div>
+          <div class="ch"><h3>近期动态</h3><span class="muted" style="font-size:12px">记录 · 节点 · 变更</span></div>
           ${s.recentFeed.map(x=>`<div class="v24-mini"><span class="tagx">${esc(x.type)}</span><b>${esc((x.title||'').slice(0,24))}</b><span class="muted">${esc(x.meta||'')}${x.date?' · '+fmt(x.date):''}</span></div>`).join('')
           ||'<div class="v24-empty">还没有动态，从上方快捷记录开始第一条</div>'}
           <div class="v24-mini" style="border:none"><span class="tagx ok">闭环</span><b>记录 → 成果卡 → 简历</b><span class="muted">素材 ${d.records.filter(x=>x.done||x.learn||x.issue).length} · 附件 ${(d.attachments||[]).length}</span></div>
@@ -264,7 +283,7 @@
 
       <div class="v24-grid">
         ${show('week')?`<div class="v24-card">
-          <div class="ch"><h3>📈 本周节奏与趋势</h3><span class="muted" style="font-size:12px">${s.weekR.length} / ${Number(localStorage.getItem('pmc_v23_week_goal')||12)} 条</span></div>
+          <div class="ch"><h3>本周节奏与趋势</h3><span class="muted" style="font-size:12px">${s.weekR.length} / ${Number(localStorage.getItem('pmc_v23_week_goal')||12)} 条</span></div>
           <div class="v24-bars">
             ${s.byDay.every(n=>!n)?`<div class="v24-empty" style="flex:1;align-self:center">本周还没有记录，记一条这里就长出柱子</div>`
             :s.days.map((dt,i)=>`<div class="b ${s.byDay[i]?'on':''}" style="height:${Math.max(6,Math.round(s.byDay[i]/maxBar*56))}px" title="${dt}：${s.byDay[i]} 条"><span>${['一','二','三','四','五','六','日'][i]}</span></div>`).join('')}
@@ -278,14 +297,14 @@
         </div>`:''}
 
         ${show('eng')?`<div class="v24-card">
-          <div class="ch"><h3>🔤 英语成长</h3><button class="link" data-nav="english">英语中心 →</button></div>
+          <div class="ch"><h3>英语成长</h3><button class="link" data-nav="english">英语中心 →</button></div>
           ${engBlock(s)}
         </div>`:''}
       </div>
 
       <div class="v24-grid">
         <div class="v24-card">
-          <div class="ch"><h3>📅 工作日历</h3><button class="link" data-nav="v22-workcal">完整日历 →</button></div>
+          <div class="ch"><h3>工作日历</h3><button class="link" data-nav="v22-workcal">完整日历 →</button></div>
           ${calBlock(s)}
         </div>
       </div>

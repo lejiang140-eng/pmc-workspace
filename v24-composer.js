@@ -11,6 +11,19 @@
   const state={files:[], imgs:[], busy:false, lastResult:'', lastImgs:[], ctx:null};
   let host=null, ta=null, mounted=false;
 
+  /* 线性图标（Lucide 风格，stroke=currentColor，颜色随主题变量） */
+  const IC={
+    sparkles:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.7 4.6L18.3 9l-4.6 1.7L12 15.3 10.3 10.7 5.7 9l4.6-1.4L12 3z"/><path d="M19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9L19 14z"/></svg>',
+    chevronUp:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>',
+    chevronDown:'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+    paperclip:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 1 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>',
+    image:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>',
+    mic:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg>',
+    settings:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>'
+  };
+  const setToggle=open=>{const t=ID('ccToggle');if(!t)return;t.setAttribute('aria-expanded',open?'true':'false');t.innerHTML=(open?IC.chevronUp:IC.chevronDown)+'<span>'+(open?'收起':'展开')+'</span>'};
+  const openComposer=()=>{document.body.classList.add('composer-open');setToggle(true)};
+
   const esc=s=>S()?S().esc(String(s==null?'':s)):String(s==null?'':s);
 
   function visionModel(){
@@ -40,19 +53,20 @@
   function html(){
     return `<div class="pmc-composer" id="pmcComposer">
       <div class="cc-head">
-        <span class="cc-title"><em>✨</em> AI 智能工作指令</span>
-        <span class="cc-hint">告诉我你想做什么</span>
+        <span class="cc-title"><em>${IC.sparkles}</em> AI 工作助手</span>
+        <span class="cc-hint">需要时展开，记录 / 周报 / 分析都可在这里发起</span>
         <span class="cc-ctx" id="ccCtx">📍 上下文：工作台首页</span>
+        <button class="cc-toggle" id="ccToggle" type="button" aria-expanded="false">${IC.chevronDown}<span>展开</span></button>
       </div>
       <textarea class="cc-input" id="ccInput" placeholder="直接说人话，例如：&#10;· 记录今天跟进 示范项目A 新品试产，研发反馈测试延期三天&#10;· 把这周工作整理成周报&#10;· 我把进度截图拖进来，帮我提取成工作记录&#10;Shift+Enter 换行，回车发送；可粘贴多段文字或拖入图片"></textarea>
       <div class="cc-attachments" id="ccAttach"></div>
       <div class="cc-status" id="ccStatus" style="display:none"></div>
       <div class="cc-bar">
-        <button class="cc-tool" id="ccFile" title="添加附件（Word/Excel/PDF 等）">📎<span class="lbl"> 附件</span></button>
-        <button class="cc-tool" id="ccImg" title="添加图片（仅保存在本机附件库，不上传）">🖼<span class="lbl"> 图片</span></button>
-        <button class="cc-tool" id="ccVoice" title="语音输入（浏览器支持时）">🎙<span class="lbl"> 语音</span></button>
+        <button class="cc-tool" id="ccFile" title="添加附件（Word/Excel/PDF 等）">${IC.paperclip}<span class="lbl"> 附件</span></button>
+        <button class="cc-tool" id="ccImg" title="添加图片（仅保存在本机附件库，不上传）">${IC.image}<span class="lbl"> 图片</span></button>
+        <button class="cc-tool" id="ccVoice" title="语音输入（浏览器支持时）">${IC.mic}<span class="lbl"> 语音</span></button>
         <div class="cc-modelwrap">
-          <button class="cc-tool" id="ccModel" title="查看/设置模型">⚙️<span class="lbl"> <span id="ccModelName">模型</span></span></button>
+          <button class="cc-tool" id="ccModel" title="查看/设置模型">${IC.settings}<span class="lbl"> <span id="ccModelName">模型</span></span></button>
           <div class="cc-pop" id="ccPop">
             <div style="font-size:12.5px;font-weight:600;color:var(--text-strong)">模型设置</div>
             <label>视觉模型（图片识别用，可留空）</label>
@@ -89,6 +103,7 @@
     const files=state.files.map((it,i)=>`<span class="cc-file">📄 ${esc(it.name)}<button data-rmf="${i}" title="移除">✕</button></span>`).join('');
     box.innerHTML=imgs+files;
     box.style.display=(state.imgs.length||state.files.length)?'flex':'none';
+    if(state.imgs.length||state.files.length)openComposer();
     updateCtx();
   }
 
@@ -100,6 +115,7 @@
   }
 
   function showResult(text,allowCreate){
+    openComposer();
     const c=document.getElementById('pmcComposer');if(!c)return;
     const old=ID('ccResultBox');if(old)old.remove();
     const div=document.createElement('div');
@@ -153,6 +169,7 @@
   }
 
   function showRows(rows,atts,meta){
+    openComposer();
     const c=document.getElementById('pmcComposer');if(!c)return;
     const old=ID('ccResultBox');if(old)old.remove();
     const div=document.createElement('div');
@@ -332,6 +349,7 @@
   function fire(text){
     try{
       if(!window.PMCNL)throw new Error('指令引擎未加载');
+      openComposer();
       /* 必须先开面板：handle() 只往面板里写预览，面板没开用户就看不到确认按钮 */
       window.PMCNL.open();
       window.PMCNL.handle(text);
@@ -371,6 +389,9 @@
   function bind(){
     if(!mounted)return;
     ta=ID('ccInput');
+    const tog=ID('ccToggle');
+    if(tog)tog.onclick=()=>{const open=document.body.classList.toggle('composer-open');setToggle(open)};
+    setToggle(document.body.classList.contains('composer-open'));
     ta.addEventListener('input',()=>{grow();ID('ccCount').textContent=ta.value.trim().length+' 字'});
     ta.addEventListener('focus',()=>{if(ID('ccCtx'))ID('ccCtx').textContent='📍 上下文：'+ctxLabel()});
     ta.addEventListener('keydown',e=>{
@@ -482,7 +503,7 @@
     },true);
   }
 
-  window.PMCComposer={boot,mount,send:()=>send(),focus:()=>{mount();ID('ccInput')&&ID('ccInput').focus()},
+  window.PMCComposer={boot,mount,send:()=>send(),focus:()=>{mount();openComposer();ID('ccInput')&&ID('ccInput').focus()},
     setContext,html:()=>html(),state};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(boot,300));
   else setTimeout(boot,300);

@@ -8,6 +8,25 @@ window.PMCV22=(()=>{
   const C=()=>window.PMC_CORE;
   const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const M=(p)=>`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+  const T=(p)=>`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+  const TIC={
+    menu:T('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+    sparkles:T('<path d="M12 3l1.7 4.6L18.3 9l-4.6 1.7L12 15.3 10.3 10.7 5.7 9l4.6-1.4L12 3z"/>'),
+    eye:T('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>'),
+    lock:T('<rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'),
+    palette:T('<circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="8" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="10.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1.1" fill="currentColor" stroke="none"/>'),
+    download:T('<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>'),
+    help:T('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-.9 1-.9 1.8"/><circle cx="12" cy="16.5" r=".5" fill="currentColor" stroke="none"/>'),
+    info:T('<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".5" fill="currentColor" stroke="none"/>')
+  };
+  const MIC={
+    home:M('<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/>'),
+    rec:M('<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>'),
+    add:M('<path d="M12 5v14M5 12h14"/>'),
+    eng:M('<path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/>'),
+    menu:M('<path d="M4 7h16M4 12h16M4 17h16"/>')
+  };
   const UIKEY='pmc_v22_ui';
   let ui={closed:[],fav:[],recents:[],sbCollapsed:false,lastPage:'v22-home',drawerOpen:true,pendingTab:null};
   try{const s=JSON.parse(localStorage.getItem(UIKEY)||'null');if(s)ui={...ui,...s}}catch{}
@@ -71,17 +90,17 @@ window.PMCV22=(()=>{
     const pub=C().publicMode;
     return `<div class="v22-shell">
     <header class="v22-topbar">
-      <button class="v22-icobtn" id="v22MenuBtn" title="菜单">☰</button>
-      <div class="v22-brand"><span class="logo">💎</span><span class="btext"><span class="bt">PMC工作台 · 免费公开版</span><small class="brand-sub">PERSONAL WORKSPACE · CHATGPT EDITION</small></span><span class="ver">V3.5.15</span></div>
+      <button class="v22-icobtn" id="v22MenuBtn" title="菜单">${TIC.menu}</button>
+      <div class="v22-brand"><span class="logo">💎</span><span class="btext"><span class="bt">PMC工作台 · 免费公开版</span><small class="brand-sub">PERSONAL WORKSPACE · CHATGPT EDITION</small></span><span class="ver">V3.5.16</span></div>
       <div class="v22-search"><input id="v22Search" placeholder="搜索记录、项目、节点、词汇、面试…" value="${esc(C().searchTerm)}" autocomplete="off"><div id="v22SearchResults" class="v22-search-res"></div></div>
       <div class="v22-topactions">
         <button class="tbtn v22-cmdbtn" id="v22CmdBtn" title="全局命令面板（⌘K / Ctrl+K）">⌘ <span class="k">K</span></button>
-        <button class="tbtn ai" id="v22AIBtn">✨ AI指令</button>
-        <button class="tbtn ${pub?'on':''}" id="v22ModeBtn">${pub?'👁 简历视图':'🔒 自用系统'}</button>
-        <button class="tbtn" id="v22ThemeBtn" title="外观与主题">🎨</button>
-        <button class="tbtn" id="v22BackupBtn" title="数据备份">⬇️</button>
-        <button class="tbtn" id="v22HelpBtn" title="帮助">❔</button>
-        <button class="tbtn desktoponly" id="v22DrawerBtn" title="辅助信息">ℹ</button>
+        <button class="tbtn ai" id="v22AIBtn">${TIC.sparkles} AI指令</button>
+        <button class="tbtn ${pub?'on':''}" id="v22ModeBtn">${pub?TIC.eye+' 简历视图':TIC.lock+' 自用系统'}</button>
+        <button class="tbtn" id="v22ThemeBtn" title="外观与主题">${TIC.palette}</button>
+        <button class="tbtn" id="v22BackupBtn" title="数据备份">${TIC.download}</button>
+        <button class="tbtn" id="v22HelpBtn" title="帮助">${TIC.help}</button>
+        <button class="tbtn desktoponly" id="v22DrawerBtn" title="辅助信息">${TIC.info}</button>
       </div>
     </header>
     <div class="v22-globalbar" id="v22GlobalBar">
@@ -105,7 +124,7 @@ window.PMCV22=(()=>{
       <aside class="v22-drawer ${ui.drawerOpen?'':'closed'}" id="v22Drawer">${drawerHTML()}</aside>
     </div>
     <div class="v22-mask" id="v22Mask"></div>
-    <nav class="mobiletabs">${[['v22-home','⌂','工作台'],['records','📝','记录'],['__add','＋','新增'],['english','🇬🇧','英语'],['__menu','☰','更多']]
+    <nav class="mobiletabs">${[['v22-home',MIC.home,'工作台'],['records',MIC.rec,'记录'],['__add',MIC.add,'新增'],['english',MIC.eng,'英语'],['__menu',MIC.menu,'更多']]
       .map(([p,i,n])=>`<button data-mtab="${p}" class="${C().page===p?'active':''}"><span>${i}</span>${n}</button>`).join('')}</nav>
   </div>`;
   }
