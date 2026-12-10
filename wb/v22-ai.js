@@ -901,6 +901,12 @@
           <button class="small" data-nav="v22-ai-weekly">📅 周报</button>
           <button class="small" data-nav="v22-ai-todo">🧩 待办拆解</button>
           <button class="small" data-nav="v22-ai-minutes">📝 会议纪要</button>
+          <button class="small" data-nav="v22-ai-achv">🏆 成果提炼</button>
+          <button class="small" data-nav="v22-ai-issue">⚠️ 问题分析</button>
+          <button class="small" data-nav="v22-ai-retro">🔍 项目复盘</button>
+          <button class="small" data-nav="v22-ai-resume">📝 简历优化</button>
+          <button class="small" data-nav="v22-ai-interview">🎯 面试辅导</button>
+          <button class="small" data-nav="v22-ai-english">🇬🇧 英语学习</button>
         </div>
         <p class="muted">进模板页 → 勾选/粘贴素材 → 一键生成，结果可转成工作记录。</p>
         <h3 class="sectiontitle">💡 可保存为</h3>

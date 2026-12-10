@@ -101,13 +101,6 @@
     <div class="card"><h3 class="sectiontitle">📋 其余未闭环</h3>${ms.filter(x=>!x.due||x.due>new Date(Date.now()+7*864e5).toISOString().slice(0,10)).map(row).join('')||empty('全部闭环 🎉')}</div>`;
   });
 
-  R('v22-studyalert','工作台','学习计划提醒',()=>{
-    const t=today(),d=db();
-    return `${C().head('学习计划提醒','学习计划与词汇复习的到期情况')}
-    <div class="card"><h3 class="sectiontitle">📚 学习计划</h3>${d.plans.filter(x=>x.status!=='完成').sort((a,b)=>String(a.due||'~').localeCompare(String(b.due||'~'))).map(x=>`<div class="rowitem"><b>${esc(x.name)}</b><span>${x.due?(x.due<t?badge('逾期 '+fmt(x.due),'warn'):badge(fmt(x.due))):badge('未设')} <button class="small" data-action="plan-done" data-id="${x.id}">完成</button></span></div>`).join('')||empty('暂无进行中计划')}</div>
-    <div class="card"><h3 class="sectiontitle">🇬🇧 词汇复习</h3><p>到期 ${d.vocab.filter(x=>x.next&&x.next<=t).length} / 总 ${d.vocab.length}</p><div class="toolbar"><button class="primary" data-nav="v22-flash">开始复习</button></div></div>`;
-  });
-
   R('v22-quick','工作台','快捷操作',()=>`${C().head('快捷操作','高频动作直达，全部调用真实业务功能')}
     <div class="card"><h3 class="sectiontitle">📝 录入</h3><div class="toolbar">
       <button class="primary" data-action="new-record">＋ 工作记录</button><button data-action="new-project">＋ 项目</button>
@@ -123,26 +116,6 @@
 const recList=(title,list,field)=>`<div class="card"><h3 class="sectiontitle">${title}</h3>${list.map(x=>`<div class="rowitem"><b>${fmt(x.date)} ${esc(x.title)}</b><span class="muted">${esc(x.project||'')}</span></div>${x[field]?`<p class="snippet">${esc(x[field])}</p>`:''}`).join('')||empty('暂无内容')}</div>`;
 
   /* ==================== 03 项目管理 ==================== */
-  R('v22-npi','项目管理','新品NPI项目',()=>{
-    const d=db(),ps=d.projects,open=ps.filter(x=>x.status!=='已完成');
-    return `${C().head('新品NPI项目','进行中的新品项目与其节点缺口')}
-    ${T(['项目','品牌/品类','阶段','开始','状态','未闭环节点'],open.map(x=>{const ms=d.milestones.filter(m=>m.projectName===x.name&&m.status!=='已闭环');return `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.brand||'')}${x.category?' · '+esc(x.category):''}</td><td>${esc(x.stage||'')}</td><td>${esc(x.start||'')}</td><td>${badge(x.status||'进行中')}</td><td>${ms.length?ms.length+' 个'+badge('缺口 '+ms.filter(m=>m.gap).length,'warn'):'—'}</td></tr>`}).join('')||`<tr><td colspan="6">${empty('暂无进行中项目')}</td></tr>`)}
-    <div class="toolbar"><button class="primary" data-action="new-project">＋ 新建项目</button><button data-nav="projects">项目总览</button><button data-nav="v22-progress">进度跟踪</button></div>`;
-  });
-  R('v22-project-init','项目管理','项目立项信息',()=>{
-    const ps=db().projects;
-    return `${C().head('项目立项信息','项目档案中的立项要素一览')}
-    ${T(['项目名称','品牌','品类','阶段','启动日期','状态','公开'],ps.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.brand||'')}</td><td>${esc(x.category||'')}</td><td>${esc(x.stage||'')}</td><td>${esc(x.start||'')}</td><td>${badge(x.status||'')}</td><td>${x.public?badge('公开','public'):badge('私密','private')}</td></tr>`).join('')||`<tr><td colspan="7">${empty('暂无项目')}</td></tr>`)}
-    <div class="toolbar"><button class="primary" data-action="new-project">＋ 立项</button></div>`;
-  });
-  R('v22-stage','项目管理','项目阶段管理',()=>{
-    const d=db(),ps=d.projects;
-    return `${C().head('项目阶段管理','项目档案阶段 × 节点闭环情况')}
-    ${ps.map(p=>{const ms=d.milestones.filter(m=>m.projectName===p.name),done=ms.filter(m=>m.status==='已闭环').length;
-      return `<div class="card"><div class="recordtop"><h3>${esc(p.name)}</h3><span>${badge(p.stage||'未设阶段')} · ${done}/${ms.length} 闭环</span></div>
-      <div class="bar"><span style="width:${ms.length?Math.round(done/ms.length*100):0}%"></span></div>
-      <p class="muted">${ms.filter(m=>m.status!=='已闭环').map(m=>esc(m.title||m.model)).join(' · ')||'全部闭环 ✔'}</p></div>`}).join('')||empty('暂无项目')}`;
-  });
   R('v22-exception','项目管理','项目异常管理',()=>{
     const d=db();
     const ms=d.milestones.filter(x=>x.gap&&x.status!=='已闭环'),rs=d.records.filter(x=>x.issue);
@@ -150,35 +123,8 @@ const recList=(title,list,field)=>`<div class="card"><h3 class="sectiontitle">${
     <div class="card"><h3 class="sectiontitle">⚠️ 缺口未闭环节点</h3>${ms.map(x=>`<div class="rowitem"><b>${esc(x.title||x.model)}</b><span>${esc(x.projectName||'')} ${badge('缺口','warn')}</span></div><p class="snippet">缺口：${esc(x.gap)}${x.action?' → 措施：'+esc(x.action):''}</p>`).join('')||empty('暂无缺口节点')}</div>
     <div class="card"><h3 class="sectiontitle">🧾 问题记录</h3>${rs.map(x=>`<div class="rowitem"><b>${fmt(x.date)} ${esc(x.title)}</b><span class="muted">${esc(x.project||'')}</span></div><p class="snippet">${esc(x.issue)}</p>`).join('')||empty('暂无问题记录')}</div>`;
   });
-const RM5=(id,t,fs)=>R(id,'项目管理',t,()=>`${C().head(t,'第 5 阶段实现')}${ROADMAP(5,fs)}`);
-  RM5('v22-pilot','试产准备管理',['试产准备检查表与责任项跟踪','与项目待办、物料齐套联动']);
-  RM5('v22-materialready','物料齐套管理',['齐套率计算与缺口清单','与节点缺口字段联动']);
-  RM5('v22-demand','需求与订单跟踪',['需求/订单台账与变更影响分析','与计划变更记录联动']);
-  RM5('v22-retro','项目复盘',['项目复盘模板（结果/差距/经验）','沉淀为成果卡与SOP']);
 
   /* ==================== 04 成果与能力 ==================== */
-  R('v22-gap','成果与能力管理','能力差距分析',()=>{
-    const d=db(),skillNames=d.skills.map(x=>x.name||x.title||x.name);
-    const planned=new Set(d.plans.filter(x=>x.status!=='完成').map(x=>x.skill||x.name));
-    const gaps=d.skills.filter(x=>!planned.has(x.name||x.title));
-    return `${C().head('能力差距分析','有能力项但没有进行中提升计划的方向')}
-    <div class="card"><h3 class="sectiontitle">🎯 能力项 (${d.skills.length})</h3>${d.skills.map(x=>`<div class="rowitem"><b>${esc(x.name||x.title||'')}</b>${planned.has(x.name||x.title)?badge('提升中','public'):badge('无计划','warn')}</div>`).join('')||empty('暂无能力项')}</div>
-    <div class="card"><h3 class="sectiontitle">⚠️ 建议补齐提升计划</h3>${gaps.map(x=>`<div class="rowitem"><b>${esc(x.name||x.title||'')}</b><button class="small" data-action="new-plan">＋ 计划</button></div>`).join('')||empty('所有能力均有进行中计划 ✔')}</div>`;
-  });
-  R('v22-sop','成果与能力管理','工作方法与SOP',()=>{
-    const tpl=APP_CONFIG.templates,tags=db().tags;
-    return `${C().head('工作方法与SOP','内置记录模板 = 标准工作法')}
-    <div class="grid2">${Object.entries(tpl).map(([k,v])=>`<div class="card"><h3>${esc(k)}</h3><p class="snippet">${esc(v)}</p><div class="toolbar"><button class="small primary" data-action="new-record">按此模板记录</button></div></div>`).join('')}</div>
-    <div class="card"><h3 class="sectiontitle">🏷 标签字典</h3><div class="toolbar">${tags.map(x=>badge(x.name)).join('')}</div></div>`;
-  });
-  R('v22-growth','成果与能力管理','个人成长档案',()=>{
-    const d=db(),months=[...new Set([...d.records,...d.achievementCards].map(x=>(x.date||x.createdAt||'').slice(0,7)).filter(Boolean))].sort().reverse();
-    return `${C().head('个人成长档案','按月回看记录与成果沉淀')}
-    ${months.map(m=>{const r=d.records.filter(x=>(x.date||'').startsWith(m)),a=d.achievementCards.filter(x=>(x.createdAt||'').startsWith(m));
-      return `<div class="card"><h3 class="sectiontitle">${m}</h3><p>记录 ${r.length} 条 · 成果卡 ${a.length} 张 · 学习收获 ${r.filter(x=>x.learn).length} 条</p>
-      ${r.slice(0,3).map(x=>`<div class="rowitem"><b>${esc(x.title)}</b><span class="muted">${esc(x.project||'')}</span></div>`).join('')}</div>`}).join('')||empty('暂无数据')}`;
-  });
-
   /* ==================== 05 求职与面试 ==================== */
   R('v22-companies','求职与面试管理','企业信息',()=>{
     const g=db().applications.reduce((m,x)=>{const k=x.company||'未知企业';(m[k]=m[k]||[]).push(x);return m},{});
@@ -264,10 +210,6 @@ R('v22-engretro','英语学习中心','口语复盘',()=>{
     ${[['工作记录',db().records],['项目',db().projects],['复盘',db().reviews],['附件',db().attachments],['成果卡',db().achievementCards]].map(([t,arr])=>`<div class="rowitem"><b>${t}</b><span>${badge('公开 '+arr.filter(x=>x.public).length,'public')} ${badge('私密 '+arr.filter(x=>!x.public).length,'private')}</span></div>`).join('')}</div>
     <div class="toolbar"><button class="primary" data-nav="v22-resume-config">去配置</button><button data-nav="v22-privacy">隐私说明</button></div>
     <p class="muted">⚠️ 静态本地应用的"公开/私密"只是界面与导出隔离，不是加密；请勿公开敏感信息。</p>`);
-  R('v22-hr','简历与个人档案','HR只读视图',()=>`${C().head('HR只读视图','以公开内容进入简历视图')}
-    <div class="card"><p>点击下方按钮进入 HR 只读视图：仅显示标记为公开的记录、项目与复盘，其余模块不可访问。</p>
-    <div class="toolbar"><button class="primary" data-action="v22-hr-view">进入 HR 视图</button></div>
-    <p class="muted">提示：HR 视图为界面级筛选；分享前请先在"公开内容管理"核对内容。</p></div>`);
   R('v22-resume-export','简历与个人档案','简历导出',()=>`${C().head('简历导出','预览后打印/另存PDF')}
     <div class="card"><div class="toolbar">
     <button class="primary" data-nav="v22-resume-preview">打开简历预览</button>
@@ -292,15 +234,6 @@ AIRM('v22-ai-daily','AI日报生成',3,['基于当日真实素材生成三段式
     return `${C().head('工作数据统计','按月/项目/标签的真实计数')}
     <div class="cards">${KPI('记录总数',rs.length,'c-blue','📝')+KPI('本月',rs.filter(x=>(x.date||'').slice(0,7)===today().slice(0,7)).length,'c-teal','📆')+KPI('问题记录',rs.filter(x=>x.issue).length,'c-orange','⚠️')+KPI('学习收获',rs.filter(x=>x.learn).length,'c-purple','📚')}</div>
     <div class="card"><h3 class="sectiontitle">近 6 个月记录量</h3>${m.map(([k,v])=>`<div class="rowitem"><b>${k}</b><span class="barwrap">${bar(v,max)} ${badge(v+' 条')}</span></div>`).join('')||empty('暂无记录')}</div>`});
-  R('v22-stats-proj','数据中心','项目数据统计',()=>{const d=db();const ps=d.projects;const by=f=>{const m={};ps.forEach(x=>{const k=x[f]||'未记录';m[k]=(m[k]||0)+1});return Object.entries(m)};
-    return `${C().head('项目数据统计','项目状态与阶段分布')}
-    <div class="cards">${KPI('项目总数',ps.length,'c-blue','📁')+KPI('进行中',ps.filter(x=>x.status!=='已完成').length,'c-teal','🚀')+KPI('节点',d.milestones.length,'c-purple','📈')+KPI('未闭环',d.milestones.filter(x=>x.status!=='已闭环').length,'c-orange','⭕')}</div>
-    <div class="grid2"><div class="card"><h3 class="sectiontitle">按状态</h3>${by('status').map(([k,v])=>`<div class="rowitem"><b>${esc(k)}</b>${badge(v+' 个')}</div>`).join('')||empty('暂无项目')}</div>
-    <div class="card"><h3 class="sectiontitle">按阶段</h3>${by('stage').map(([k,v])=>`<div class="rowitem"><b>${esc(k)}</b>${badge(v+' 个')}</div>`).join('')||empty('暂无项目')}</div></div>`});
-  R('v22-stats-npi','数据中心','新品进度分析',()=>{const d=db();
-    return `${C().head('新品进度分析','各项目节点闭环率')}
-    ${d.projects.map(p=>{const ms=d.milestones.filter(m=>m.projectName===p.name);const done=ms.filter(m=>m.status==='已闭环').length;const pct=ms.length?Math.round(done/ms.length*100):0;
-    return `<div class="card"><div class="recordtop"><h3>${esc(p.name)}</h3><span>${badge(pct+'%')} ${badge(done+'/'+ms.length)}</span></div>${bar(pct,100)}<p class="muted">缺口节点 ${ms.filter(m=>m.gap&&m.status!=='已闭环').length} 个</p></div>`}).join('')||empty('暂无项目')}`});
   R('v22-stats-achv','数据中心','工作成果统计',()=>{const d=db();
     return `${C().head('工作成果统计','成果卡与重点标签的真实计数')}
     <div class="cards">${KPI('成果卡',d.achievementCards.length,'c-green','🏆')+KPI('重点标签记录',d.records.filter(x=>(x.tags||[]).includes('简历重点成果')).length,'c-teal','⭐')+KPI('公开记录',d.records.filter(x=>x.public).length,'c-blue','👁')+KPI('附件',d.attachments.length,'c-purple','📎')}</div>`});

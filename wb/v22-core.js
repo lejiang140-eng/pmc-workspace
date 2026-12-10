@@ -121,28 +121,6 @@
    * ============================================================ */
   const head=(t,s)=>C().head(t,s);
   const RP=(id,group,title,render)=>N().registerPage(id,{group,title,render});
-  function autoCandidates(){
-    const d=db();
-    const all=[...d.records.map(x=>({type:'工作记录',title:x.title||x.id,project:x.project||x.projectId,id:x.id})),
-      ...d.milestones.map(x=>({type:'节点',title:x.title||x.name||x.id,project:x.project||x.projectName,id:x.id})),
-      ...d.changes.map(x=>({type:'变更',title:x.title||x.id,project:x.project||x.projectId,id:x.id})),
-      ...d.attachments.map(x=>({type:'附件',title:x.name||x.id,project:x.project||x.projectId,id:x.id})),
-      ...d.achievementCards.map(x=>({type:'成果卡',title:x.title||x.id,project:x.project||x.projectId,id:x.id}))];
-    return all.filter(x=>x.project);
-  }
-  RP('v21links','数据中心 · 关联中心','关联中心',()=>{
-    const d=db(),links=d.v21Links;
-    return `${head('关联中心','将项目、工作记录、附件、成果卡和节点串联；关系独立存储，不改写原始资料')}
-    <div class="toolbar"><button class="primary" data-action="v21-link">＋ 创建关联</button>
-    <button data-nav="projects">项目</button><button data-nav="records">工作记录</button><button data-nav="attachments">附件库</button><button data-nav="achievements">成果卡</button></div>
-    <div class="card"><div class="tablewrap"><table><thead><tr><th>类型</th><th>来源</th><th>关联对象</th><th>备注</th><th>操作</th></tr></thead>
-    <tbody>${links.map(l=>`<tr><td>${esc(l.kind||'关联')}</td><td>${esc(l.fromType)} · ${esc(l.fromId)}</td><td>${esc(l.toType)} · ${esc(l.toId)}</td><td>${esc(l.note||'')}</td><td><button class="small danger" data-action="v21-unlink" data-id="${l.id}">解除</button></td></tr>`).join('')||`<tr><td colspan="5">${'<div class="empty">暂无关联。建议将项目、工作单、附件、成果卡互相建立证据链。</div>'}</td></tr>`}</tbody></table></div></div>
-    <div class="grid2"><div class="card"><h3 class="sectiontitle">数据概览</h3>
-    <p>项目 ${d.projects.length} · 记录 ${d.records.length} · 节点 ${d.milestones.length} · 变更 ${d.changes.length}</p>
-    <p>附件 ${d.attachments.length} · 成果卡 ${d.achievementCards.length} · 关联 ${d.v21Links.length}</p></div>
-    <div class="card"><h3 class="sectiontitle">自动关联线索（按项目字段）</h3>
-    ${autoCandidates().slice(0,12).map(x=>`<div class="muted">${esc(x.type)} · ${esc(x.title)} → ${esc(x.project)}</div>`).join('')||'暂无候选'}</div></div>`;
-  });
   RP('v21backup','数据中心 · 备份','完整备份与数据检查',()=>{
     return `${head('完整备份与数据检查','业务数据 + 附件本体一并导出；导入前强制格式校验')}
     <div class="grid2">
@@ -165,23 +143,8 @@
     <div class="card">${d.snapshots.slice(0,100).map((s,i)=>`<div class="rowitem">
     <div><b>${esc(s.type)} · ${esc(s.action)}</b><div class="muted">${esc(s.date)} · ${esc(s.id||'无ID')} · ${esc(s.summary||'')}</div></div>
     ${s.after&&s.id?`<button class="small" data-action="v21-restore-snapshot" data-id="${i}">恢复此快照</button>`:badge('仅摘要','warn')}</div>`).join('')||'<div class="empty">暂无历史快照</div>'}</div>
-    <p class="muted">提示：V2.2 之后的编辑（经关联中心/成果卡等 v22 流程）会产生可恢复快照；V1 时代旧快照只保留摘要，用于追溯。</p>`;
+    <p class="muted">提示：V2.2 之后的编辑（经成果卡等 v22 流程）会产生可恢复快照；V1 时代旧快照只保留摘要，用于追溯。</p>`;
   });
-
-  /* ---------- 关联表单 ---------- */
-  function linkForm(){
-    const types=['项目','工作记录','节点','变更','附件','成果卡'];
-    const m=C().modal({title:'建立资料关联',html:`<form id="v21form"><div class="field"><label>来源类型</label><select name="fromType">${types.map(t=>`<option>${t}</option>`).join('')}</select></div>
-    <div class="field"><label>来源编号</label><input name="fromId" required placeholder="对象ID，可在各列表查看"></div>
-    <div class="field"><label>目标类型</label><select name="toType">${types.map(t=>`<option>${t}</option>`).join('')}</select></div>
-    <div class="field"><label>目标编号</label><input name="toId" required placeholder="对象ID"></div>
-    <div class="field"><label>关联说明</label><textarea name="note"></textarea></div>
-    <button class="primary">保存关联</button></form>`});
-    m.querySelector('#v21form').onsubmit=e=>{e.preventDefault();
-      const f=new FormData(e.target);
-      const x={id:'link_'+Date.now(),fromType:f.get('fromType'),fromId:f.get('fromId').trim(),toType:f.get('toType'),toId:f.get('toId').trim(),note:f.get('note'),kind:'资料关联',createdAt:new Date().toISOString()};
-      db().v21Links.unshift(x);V22Snap('关联',x,'新建');save();m.remove();renderApp()};
-  }
 
   /* ============================================================
    * V22ACTION 分发器
@@ -200,8 +163,7 @@
       /* ---- 成果卡公开切换（带快照） ---- */
       case 'v22-toggle-achv':{const x=db().achievementCards.find(y=>y.id===idv);if(!x)return;
         V22Snap('成果卡',x,'修改公开状态');x.public=!x.public;save();renderApp();toast('公开状态已更新');return}
-      /* ---- 简历/HR ---- */
-      case 'v22-hr-view':C().publicMode=true;C().page='resume';renderApp();toast('已进入 HR 只读视图（仅公开内容）');return;
+      /* ---- 简历 ---- */
       case 'v22-print-resume':N().navigate('resume');setTimeout(()=>window.print(),400);return;
       /* ---- 导航设置 ---- */
       case 'v22-nav-savefav':{ui.fav=[...document.querySelectorAll('[data-favset]:checked')].map(el=>el.dataset.favset);
@@ -222,8 +184,6 @@
       case 'v22-checkidb':{openIDB().then(v=>{const r=v.transaction('files','readonly').objectStore('files').getAll();
         r.onsuccess=()=>toast('附件库 IndexedDB：'+r.result.length+' 个文件本体');r.onerror=()=>toast('读取附件库失败')}).catch(()=>toast('IndexedDB不可用'));return}
       /* ---- V2.1 移植功能 ---- */
-      case 'v21-link':linkForm();return;
-      case 'v21-unlink':{db().v21Links=db().v21Links.filter(x=>x.id!==idv);V22Snap('关联',{id:idv,title:'解除关联'},'解除');save();renderApp();return}
       case 'v21-restore-snapshot':restoreSnapshot(idv);return;
       case 'v21-full-backup':fullBackup();return;
       case 'v21-full-restore':importJSON();return;

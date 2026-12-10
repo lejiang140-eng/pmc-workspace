@@ -19,14 +19,14 @@
 
   /* 高频入口：顺序即使用频率，短标签 = 更少的视觉噪音 */
   const GROUPS=[
-    ['n1','🏡','今天',['v22-home','v22-today-todo','v22-today','v22-week','v22-quick']],
+    ['n1','🏡','今天',['v22-home','v22-today','v22-week']],
     ['n2','✍️','记录与素材',['records','v22-chat-judge','v22-daily','v22-weekly','tags','attachments']],
-    ['n3','📦','项目',['projects','v22-npi','milestones','v22-projalert','v22-stage','v22-project-init','changes','v22-exception','v22-projectfiles']],
-    ['n4','🏅','成果与成长',['achievements','v22-achv-cards','v22-star','skills','v22-gap','v22-improve','plans','v22-sop','v22-growth']],
+    ['n3','📦','项目',['projects','milestones','changes','v22-exception','v22-materialready','v22-retro','v22-pilot','v22-demand','v22-projectfiles']],
+    ['n4','🏅','成果与成长',['achievements','v22-star','skills','plans']],
     ['n5','💼','求职',['jobs','v22-apps','v22-interviews','v22-questions','v22-reviews','v22-companies','v22-positions','v22-interviewcal','v22-jobstats']],
     ['n6','🔤','英语',['english','v22-dictation','v22-flash','v22-vocab','v22-essays','v22-wordbook','v22-wrongbook','v22-shadow','v22-speaking','v22-engdaily','v22-engstats']],
-    ['n7','✨','AI 助手',['v22-ai-todo','v22-ai-daily','v22-ai-weekly','v22-ai-minutes','v22-ai-achv','v22-ai-issue','v22-ai-retro','v22-aihome','v22-ai-resume','v22-ai-interview','v22-ai-english','v22-ai-history']],
-    ['n8','📊','数据与设置',['v22-stats-work','v22-stats-proj','v22-stats-study','v22-backup','v22-theme','v22-navsettings','v22-profileset','v22-sysinfo','v22-help']]
+    ['n7','✨','AI 助手',['v22-aihome','v22-ai-history']],
+    ['n8','📊','数据与设置',['v22-stats-work','v22-backup','v22-theme','v22-navsettings','v22-profileset','v22-sysinfo','v22-help']]
   ];
 
   const used=new Set();
