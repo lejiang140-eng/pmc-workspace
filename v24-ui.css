@@ -370,8 +370,8 @@ td{padding:12px 13px!important;border-bottom:1px solid #eef1f5!important}
 .navgroup-head .chev{display:inline-flex;align-items:center;color:var(--muted)!important;font-size:12px;transition:transform var(--dur) var(--ease)}
 .navgroup.closed .chev{transform:rotate(-90deg)}
 .navgroup:not(.closed) .chev{transform:rotate(0)}
-/* 子级：13px / 400 / 次级色，左缩进 34px，选中浅蓝底 + 蓝字 + 左侧指示线 */
-.navitem{border-radius:var(--r-sm)!important;gap:10px!important;padding:8px 12px 8px 34px!important;color:var(--muted)!important;margin:1px 0;font-weight:400}
+/* 子级：13px / 400 / 次级色，左缩进对齐父级文字（父级 pad12 + 箭头10 + gap9 + 图标17 + gap9 = 57px），选中浅蓝底 + 蓝字 + 左侧指示线 */
+.navitem{border-radius:var(--r-sm)!important;gap:10px!important;padding:8px 12px 8px 57px!important;color:var(--muted)!important;margin:1px 0;font-weight:400}
 .navitem:hover{background:var(--bg-soft)!important;color:var(--text)!important}
 .navitem.active,.navitem.on{background:var(--primary-weak)!important;color:var(--primary)!important;font-weight:500;box-shadow:inset 2px 0 0 var(--primary)!important}
 .navitem.active:hover{color:var(--primary)!important}
