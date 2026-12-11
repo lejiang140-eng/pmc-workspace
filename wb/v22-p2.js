@@ -205,7 +205,7 @@
       </div>
     </div>
     <div class="card"><h3 class="sectiontitle">${I.books||''} 本周真实素材明细（只读，生成依据）</h3>
-      <div class="tablewrap"><table><thead><tr><th>日期</th><th>类型</th><th>内容摘要</th></tr></thead><tbody>
+      <div class="tablewrap keep"><table><thead><tr><th>日期</th><th>类型</th><th>内容摘要</th></tr></thead><tbody>
       ${[...recs.map(r=>({date:r.date,type:'工作记录',text:`${r.title||''}｜${(r.done||r.content||'').slice(0,50)}${r.issue?'｜问题：'+r.issue.slice(0,30):''}`}))]
         .sort((a,b)=>String(a.date).localeCompare(String(b.date)))
         .map(x=>`<tr><td>${esc(x.date)}</td><td>${badge(x.type,x.type==='素材'?'info':'')}</td><td class="clip">${esc(x.text)}</td></tr>`).join('')||`<tr><td colspan="3">${empty('本周暂无记录')}</td></tr>`}

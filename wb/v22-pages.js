@@ -23,7 +23,7 @@
     <ul class="rm-list">${features.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>
     <p class="muted">开发计划按阶段推进，完成后本页将接入真实数据与操作。</p></div>`;
   const empty=t=>`<div class="empty">${t}</div>`;
-  const T=(head,rows)=>`<div class="card"><div class="tablewrap"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  const T=(head,rows)=>`<div class="card"><div class="tablewrap keep"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
   const settings=(key,def)=>{try{const v=JSON.parse(localStorage.getItem(key)||'null');return v??def}catch{return def}};
   const setSettings=(key,v)=>{try{localStorage.setItem(key,JSON.stringify(v))}catch{}};
 

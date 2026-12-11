@@ -173,6 +173,12 @@ tbody tr:hover td{background:var(--primary-soft)}
 .recordcard{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--panel)}
 .recordtop{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .mobilecards{display:none}
+/* 移动端卡片视图内部：长标题/型号换行、操作按钮换行、卡片间距（仅作用于卡片容器，桌面表格不受影响） */
+.mobilecards .recordcard{min-width:0;overflow-wrap:anywhere}
+.mobilecards .recordcard .recordtop{gap:8px;align-items:flex-start}
+.mobilecards .recordcard .recordtop>b{min-width:0;overflow-wrap:anywhere}
+.mobilecards .recordcard .muted{overflow-wrap:anywhere}
+.mobilecards .recordcard .toolbar{flex-wrap:wrap;gap:6px}
 
 /* ============ V2.2 新增组件 ============ */
 .aibox{border-left:4px solid var(--accent-2)}
