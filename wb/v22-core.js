@@ -128,9 +128,13 @@
     return `${head('完整备份与数据检查','业务数据 + 附件本体一并导出；导入前强制格式校验')}
     <div class="grid2">
     <div class="card"><h3 class="sectiontitle">${I.download||''} 导出</h3>
-    <p class="muted">完整备份包含业务数据库、快照、关联、附件元数据与附件本体（Base64）。文件可能较大，请保存到其他设备或云盘。</p>
-    <div class="toolbar"><button class="primary" data-action="v21-full-backup">导出完整备份</button>
-    <button data-action="v22-export-json">仅导出业务数据(JSON)</button></div></div>
+    <p class="muted">完整备份包含业务数据库、快照、关联、附件元数据与附件本体（Base64），可用于完整恢复；文件可能较大，请保存到其他设备或云盘。</p>
+    <div class="toolbar"><button class="primary" data-action="v21-full-backup">导出完整备份（含附件本体）</button>
+    <button data-action="v22-export-json">仅导出业务数据 JSON（不含附件）</button></div>
+    <ul class="muted" style="margin:8px 0 0;line-height:1.7">
+    <li>完整 JSON：业务数据 + 附件本体（Base64）一并打包，可完整恢复。</li>
+    <li>业务数据 JSON：仅含业务集合，<b>不含附件二进制本体</b>；附件请用完整备份恢复。</li>
+    <li>CSV：仅记录 / 词汇表格数据，用于分析或交换，<b>不等同完整系统备份</b>。</li></ul></div>
     <div class="card"><h3 class="sectiontitle">${I.upload||''} 导入（带校验）</h3>
     <p class="muted">导入前校验文件格式、识别未知字段并提示覆盖风险；异构系统的备份会被拒绝。</p>
     <div class="toolbar"><button class="primary" data-action="v21-full-restore">导入完整/业务备份</button></div></div>
@@ -182,7 +186,7 @@
       case 'v22-bk-save':{const v=Math.max(1,Math.min(60,+($('#bk-remind')?.value||7)));
         localStorage.setItem('pmc_v22_backupcfg',JSON.stringify({remind:v}));toast('备份策略已保存');renderApp();return}
       case 'v22-export-json':{download(JSON.stringify({...db(),backupDate:new Date().toISOString(),version:'2.2'},null,2),'PMC工作台账备份.json','application/json');
-        localStorage.setItem('pmc_v22_lastbackup',new Date().toISOString());toast('业务数据已导出（附件本体请用完整备份）');return}
+        localStorage.setItem('pmc_v22_lastbackup',new Date().toISOString());toast('业务数据已导出（不含附件本体，附件请用完整备份）');return}
       case 'v22-week-draft':{download(C().weekly(),'周报草稿_'+todayStr()+'.md','text/markdown');toast('周报草稿已导出');return}
       case 'v22-checkidb':{openIDB().then(v=>{const r=v.transaction('files','readonly').objectStore('files').getAll();
         r.onsuccess=()=>toast('附件库 IndexedDB：'+r.result.length+' 个文件本体');r.onerror=()=>toast('读取附件库失败')}).catch(()=>toast('IndexedDB不可用'));return}
