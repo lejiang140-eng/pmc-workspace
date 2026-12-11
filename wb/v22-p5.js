@@ -7,6 +7,7 @@
  * ============================================================ */
 (()=>{
   const C=()=>window.PMC_CORE,N=()=>window.PMCV22,S=()=>window.PMCSTORE;
+  const I=window.PMCICONS||{};
   const esc=s=>S().esc(s),db=()=>S().db(),save=()=>S().save(),toast=m=>S().toast(m);
   const uid=p=>S().uid(p),T=()=>S().TODAY(),clone=x=>S().clone(x);
   const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
@@ -30,7 +31,7 @@
         {k:'due',l:'完成期限',t:'date'},{k:'status',l:'状态',t:'select',opts:['未开始','进行中','已完成','风险']},{k:'note',l:'备注',t:'textarea'}],
       cols:[{k:'item',l:'准备事项'},{k:'owner',l:'责任人'},{k:'due',l:'期限'},{k:'status',l:'状态',badge:true},{k:'project',l:'项目'}],
       summary:arr=>{const done=arr.filter(x=>x.status==='已完成').length,risk=arr.filter(x=>x.status==='风险').length,doing=arr.filter(x=>x.status==='进行中').length;
-        return KPI('准备事项',arr.length,'c-blue','🧰')+KPI('已完成',done,'c-green','✅')+KPI('进行中',doing,'c-teal','🔄')+KPI('风险',risk,'c-red','⚠️')}},
+        return KPI('准备事项',arr.length,'c-blue',I.inbox||'')+KPI('已完成',done,'c-green','✅')+KPI('进行中',doing,'c-teal',I.repeat||'')+KPI('风险',risk,'c-red','⚠️')}},
     'v22-materialready':{id:'matready',group:'项目管理',title:'物料齐套管理',sub:'按项目维护物料需求、到料数量与齐套状态；齐套率自动计算',
       coll:'materialReady',entity:'齐套项',projectFilter:true,
       fields:[{k:'project',l:'所属项目',t:'project',req:true},{k:'material',l:'物料名称/编码',t:'text',req:true},{k:'needQty',l:'需求数量',t:'number'},
@@ -38,21 +39,21 @@
       cols:[{k:'material',l:'物料'},{k:'needQty',l:'需求'},{k:'arrivedQty',l:'已到'},{k:'due',l:'需求日'},{k:'status',l:'状态',badge:true},{k:'project',l:'项目'}],
       summary:arr=>{const ok=arr.filter(x=>x.status==='已到货').length,short=arr.filter(x=>x.status==='缺料').length;
         const rate=arr.length?Math.round(ok/arr.length*100):0;
-        return KPI('物料项',arr.length,'c-blue','📦')+KPI('齐套率',rate+'%','c-green','📈')+KPI('已到货',ok,'c-teal','✅')+KPI('缺料',short,'c-red','⚠️')}},
+        return KPI('物料项',arr.length,'c-blue',I.box||'')+KPI('齐套率',rate+'%','c-green',I.chart||'')+KPI('已到货',ok,'c-teal','✅')+KPI('缺料',short,'c-red','⚠️')}},
     'v22-demand':{id:'demand',group:'项目管理',title:'需求与订单跟踪',sub:'维护客户需求与订单交付节点，逾期自动标红',
       coll:'demands',entity:'需求',projectFilter:true,
       fields:[{k:'project',l:'关联项目',t:'project'},{k:'customer',l:'客户',t:'text'},{k:'orderNo',l:'订单号',t:'text'},
         {k:'qty',l:'数量',t:'number'},{k:'due',l:'交付日期',t:'date'},{k:'status',l:'状态',t:'select',opts:['待确认','已排产','生产中','已交付','逾期']},{k:'note',l:'备注',t:'textarea'}],
       cols:[{k:'orderNo',l:'订单号'},{k:'customer',l:'客户'},{k:'qty',l:'数量'},{k:'due',l:'交付日'},{k:'status',l:'状态',badge:true},{k:'project',l:'项目'}],
       summary:arr=>{const late=arr.filter(x=>x.status==='逾期'||(x.due&&x.due<T()&&x.status!=='已交付')).length;
-        return KPI('订单/需求',arr.length,'c-blue','📋')+KPI('总数量',arr.reduce((a,x)=>a+(+x.qty||0),0),'c-teal','🔢')+KPI('已交付',arr.filter(x=>x.status==='已交付').length,'c-green','✅')+KPI('逾期',late,'c-red','⚠️')}},
+        return KPI('订单/需求',arr.length,'c-blue',I.clipboard||'')+KPI('总数量',arr.reduce((a,x)=>a+(+x.qty||0),0),'c-teal',I.box||'')+KPI('已交付',arr.filter(x=>x.status==='已交付').length,'c-green','✅')+KPI('逾期',late,'c-red','⚠️')}},
     'v22-retro':{id:'retro',group:'项目管理',title:'项目复盘',sub:'目标 → 结果 → 差距 → 原因 → 改进；复盘结论可沉淀为 SOP',
       coll:'retros',entity:'复盘',projectFilter:true,
       fields:[{k:'project',l:'项目',t:'project',req:true},{k:'date',l:'复盘日期',t:'date'},{k:'goal',l:'原定目标',t:'textarea'},
         {k:'result',l:'实际结果',t:'textarea'},{k:'gap',l:'差距',t:'textarea'},{k:'reason',l:'原因分析',t:'textarea'},
         {k:'action',l:'改进措施',t:'textarea'},{k:'lesson',l:'可复用经验',t:'textarea'}],
       cols:[{k:'date',l:'日期'},{k:'project',l:'项目'},{k:'goal',l:'目标'},{k:'gap',l:'差距'},{k:'action',l:'改进措施'}],
-      summary:arr=>KPI('复盘次数',arr.length,'c-purple','🔍')+KPI('覆盖项目',new Set(arr.map(x=>x.project).filter(Boolean)).size,'c-blue','📁')+KPI('改进措施',arr.filter(x=>x.action).length,'c-green','🛠️')+KPI('可复用经验',arr.filter(x=>x.lesson).length,'c-teal','💡')}
+      summary:arr=>KPI('复盘次数',arr.length,'c-purple',I.search||'')+KPI('覆盖项目',new Set(arr.map(x=>x.project).filter(Boolean)).size,'c-blue',I.folder||'')+KPI('改进措施',arr.filter(x=>x.action).length,'c-green',I.wrench||'')+KPI('可复用经验',arr.filter(x=>x.lesson).length,'c-teal',I.bulb||'')}
   };
   function cell(c,r){
     const v=r[c.k];
@@ -83,7 +84,7 @@
       <button data-action="v22-p5-csv" data-id="${cfg.id}">导出 CSV</button>
       <span class="muted" id="p5cnt-${cfg.id}">共 ${arr.length} 条</span>
     </div>${tableHTML(cfg)}</div>
-    <div class="card"><h3 class="sectiontitle">💡 使用建议</h3><ul class="tips">
+    <div class="card"><h3 class="sectiontitle">${I.bulb||''} 使用建议</h3><ul class="tips">
       <li>所有记录真实保存到本机数据库，并写入操作历史（可在「素材回收站 → 操作历史」撤销）。</li>
       <li>删除为软删除，可在回收站恢复。</li>
       <li>${cfg.id==='matready'?'齐套率 = 已到货项 / 总项数；缺料项建议同步到项目异常管理。':'与项目字段联动，可在项目总览中按项目筛选。'}</li></ul></div>`;
@@ -158,7 +159,7 @@
       <div class="toolbar">
         <select id="star-proj" style="max-width:340px"><option value="">全部项目（${all.length} 条）</option>${projs.map(p=>`<option value="${esc(p.name)}" ${starSameProj(p.name,cur)?'selected':''}>${esc(p.name)}（${cntOf(p.name)} 条）</option>`).join('')}</select>
         <button data-action="v22-p5-star-proj">切换项目</button>
-        <button class="primary" data-action="v22-p5-star-load">⚡ 智能聚合</button>
+        <button class="primary" data-action="v22-p5-star-load">${I.zap||''} 智能聚合</button>
         <button data-action="v22-p5-star-clear">清空</button>
       </div>
       <div class="muted">当前范围：<b>${esc(cur||'全部项目')}</b> · 共 ${listed.length} 条记录。可取消勾选不参与提炼的记录。</div>${cur&&!listed.length?'<div class="notice warn">这个项目下还没有绑定记录：去「工作记录」勾选 → 选择该项目 → 点「批量关联到选中记录」，再回来聚合。</div>':''}
@@ -179,7 +180,7 @@
         <div class="field"><label>简历模板场景</label><select id="star-scenario">${['项目管理','PMC新品计划','供应链分析','销售支持'].map(o=>`<option ${pre&&pre.scenario===o?'selected':''}>${o}</option>`).join('')}</select></div>
         <div class="field"><label>归属项目</label><select id="star-proj-save"><option value="">不关联</option>${projs.map(p=>`<option value="${esc(p.name)}" ${starSameProj(p.name,cur)?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>
         <pre id="star-preview" class="promptpre">${esc(pre?starText(pre):'（点「智能聚合」后在此预览）')}</pre>
-        <div class="toolbar"><button class="primary" data-action="v22-p5-star-save">💾 保存为成果卡（私密）</button><button data-action="v22-p5-star-preview">刷新预览</button></div>
+        <div class="toolbar"><button class="primary" data-action="v22-p5-star-save">${I.hardDrive||''} 保存为成果卡（私密）</button><button data-action="v22-p5-star-preview">刷新预览</button></div>
         <div class="muted">保存后自动带入项目、行动、方法、结果、证据，不再出现「未关联 / 空字段」。</div>
       </div>
     </div>`;
@@ -330,7 +331,7 @@ ${s.records.map(r=>`· ${r.date} ${r.title}${r.project?'（'+r.project+'）':''}
       const b=S().ymd(new Date(d2.getTime()+6*864e5));return {label:a.slice(5).replace('-','/'),n:apps.filter(x=>x.date>=a&&x.date<=b).length}});
     const maxW=Math.max(1,...last8.map(x=>x.n));
     return `${head('求职数据统计','基于真实投递与面试记录统计，不用估算')}
-    <div class="cards">${KPI('投递总数',apps.length,'c-blue','📮')+KPI('面试记录',ivs.length,'c-purple','🗣️')+KPI('Offer',offered,'c-green','🎉')+KPI('面试转化率',(apps.length?Math.round(Math.max(interviewed,ivs.length)/apps.length*100):0)+'%','c-teal','📈')+KPI('简历重点成果',d.records.filter(x=>(x.tags||[]).includes('简历重点成果')).length,'c-green','🏆')+KPI('复盘',d.reviews.length,'c-teal','🔁')}</div>
+    <div class="cards">${KPI('投递总数',apps.length,'c-blue',I.mail)+KPI('面试记录',ivs.length,'c-purple',I.megaphone)+KPI('Offer',offered,'c-green',I.trophy)+KPI('面试转化率',(apps.length?Math.round(Math.max(interviewed,ivs.length)/apps.length*100):0)+'%','c-teal',I.chart)+KPI('简历重点成果',d.records.filter(x=>(x.tags||[]).includes('简历重点成果')).length,'c-green',I.trophy)+KPI('复盘',d.reviews.length,'c-teal',I.repeat)}</div>
     <div class="grid2">
       <div class="card"><h3 class="sectiontitle">漏斗</h3>
         ${funnel.map(([l,n])=>`<div class="fnl"><span class="fnl-l">${l}</span><div class="bar"><span style="width:${Math.round(n/maxF*100)}%"></span></div><b>${n}</b></div>`).join('')}</div>
@@ -355,7 +356,7 @@ ${s.records.map(r=>`· ${r.date} ${r.title}${r.project?'（'+r.project+'）':''}
     const d=db();
     const ws=(d.vocab||[]).filter(v=>(v.wrongCount>0||v.state==='错词')&&v.state!=='已掌握');
     return `${head('错词本','记录复习错误次数与最近错误日期；可标记已掌握或重新加入复习')}
-    <div class="cards">${KPI('错词数',ws.length,'c-red','❌')+KPI('累计错误次数',ws.reduce((a,v)=>a+(+v.wrongCount||0),0),'c-orange','🔁')+KPI('已掌握',(d.vocab||[]).filter(v=>v.state==='已掌握').length,'c-green','✅')+KPI('词库总数',(d.vocab||[]).length,'c-teal','📚')}</div>
+    <div class="cards">${KPI('错词数',ws.length,'c-red','❌')+KPI('累计错误次数',ws.reduce((a,v)=>a+(+v.wrongCount||0),0),'c-orange',I.repeat||'')+KPI('已掌握',(d.vocab||[]).filter(v=>v.state==='已掌握').length,'c-green','✅')+KPI('词库总数',(d.vocab||[]).length,'c-teal',I.books||'')}</div>
     <div class="card"><div class="toolbar"><button data-nav="english">去词库</button><button data-nav="v22-flash">间隔复习</button><span class="muted">在闪卡复习中标记「不认识」会自动累计错误次数</span></div>
     ${ws.length?`<div class="tablewrap keep"><table><thead><tr><th>单词</th><th>释义</th><th>分类</th><th>错误次数</th><th>最近错误</th><th>操作</th></tr></thead><tbody>
       ${ws.map(v=>`<tr><td><b>${esc(v.word)}</b></td><td>${esc(v.meaning||'')}</td><td>${esc(v.category||'')}</td><td>${v.wrongCount||0}</td><td>${esc(v.lastWrong||'—')}</td>
@@ -374,7 +375,7 @@ ${s.records.map(r=>`· ${r.date} ${r.title}${r.project?'（'+r.project+'）':''}
   R('v22-insights','成果与能力管理','心得与分析',()=>{
     const arr=(db().insights||[]).slice().sort((a,b)=>String(b.date||b.createdAt||'').localeCompare(String(a.date||a.createdAt||'')));
     return `${head('心得与分析','AI 问题分析、面试辅导、英语学习结果汇总到这里，可转工作记录或移入回收站')}
-    <div class="cards">${KPI('心得/分析',arr.length,'c-purple','💡')+KPI('AI 来源',arr.filter(x=>x.source==='ai').length,'c-blue','🤖')}</div>
+    <div class="cards">${KPI('心得/分析',arr.length,'c-purple',I.bulb||'')+KPI('AI 来源',arr.filter(x=>x.source==='ai').length,'c-blue',I.robot||'')}</div>
     <div class="card">
       ${arr.length?`<div class="tablewrap keep"><table><thead><tr><th>日期</th><th>标题</th><th>内容</th><th>来源</th><th>操作</th></tr></thead><tbody>
         ${arr.map(x=>`<tr>

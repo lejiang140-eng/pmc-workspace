@@ -27,6 +27,7 @@
   const REFRESH=()=>N().renderMain();
   const CAPS=['通用对话','长文本分析','结构化提取','标准格式生成','提示词生成','多轮改写'];
   const cut=(s,n)=>{s=String(s||'');return s.length>n?s.slice(0,n)+'…':s};
+  const I=window.PMCICONS||{};
 
   /* ============================================================
    * 〇、导航挂载（页面必须出现在 NAVTREE 才能被路由）
@@ -330,13 +331,13 @@
     const b=backend(),st=isVerified();
     const stat=`<div class="notice ${st?'':'warn'}" id="be-status">${st?'✅ ':'⚪ '}${esc(statusText())}</div>`;
     if(compact){
-      return `<div class="card" id="be-card"><h3 class="sectiontitle">⚙️ AI 增强（可选）</h3>
+      return `<div class="card" id="be-card"><h3 class="sectiontitle">${I.settings||''} AI 增强（可选）</h3>
         ${stat}
         <p class="muted">基础功能不需要 AI，也不需要任何配置。想启用请到「系统设置 → AI模型配置」。</p>
         <div class="toolbar"><button data-action="v22-be-off">关闭 AI 增强</button></div>
       </div>`;
     }
-    return `<div class="card" id="be-card"><h3 class="sectiontitle">⚙️ AI 增强（可选，默认关闭）</h3>
+    return `<div class="card" id="be-card"><h3 class="sectiontitle">${I.settings||''} AI 增强（可选，默认关闭）</h3>
       ${stat}
       <p class="muted">工作记录、项目、日报周报模板、成果卡、简历、英语复习、附件、备份、CSV <b>都不依赖 AI</b>。启用 AI 会消耗<b>你自己的</b>模型额度，可能产生费用。</p>
       <div class="toolbar"><button data-action="v22-be-off">关闭 AI 增强（清除全部配置）</button></div>
@@ -365,7 +366,7 @@
     const logs=S().ensure().aiCallLogs;
     return `${head('AI后端配置','基础功能默认全开，AI 默认关闭。这里只对接你自己准备的 Key 或网关：Key 存本机浏览器，费用由你承担，本站不提供公共网关、不代付。')}
     ${backendCardHTML(false)}
-    <div class="card"><h3 class="sectiontitle">🧪 连不上时按顺序看</h3>
+    <div class="card"><h3 class="sectiontitle">${I.flask||''} 连不上时按顺序看</h3>
       <ol class="steplist">
         <li>先点「保存并测试」：只有<b>实测通过</b>的配置才会显示“已连接”，否则 AI 一律不可用。</li>
         <li>401/403：Key 或密码不对，或该 Key 没有这个模型的权限。</li>
@@ -373,7 +374,7 @@
         <li>提示“连不上 / 跨域被拦”：该服务不允许浏览器直连。换一个支持 CORS 的服务，或自己部署网关——<b>不要</b>找公共代理转发。</li>
         <li>429：额度用完或被限流，可能已产生费用，去服务商后台核对。</li>
       </ol></div>
-    <div class="card"><h3 class="sectiontitle">📞 调用历史与错误记录</h3>
+    <div class="card"><h3 class="sectiontitle">${I.history||''} 调用历史与错误记录</h3>
       <p class="muted">仅记录时间、耗时、字符数与错误信息，不保存对话正文。</p>
       <div class="tablewrap keep"><table><thead><tr><th>时间</th><th>结果</th><th>耗时</th><th>请求字符</th><th>错误</th></tr></thead><tbody>
       ${logs.slice(0,30).map(l=>`<tr><td>${esc((l.at||'').slice(5,16).replace('T',' '))}</td><td>${l.ok?badge('成功','ok'):badge('失败','bad')}</td><td>${l.latency}ms</td><td>${l.promptChars}</td><td class="clip">${esc(l.error||'')}</td></tr>`).join('')||`<tr><td colspan="5">${empty('暂无调用记录')}</td></tr>`}
@@ -454,7 +455,7 @@
     return `${head('AI提示词管理','内置提示词可复制为自定义版本再修改；业务 AI 页面默认使用对应提示词')}
     <div class="card"><div class="toolbar"><button class="primary" data-action="v22-ai-pr-new">＋ 新增提示词</button>
       <button data-action="v22-ai-pr-reset">恢复内置</button>
-      <button data-action="v22-ai-pr-gen">✨ 用 AI 生成一条提示词</button></div>
+      <button data-action="v22-ai-pr-gen">${I.sparkles||''} 用 AI 生成一条提示词</button></div>
     ${ps.map(p=>`<div class="card promptcard"><div class="rowitem"><div><b>${esc(p.name)}</b> ${p.builtin?badge('内置','info'):badge('自定义','ok')}<div class="muted">${esc(p.key||'')}</div></div>
       <span class="nowrap"><button class="small" data-action="v22-ai-pr-edit" data-id="${esc(p.id)}">编辑</button>
       <button class="small" data-action="v22-ai-pr-copy" data-id="${esc(p.id)}">复制</button>
@@ -604,20 +605,20 @@
     </div>
     <div class="card"><h3 class="sectiontitle">${b.raw?'③':'②'} 任务要求（可修改）</h3>
       <textarea id="task-${key}" rows="3">${esc(BENCH_TASK[key]||'')}</textarea>
-      <div class="toolbar"><button class="primary" data-action="v22-ai-run" data-id="${key}">🤖 生成</button>
-        <button data-action="v22-ai-stop">■ 停止</button>
-        <button data-action="v22-ai-copyprompt" data-id="${key}" title="后端不可用时，复制完整 Prompt 到豆包等网页使用">📋 复制 Prompt（降级）</button>
+      <div class="toolbar"><button class="primary" data-action="v22-ai-run" data-id="${key}">${I.robot||''} 生成</button>
+        <button data-action="v22-ai-stop">${I.stop||''} 停止</button>
+        <button data-action="v22-ai-copyprompt" data-id="${key}" title="后端不可用时，复制完整 Prompt 到豆包等网页使用">${I.clipboard||''} 复制 Prompt（降级）</button>
         <span id="ai-status-${key}" class="muted"></span></div>
       <div class="notice">📐 将自动引用标准：${stds.map(s=>esc(s.name)).join('、')||'（无，建议到「写作标准库」补一条）'} ｜ <a href="#" data-nav="v22-standards">去维护标准</a></div>
       <div class="notice ${available()?'':'warn'}">${benchNotice()}</div>
     </div>
     <div class="card"><h3 class="sectiontitle">${b.raw?'④':'③'} 结果（可编辑后保存）</h3>
       <textarea id="out-${key}" rows="16" placeholder="生成结果会出现在这里；也可手动撰写后保存"></textarea>
-      <div class="toolbar"><button class="primary" data-action="v22-ai-saveout" data-id="${key}">💾 保存结果</button>
-        <button data-action="v22-ai-copyout" data-id="${key}">📋 复制</button>
+      <div class="toolbar"><button class="primary" data-action="v22-ai-saveout" data-id="${key}">${I.hardDrive||''} 保存结果</button>
+        <button data-action="v22-ai-copyout" data-id="${key}">${I.clipboard||''} 复制</button>
         <button data-action="v22-ai-out-record" data-id="${key}">→ 转成工作记录</button>
-        ${key==='ai-todo'?'<button data-action="v22-ai-todo-commit" data-id="'+key+'" title="把清单逐条写成待办节点，今天新建的会出现在「今日待办」">📌 写入今日待办</button>':''}
-        <button data-action="v22-ai-rewrite" data-id="${key}">🔁 再改一版（更简洁/更量化）</button>
+        ${key==='ai-todo'?'<button data-action="v22-ai-todo-commit" data-id="'+key+'" title="把清单逐条写成待办节点，今天新建的会出现在「今日待办」">'+(I.pin||'')+' 写入今日待办</button>':''}
+        <button data-action="v22-ai-rewrite" data-id="${key}">${I.repeat||''} 再改一版（更简洁/更量化）</button>
         <span class="muted">AI 结果必须人工核对后再使用</span></div>
     </div>`;
   }
@@ -801,16 +802,16 @@
       <div class="field"><label>我会提供什么输入</label><textarea id="pg-input" rows="2" placeholder="例如：每天的工作记录、项目节点、缺料清单"></textarea></div>
       <div class="field"><label>输出格式要求</label><textarea id="pg-out" rows="2" placeholder="例如：分三节、结论先行、每条不超过 40 字、可整段复制进邮件"></textarea></div>
       <div class="field"><label>额外约束（可选）</label><textarea id="pg-rule" rows="2" placeholder="例如：不编造数字；缺数据处标注待确认；不用英文缩写"></textarea></div>
-      <div class="toolbar"><button class="primary" data-action="v22-pg-run">✨ 生成提示词</button>
+      <div class="toolbar"><button class="primary" data-action="v22-pg-run">${I.sparkles||''} 生成提示词</button>
         <button data-action="v22-pg-example">填入一个示例</button>
         <span id="pg-status" class="muted"></span></div>
     </div>
     <div class="card"><h3 class="sectiontitle">② 生成的提示词</h3>
       <textarea id="pg-result" rows="16" placeholder="生成后会出现在这里，可继续手工修改"></textarea>
       <div class="toolbar"><input id="pg-name" placeholder="提示词名称（保存用）" style="max-width:260px">
-        <button class="primary" data-action="v22-pg-save">💾 存入提示词库</button>
-        <button data-action="v22-pg-copy">📋 复制</button>
-        <button data-action="v22-pg-use">▶ 直接试跑</button></div>
+        <button class="primary" data-action="v22-pg-save">${I.hardDrive||''} 存入提示词库</button>
+        <button data-action="v22-pg-copy">${I.clipboard||''} 复制</button>
+        <button data-action="v22-pg-use">${I.play||''} 直接试跑</button></div>
       <div class="notice">生成的提示词遵循五段结构：角色 / 任务 / 输入说明 / 输出格式 / 约束。存入后可在「AI提示词管理」里查看与复制。</div>
     </div>
     <div class="card"><h3 class="sectiontitle">③ 试跑结果</h3>
@@ -884,43 +885,43 @@
     return `${head('AI助手','多轮对话，可选择业务记录/项目/成果卡作为上下文；自动套用写作标准')}
     <div class="aichat">
       <div class="card chatmain">
-        <div class="chatlog" id="chatlog">${msgs.length?msgs.map(m=>chatBubble(m)).join(''):`<div class="nl-welcome"><div class="nl-wicon">🤖</div><b>AI助手</b><p>选择下方上下文后提问，或直接输入。它会基于你的真实数据做加工（归纳、算比例、排优先级、按标准重写），而不是复读素材。</p><p class="muted">当前引用标准：${stds.map(s=>esc(s.name)).join('、')||'（无）'}</p></div>`}</div>
-        <div class="chatctxbar"><details><summary>📎 上下文选择（${chatCtx.length} 条已选，只发送勾选内容）</summary>
+        <div class="chatlog" id="chatlog">${msgs.length?msgs.map(m=>chatBubble(m)).join(''):`<div class="nl-welcome"><div class="nl-wicon">${I.robot||''}</div><b>AI助手</b><p>选择下方上下文后提问，或直接输入。它会基于你的真实数据做加工（归纳、算比例、排优先级、按标准重写），而不是复读素材。</p><p class="muted">当前引用标准：${stds.map(s=>esc(s.name)).join('、')||'（无）'}</p></div>`}</div>
+        <div class="chatctxbar"><details><summary>${I.attach||''} 上下文选择（${chatCtx.length} 条已选，只发送勾选内容）</summary>
           <div class="toolbar"><button class="small" data-action="v22-ai-chat-ctxall">全选</button><button class="small" data-action="v22-ai-chat-ctxnone">清空</button></div>
           <div class="ctxwrap small">${items.map((x,i)=>`<label class="ctxitem"><input type="checkbox" class="chatctx" data-idx="${i}" data-text="${esc(x.text)}" ${chatCtx.includes(x.text)?'checked':''}><span><em>${esc(x.t)}</em>${esc(x.label)}</span></label>`).join('')||empty('暂无上下文')}</div>
         </details></div>
         <div class="chatinput"><textarea id="chatInput" rows="2" placeholder="问点什么，例如：把这周的记录总结成三点，按周报标准写…"></textarea>
-          <div class="toolbar"><button class="primary" data-action="v22-ai-chat-send">发送 ↵</button><button data-action="v22-ai-chat-stop">■ 停止</button><button data-action="v22-ai-chat-new">＋ 新对话</button><button data-action="v22-ai-chat-clear">清空当前</button></div></div>
+          <div class="toolbar"><button class="primary" data-action="v22-ai-chat-send">发送 ↵</button><button data-action="v22-ai-chat-stop">${I.stop||''} 停止</button><button data-action="v22-ai-chat-new">＋ 新对话</button><button data-action="v22-ai-chat-clear">清空当前</button></div></div>
         <div class="notice ${available()?'':'warn'}">${benchNotice()}</div>
       </div>
       <div class="card chatside">
-        <h3 class="sectiontitle">⚡ 一键模板</h3>
+        <h3 class="sectiontitle">${I.zap||''} 一键模板</h3>
         <div class="toolbar" style="flex-wrap:wrap">
-          <button class="small" data-nav="v22-ai-daily">📄 日报</button>
-          <button class="small" data-nav="v22-ai-weekly">📅 周报</button>
-          <button class="small" data-nav="v22-ai-todo">🧩 待办拆解</button>
-          <button class="small" data-nav="v22-ai-minutes">📝 会议纪要</button>
-          <button class="small" data-nav="v22-ai-achv">🏆 成果提炼</button>
+          <button class="small" data-nav="v22-ai-daily">${I.file||''} 日报</button>
+          <button class="small" data-nav="v22-ai-weekly">${I.calendar||''} 周报</button>
+          <button class="small" data-nav="v22-ai-todo">${I.puzzle||''} 待办拆解</button>
+          <button class="small" data-nav="v22-ai-minutes">${I.note||''} 会议纪要</button>
+          <button class="small" data-nav="v22-ai-achv">${I.trophy||''} 成果提炼</button>
           <button class="small" data-nav="v22-ai-issue">⚠️ 问题分析</button>
-          <button class="small" data-nav="v22-ai-retro">🔍 项目复盘</button>
-          <button class="small" data-nav="v22-ai-resume">📝 简历优化</button>
-          <button class="small" data-nav="v22-ai-interview">🎯 面试辅导</button>
-          <button class="small" data-nav="v22-ai-english">🇬🇧 英语学习</button>
+          <button class="small" data-nav="v22-ai-retro">${I.search||''} 项目复盘</button>
+          <button class="small" data-nav="v22-ai-resume">${I.note||''} 简历优化</button>
+          <button class="small" data-nav="v22-ai-interview">${I.target||''} 面试辅导</button>
+          <button class="small" data-nav="v22-ai-english">${I.globe||''} 英语学习</button>
         </div>
         <p class="muted">进模板页 → 勾选/粘贴素材 → 一键生成，结果可转成工作记录。</p>
-        <h3 class="sectiontitle">💡 可保存为</h3>
+        <h3 class="sectiontitle">${I.bulb||''} 可保存为</h3>
         <p class="muted">每条回答下方可：复制 / 转成工作记录 / 转成学习计划 / 转成成果卡草稿。</p>
         <h3 class="sectiontitle">📐 当前写作标准</h3>
         <div class="muted">${stds.slice(0,6).map(s=>esc(s.name)).join('、')||'暂无'}</div>
         <div class="toolbar"><button class="small" data-nav="v22-standards">去维护标准</button><button class="small" data-nav="v22-ai-promptgen">生成提示词</button></div>
-        <h3 class="sectiontitle">🕘 最近对话</h3>
+        <h3 class="sectiontitle">${I.clock||''} 最近对话</h3>
         ${recentSessions().map(s=>`<div class="rowitem"><span class="muted">${esc((s.at||'').slice(5,16).replace('T',' '))}</span><span>${s.n} 条</span><button class="small" data-action="v22-ai-chat-open" data-id="${esc(s.id)}">打开</button></div>`).join('')||empty('暂无历史对话')}
       </div>
     </div>`;
   });
   function chatBubble(m){
     if(m.role==='user')return `<div class="nl-msg user"><div class="nl-bubble">${esc(m.content)}</div></div>`;
-    return `<div class="nl-msg sys"><div class="nl-card"><div class="chatmeta">🤖 ${esc((m.at||'').slice(5,16).replace('T',' '))}</div><div class="chattext asst-md">${markdownHtml(m.content)}</div>
+    return `<div class="nl-msg sys"><div class="nl-card"><div class="chatmeta">${I.robot||''} ${esc((m.at||'').slice(5,16).replace('T',' '))}</div><div class="chattext asst-md">${markdownHtml(m.content)}</div>
       <div class="nl-acts"><button class="small" data-action="v22-ai-msg-copy" data-id="${esc(m.id)}">复制</button>
       <button class="small" data-action="v22-ai-msg-record" data-id="${esc(m.id)}">转工作记录</button>
       <button class="small" data-action="v22-ai-msg-plan" data-id="${esc(m.id)}">转学习计划</button>
@@ -1086,12 +1087,12 @@
     return arr;
   }
   const QUICK=[
-    {k:'progress',label:'📈 我的进度',q:'基于下面的真实数据，汇总我最近的工作进度：完成了什么、进行中的事项、主要风险。按项目分组，能用数字就用数字。'},
-    {k:'study',label:'📚 本周学什么',q:'基于下面的真实数据，告诉我本周该学什么，并按 PMC 能力项（计划/物料/协同/数据）给出每日可执行安排。'},
-    {k:'overdue',label:'⏰ 哪些逾期',q:'列出下面数据中所有逾期事项，按“影响交期>影响成本>影响效率”排序，并给处理优先级与第一步动作。'},
-    {k:'advice',label:'🧭 下一步建议',q:'基于下面的真实数据给出 3~5 条下一步行动建议，每条写清：做什么、为什么、什么时候做、需要谁配合。'},
-    {k:'goto-todo',label:'🧩 待办拆解',goto:'v22-ai-todo'},
-    {k:'goto-minutes',label:'📝 会议纪要',goto:'v22-ai-minutes'}
+    {k:'progress',ic:'chart',label:'我的进度',q:'基于下面的真实数据，汇总我最近的工作进度：完成了什么、进行中的事项、主要风险。按项目分组，能用数字就用数字。'},
+    {k:'study',ic:'books',label:'本周学什么',q:'基于下面的真实数据，告诉我本周该学什么，并按 PMC 能力项（计划/物料/协同/数据）给出每日可执行安排。'},
+    {k:'overdue',ic:'clock',label:'哪些逾期',q:'列出下面数据中所有逾期事项，按“影响交期>影响成本>影响效率”排序，并给处理优先级与第一步动作。'},
+    {k:'advice',ic:'target',label:'下一步建议',q:'基于下面的真实数据给出 3~5 条下一步行动建议，每条写清：做什么、为什么、什么时候做、需要谁配合。'},
+    {k:'goto-todo',ic:'puzzle',label:'待办拆解',goto:'v22-ai-todo'},
+    {k:'goto-minutes',ic:'note',label:'会议纪要',goto:'v22-ai-minutes'}
   ];
   let asstLastPrompt='',asstBusy=false;
   function inlineMd(s){
@@ -1112,16 +1113,16 @@
   }
   function asstBubble(m,idx){
     if(m.role==='user')return `<div class="asst-msg user"><div class="asst-bub">${esc(m.content)}</div></div>`;
-    const saveBtn=m.intent&&['daily','weekly','star','retro','resume'].includes(m.intent)?`<button class="asst-copy" data-asst="saveanswer" data-idx="${idx}">💾 保存到系统</button>`:'';
-    const copyBtn=m.prompt?`<button class="asst-copy" data-asst="copyprompt">📋 复制 Prompt</button>`
-      :(m.copyable?`<button class="asst-copy" data-asst="copymsg" data-idx="${idx}">📋 复制</button>${saveBtn}`:'');
+    const saveBtn=m.intent&&['daily','weekly','star','retro','resume'].includes(m.intent)?`<button class="asst-copy" data-asst="saveanswer" data-idx="${idx}">${I.hardDrive||''} 保存到系统</button>`:'';
+    const copyBtn=m.prompt?`<button class="asst-copy" data-asst="copyprompt">${I.clipboard||''} 复制 Prompt</button>`
+      :(m.copyable?`<button class="asst-copy" data-asst="copymsg" data-idx="${idx}">${I.clipboard||''} 复制</button>${saveBtn}`:'');
     return `<div class="asst-msg ai"><div class="asst-bub ai asst-md">${markdownHtml(m.content)}</div><div class="asst-actions">${copyBtn}</div></div>`;
   }
   function asstRender(){
     const log=$('#asstLog');if(!log)return;
     const h=aHist();
     log.innerHTML=(h.length?h.map((m,i)=>asstBubble(m,i)).join('')
-      :`<div class="asst-welcome"><b>🤖 PMC 智能助手</b><p>直接说需求即可：自动识别日报、周报、进度、逾期、成果提炼与英语学习，并自动读取对应素材。</p><div class="asst-samples"><button data-asst="sample">生成本周周报</button><button data-asst="sample">汇总各项目进度和风险</button><button data-asst="sample">把最近记录提炼成STAR成果</button></div><p class="asst-muted">${available()?'AI 在线 · 自动匹配写作标准':'AI 增强未启用 · 本地业务可正常使用'}</p></div>`)+(asstBusy?'<div class="asst-thinking"><span></span><span></span><span></span> 正在读取素材并生成…</div>':'');
+      :`<div class="asst-welcome"><b>${I.robot||''} PMC 智能助手</b><p>直接说需求即可：自动识别日报、周报、进度、逾期、成果提炼与英语学习，并自动读取对应素材。</p><div class="asst-samples"><button data-asst="sample">生成本周周报</button><button data-asst="sample">汇总各项目进度和风险</button><button data-asst="sample">把最近记录提炼成STAR成果</button></div><p class="asst-muted">${available()?'AI 在线 · 自动匹配写作标准':'AI 增强未启用 · 本地业务可正常使用'}</p></div>`)+(asstBusy?'<div class="asst-thinking"><span></span><span></span><span></span> 正在读取素材并生成…</div>':'');
     log.scrollTop=log.scrollHeight;
   }
   function asstOpen(o){
@@ -1210,9 +1211,9 @@
     const ball=document.createElement('button');ball.id='asstBall';ball.title='PMC 小助手';
     ball.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.7 4.6L18.3 9l-4.6 1.7L12 15.3 10.3 10.7 5.7 9l4.6-1.4L12 3z"/><path d="M19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9L19 14z"/></svg>';
     const panel=document.createElement('div');panel.id='asstPanel';
-    panel.innerHTML=`<div class="asst-head"><b>🤖 PMC 智能助手</b><span class="asst-st" id="asstSt">…</span><button data-asst="close" title="收起">✕</button></div>
-      <div class="asst-tabs">${QUICK.map(q=>`<button data-asst="quick" data-k="${q.k}">${q.label}</button>`).join('')}</div>
-      <div class="asst-local"><button class="ai" data-asst="ai-daily">✨ 生成日报</button><button class="ai" data-asst="ai-weekly">✨ 生成周报</button><button class="ai" data-asst="ai-todo">🧩 待办拆解</button><button class="ai" data-asst="ai-minutes">📝 会议纪要</button></div>
+    panel.innerHTML=`<div class="asst-head"><b>${I.robot||''} PMC 智能助手</b><span class="asst-st" id="asstSt">…</span><button data-asst="close" title="收起">✕</button></div>
+      <div class="asst-tabs">${QUICK.map(q=>`<button data-asst="quick" data-k="${q.k}">${I[q.ic]||''}${q.label}</button>`).join('')}</div>
+      <div class="asst-local"><button class="ai" data-asst="ai-daily">${I.file||''} 生成日报</button><button class="ai" data-asst="ai-weekly">${I.calendar||''} 生成周报</button><button class="ai" data-asst="ai-todo">${I.puzzle||''} 待办拆解</button><button class="ai" data-asst="ai-minutes">${I.note||''} 会议纪要</button></div>
       <div id="asstLog"></div>
       <div class="asst-extra"><input id="asstExtra" placeholder="补充要求（可选）：按周报标准、要量化、300字以内…"></div>
       <div class="asst-input"><textarea id="asstInput" placeholder="直接提需求，如：生成日报 / 汇总项目风险 / 写一份PMC面试自我介绍"></textarea><button data-asst="send">发送</button></div>`;

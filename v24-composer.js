@@ -19,7 +19,9 @@
     paperclip:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 1 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>',
     image:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>',
     mic:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg>',
-    settings:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>'
+    settings:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+    pin:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+    file:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>'
   };
   const setToggle=open=>{const t=ID('ccToggle');if(!t)return;t.setAttribute('aria-expanded',open?'true':'false');t.innerHTML=(open?IC.chevronUp:IC.chevronDown)+'<span>'+(open?'收起':'展开')+'</span>'};
   const openComposer=()=>{document.body.classList.add('composer-open');setToggle(true)};
@@ -43,11 +45,12 @@
     const n=state.files.length+state.imgs.length;
     return label+extra+(n?' · 本轮附件 '+n+' 个':'');
   }
+  const ctxHTML=()=>IC.pin+' 上下文：'+esc(ctxLabel());
   /* 页面可显式声明上下文：PMCComposer.setContext({text:'项目：示范项目A'} / null 清除) */
   function setContext(ctx){
     state.ctx=ctx&&ctx.text?ctx:null;
     const c=document.getElementById('ccCtx');
-    if(c)c.textContent='📍 上下文：'+ctxLabel();
+    if(c)c.innerHTML=ctxHTML();
   }
 
   function html(){
@@ -55,7 +58,7 @@
       <div class="cc-head">
         <span class="cc-title"><em>${IC.sparkles}</em> AI 工作助手</span>
         <span class="cc-hint">需要时展开，记录 / 周报 / 分析都可在这里发起</span>
-        <span class="cc-ctx" id="ccCtx">📍 上下文：工作台首页</span>
+        <span class="cc-ctx" id="ccCtx">${IC.pin} 上下文：工作台首页</span>
         <button class="cc-toggle" id="ccToggle" type="button" aria-expanded="false">${IC.chevronDown}<span>展开</span></button>
       </div>
       <textarea class="cc-input" id="ccInput" placeholder="直接说人话，例如：&#10;· 记录今天跟进 示范项目A 新品试产，研发反馈测试延期三天&#10;· 把这周工作整理成周报&#10;· 我把进度截图拖进来，帮我提取成工作记录&#10;Shift+Enter 换行，回车发送；可粘贴多段文字或拖入图片"></textarea>
@@ -100,7 +103,7 @@
   function paintAttach(){
     const box=document.getElementById('ccAttach');if(!box)return;
     const imgs=state.imgs.map((it,i)=>`<div class="cc-thumb"><img src="${it.dataUrl}" alt="${esc(it.name)}"><button data-rm="${i}" title="移除">✕</button></div>`).join('');
-    const files=state.files.map((it,i)=>`<span class="cc-file">📄 ${esc(it.name)}<button data-rmf="${i}" title="移除">✕</button></span>`).join('');
+    const files=state.files.map((it,i)=>`<span class="cc-file">${IC.file} ${esc(it.name)}<button data-rmf="${i}" title="移除">✕</button></span>`).join('');
     box.innerHTML=imgs+files;
     box.style.display=(state.imgs.length||state.files.length)?'flex':'none';
     if(state.imgs.length||state.files.length)openComposer();
@@ -393,7 +396,7 @@
     if(tog)tog.onclick=()=>{const open=document.body.classList.toggle('composer-open');setToggle(open)};
     setToggle(document.body.classList.contains('composer-open'));
     ta.addEventListener('input',()=>{grow();ID('ccCount').textContent=ta.value.trim().length+' 字'});
-    ta.addEventListener('focus',()=>{if(ID('ccCtx'))ID('ccCtx').textContent='📍 上下文：'+ctxLabel()});
+    ta.addEventListener('focus',()=>{if(ID('ccCtx'))ID('ccCtx').innerHTML=ctxHTML()});
     ta.addEventListener('keydown',e=>{
       if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}
     });
@@ -454,7 +457,7 @@
   }
   function updateCtx(){
     const c=document.getElementById('ccCtx');
-    if(c)c.textContent='📍 上下文：'+ctxLabel();
+    if(c)c.innerHTML=ctxHTML();
   }
 
   /* 页面内部还会再渲染一次（例如 bindMain 触发的重绘），单次挂载会被冲掉，
@@ -473,7 +476,7 @@
       if(!el){try{mount()}catch(e){}}
       else{ /* 切页时同步上下文胶囊，值没变就不写 DOM */
         const c=document.getElementById('ccCtx');
-        if(c){const t='📍 上下文：'+ctxLabel();if(c.textContent!==t)c.textContent=t}
+        if(c){const t='上下文：'+ctxLabel();if(c.textContent!==t)c.innerHTML=ctxHTML()}
       }
       requestAnimationFrame(loop);
     });

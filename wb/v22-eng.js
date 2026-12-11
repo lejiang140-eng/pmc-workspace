@@ -10,6 +10,7 @@
  * ============================================================ */
 (()=>{
   const C=()=>window.PMC_CORE,N=()=>window.PMCV22,S=()=>window.PMCSTORE;
+  const I=window.PMCICONS||{};
   const esc=s=>S().esc(s),db=()=>S().db(),save=()=>S().save(),toast=m=>S().toast(m);
   const uid=p=>S().uid(p),T=()=>S().TODAY(),today=T;
   const $=s=>document.querySelector(s);
@@ -593,7 +594,7 @@
     const d=DRAFT;
     const essayOpts=db().essays.map(e=>`<option value="${esc(e.title)}" ${d.essay===e.title?'selected':''}>${esc(e.title)}（${(e.sentences||[]).length} 句）</option>`).join('');
     return `<div class="card">
-      <h3 class="sectiontitle">✍️ 开始一局</h3>
+      <h3 class="sectiontitle">${I.edit||''} 开始一局</h3>
       <div class="formgrid">
         <div class="field"><label>练什么</label>
           <select id="v22-dict-mode" onchange="window.V22ACTION('v22-dict-sync')">
@@ -616,11 +617,11 @@
           <select id="v22-dict-scope"><option value="0" ${d.scope==='0'?'selected':''}>全部素材</option><option value="1" ${d.scope==='1'?'selected':''}>只练到期的</option></select></div>
       </div>
       <div class="toolbar"><button class="primary" data-action="v22-dict-build">开始</button>
-      <button data-action="v22-dict-seed">♻️ 重新导入免费素材</button></div>
+      <button data-action="v22-dict-seed">${I.repeat||''} 重新导入免费素材</button></div>
       <p class="muted"><b>听写怎么用：</b>每题先点「▶ 播放」听 1–3 遍（可慢速、可连听三遍），听熟后再把听到的英文打出来；实在想不起来点「💡 提示」，会依次给中文意思 → 首字母骨架 → 第一个词，三级提示用完还不会可以点「看答案」。</p>
       <p class="muted">判分规则：忽略大小写与标点、多余空格；答案需与原文一致。答错会累计错误次数并自动进入错词本。</p>
     </div>
-    <div class="card"><h3 class="sectiontitle">🔊 朗读音色</h3>
+    <div class="card"><h3 class="sectiontitle">${I.volume||''} 朗读音色</h3>
       <div class="formgrid">
         <div class="field"><label>口音</label>
           <select id="v22-voice-accent">
@@ -643,7 +644,7 @@
       <div class="toolbar"><button class="primary" data-action="v22-voice-apply">保存并试听</button></div>
       <p class="muted">当前：${esc(window.PMC_VOICE?PMC_VOICE.label():'系统默认')} · 本机可用英语语音 ${window.PMC_VOICE?PMC_VOICE.english().length:0} 个（想换具体音色可点系统/浏览器语音设置；此处按「口音 + 性别」自动挑最合适的一个）</p>
     </div>
-    <div class="card"><h3 class="sectiontitle">📚 素材来源（免费 · 可商用）</h3>
+    <div class="card"><h3 class="sectiontitle">${I.books||''} 素材来源（免费 · 可商用）</h3>
       ${SRC2.map(s=>`<div class="rowitem"><b>${esc(s.name)}</b><span class="muted">${esc(s.note)}</span>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener">打开 ↗</a>`:''}</div>`).join('')}
       <p class="muted">已入库：单词 ${counts.word} · 短语 ${counts.phrase} · 术语 ${counts.term} · 短文 ${db().essays.length} 篇（${counts.sentence} 句可默写）。词表与术语来自上述公开授权资源，中文释义、例句与原创短文为本库自撰。</p>
     </div>
@@ -665,10 +666,10 @@
     if(hint>=1){
       const words=normTok(it.answer);
       const head=hint===1
-        ? `💡 线索 1：中文意思 — <b>${esc(it.prompt||'（无）')}</b>　共 ${words.length} 个词`
+        ? `${I.bulb||''} 线索 1：中文意思 — <b>${esc(it.prompt||'（无）')}</b>　共 ${words.length} 个词`
         : hint===2
-          ? `💡 线索 2：首字母骨架 —<div style="margin-top:6px;font-family:ui-monospace,Consolas,monospace;letter-spacing:1px">${maskText(it.answer,2)}</div>`
-          : `💡 线索 3：第一个词已给出 —<div style="margin-top:6px;font-family:ui-monospace,Consolas,monospace;letter-spacing:1px">${maskText(it.answer,3)}</div>`;
+          ? `${I.bulb||''} 线索 2：首字母骨架 —<div style="margin-top:6px;font-family:ui-monospace,Consolas,monospace;letter-spacing:1px">${maskText(it.answer,2)}</div>`
+          : `${I.bulb||''} 线索 3：第一个词已给出 —<div style="margin-top:6px;font-family:ui-monospace,Consolas,monospace;letter-spacing:1px">${maskText(it.answer,3)}</div>`;
       hintBox=`<div style="margin:10px 0 0;padding:10px 12px;border-left:3px solid #3b82f6;background:#eff6ff;border-radius:6px;font-size:14px">${head}</div>`;
     }
     return `<div class="card">
@@ -679,10 +680,10 @@
         <div class="label">${listen?'① 先听：点下面的按钮听英文（可反复听）':'请写出对应的英文'}</div>
         ${listen
           ? `<div class="toolbar" style="margin:6px 0 10px">
-               <button class="primary" data-action="v22-dict-play">▶ 播放</button>
+               <button class="primary" data-action="v22-dict-play">${I.play||''} 播放</button>
                <button data-action="v22-dict-play-slow">🐢 慢速</button>
-               <button data-action="v22-dict-play3">🔁 连听 3 遍</button>
-               ${s.mode==='essay'?'<button data-action="v22-dict-play-all">📖 朗读整篇</button>':''}
+               <button data-action="v22-dict-play3">${I.repeat||''} 连听 3 遍</button>
+               ${s.mode==='essay'?'<button data-action="v22-dict-play-all">'+(I.book||'')+' 朗读整篇</button>':''}
              </div>
              <p class="muted" id="v22-dict-plays">已听 ${s.plays||0} 遍${s.plays?'':'（先听 1–2 遍再动笔）'}　<span style="opacity:.7">重复听不会清空你已打的字</span></p>`
           : `<div style="font-size:18px;font-weight:600;margin:6px 0 10px">${esc(it.prompt)}</div>`}
@@ -696,13 +697,13 @@
           <span>${fb.missing?badge('缺 '+fb.missing+' 处','warn'):''}${fb.ok?'':badge('拼写/词序核对','')}${fb.revealed?badge('看过答案','warn'):''}</span></div>
         <p><b>你的答案：</b>${esc(fb.input)||'<span class="muted">（空）</span>'}</p>
         <p><b>正确表述：</b>${fb.answerHTML}</p>
-        <p class="muted">🔊 对照听一遍正确读法：<button class="small" data-action="v22-dict-play-answer">播放答案</button></p>
+        <p class="muted">${I.volume||''} 对照听一遍正确读法：<button class="small" data-action="v22-dict-play-answer">播放答案</button></p>
         ${fb.ok?'':`<p class="muted">编辑距离 ${fb.dist} 个字符差异，按空格拆词后缺失 ${fb.missing} 个词。</p>`}
       </div>`:''}
       <div class="toolbar">
         ${fb?`<button class="primary" data-action="v22-dict-next">${s.i+1>=s.items.length?'看成绩':'下一题 →'}</button>`:
               `<button class="primary" data-action="v22-dict-check">检查（Enter）</button>`}
-        ${!fb?`<button data-action="v22-dict-hint">💡 提示${hint?`（已用 ${hint}/3）`:''}</button>`:''}
+        ${!fb?`<button data-action="v22-dict-hint">${I.bulb||''} 提示${hint?`（已用 ${hint}/3）`:''}</button>`:''}
         ${!fb&&hint>=3?`<button data-action="v22-dict-reveal">看答案</button>`:''}
         ${!fb&&hint<3?`<button data-action="v22-dict-reveal-ask">不会，直接看答案</button>`:''}
         <button data-action="v22-dict-skip">跳过</button>
@@ -719,7 +720,7 @@
       <div class="cards">${kpi('正确',s.right,'c-teal','✅')+kpi('错误',s.wrong.length,s.wrong.length?'c-orange':'','❌')+kpi('正确率',acc+'%',acc>=80?'c-teal':'c-orange','🎯')}</div>
       <p class="muted">共 ${total} 题 · 用提示 ${s.hints||0} 次 · 听音频 ${s.plays||0} 遍</p>
       ${s.wrong.length?`<h3 class="sectiontitle">错题清单（已标记易错）</h3>
-        ${s.wrong.map(w=>`<div class="rowitem"><b>${esc(w.answer)}</b><span class="muted">${esc(w.prompt)}</span><button class="small" data-action="v22-dict-say" data-id="${esc(w.answer)}">🔊</button></div>`).join('')}`:empty('全对，没有错题 👍')}
+        ${s.wrong.map(w=>`<div class="rowitem"><b>${esc(w.answer)}</b><span class="muted">${esc(w.prompt)}</span><button class="small" data-action="v22-dict-say" data-id="${esc(w.answer)}">${I.volume||''}</button></div>`).join('')}`:empty('全对，没有错题 👍')}
       <div class="toolbar">
         <button class="primary" data-action="v22-dict-redo">再练一遍错题</button>
         <button data-action="v22-dict-reset">回到开始页</button>

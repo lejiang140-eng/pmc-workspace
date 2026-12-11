@@ -177,7 +177,8 @@ label{color:var(--muted);font-size:12px}
 .v24-group-label{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.3px;margin:12px 0 4px}
 .v24-group-label:first-of-type{margin-top:0}
 .v24-quick-tip{margin-top:12px;font-size:11.5px;color:var(--muted);background:var(--bg-soft);border-radius:var(--r-md);padding:10px 12px}
-.v24-quick-report{margin-top:10px;width:100%}
+.v24-quick-report{margin-top:10px;width:100%;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.v24-quick-report svg{width:17px;height:17px}
 
 /* ---------------- 全局智能指令编辑器 ---------------- */
 .pmc-composer{background:var(--card);border:1px solid var(--line);border-radius:var(--r-xl);
@@ -189,7 +190,10 @@ label{color:var(--muted);font-size:12px}
 .pmc-composer .cc-title em{font-style:normal;color:var(--ai)}
 .pmc-composer .cc-hint{font-size:12px;color:var(--muted)}
 .pmc-composer .cc-ctx{margin-left:auto;font-size:11.5px;color:var(--primary);background:var(--primary-weak);
-  border-radius:var(--r-pill);padding:3px 10px;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  border-radius:var(--r-pill);padding:3px 10px;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:5px}
+.pmc-composer .cc-ctx svg{flex:0 0 auto;width:13px;height:13px}
+.pmc-composer .cc-file svg{flex:0 0 auto;width:15px;height:15px}
 .pmc-composer textarea.cc-input{width:100%;min-height:160px;max-height:40vh;resize:vertical;
   border:1px solid transparent!important;background:var(--card-2)!important;border-radius:var(--r-md);
   padding:12px 14px;font-size:14px;line-height:1.65;color:var(--text);box-shadow:none!important;overflow-y:auto}
@@ -376,6 +380,14 @@ td{padding:12px 13px!important;border-bottom:1px solid #eef1f5!important}
 .navitem.active,.navitem.on{background:var(--primary-weak)!important;color:var(--primary)!important;font-weight:500;box-shadow:inset 2px 0 0 var(--primary)!important}
 .navitem.active:hover{color:var(--primary)!important}
 .v22-side-note{margin:12px 4px;padding:12px 14px;border-radius:11px;background:#f1f6ff;color:#4d6389;font-size:12px;line-height:1.6}
+
+/* ---- 线性图标与标题/按钮对齐（通用，不改布局） ---- */
+.sectiontitle{display:flex;align-items:center;gap:8px}
+.sectiontitle svg{flex:0 0 auto;width:16px;height:16px}
+.toolbar button{display:inline-flex;align-items:center;gap:6px}
+.toolbar button svg{flex:0 0 auto;width:15px;height:15px}
+.asst-head b,.asst-welcome b{display:inline-flex;align-items:center;gap:6px}
+.asst-head b svg,.asst-welcome b svg{flex:0 0 auto;width:16px;height:16px}
 
 /* ---- 页头与卡片层级 ---- */
 .pagehead h1{font-size:25px!important;font-weight:700!important;letter-spacing:-.5px}

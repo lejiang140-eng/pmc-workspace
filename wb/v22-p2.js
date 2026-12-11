@@ -7,6 +7,7 @@
  * ============================================================ */
 (()=>{
   const C=()=>window.PMC_CORE,N=()=>window.PMCV22,S=()=>window.PMCSTORE;
+  const I=window.PMCICONS||{};
   const esc=s=>S().esc(s);
   const db=()=>S().db(),save=()=>S().save(),toast=m=>S().toast(m);
   const R=(id,group,title,render)=>N().registerPage(id,{group,title,render});
@@ -109,7 +110,7 @@
     <div class="reportgrid">
       <div class="card"><h3 class="sectiontitle">① 日期与素材检查</h3>
         <div class="field"><label>日报日期</label><input type="date" id="dr-date" value="${esc(date)}"></div>
-        <div class="toolbar"><button class="primary" data-action="v22-p2-daily-check">检查当天素材</button><button data-action="v22-p2-daily-gen">🤖 生成日报</button><button data-action="v22-p2-daily-fill">补全空白段落</button></div>
+        <div class="toolbar"><button class="primary" data-action="v22-p2-daily-check">检查当天素材</button><button data-action="v22-p2-daily-gen">${I.robot||''} 生成日报</button><button data-action="v22-p2-daily-fill">补全空白段落</button></div>
         ${autoFilled.length?`<div class="notice">✍️ 已保存版本中第 ${autoFilled.map(k=>k.slice(1)).join('、')} 部分为空，已按当天记录自动补草稿（灰色提示，可直接改，保存后生效）。</div>`:''}
         <div class="srclist">
           <div><b>工作记录</b>：${src.recs.length} 条 ${src.recs.length?'· '+src.recs.map(r=>esc(r.title||'')).join('、').slice(0,80):''}</div>
@@ -119,7 +120,7 @@
         ${g.warn?`<div class="notice warn">⚠️ ${esc(g.warn)}</div>`:''}
         ${g.note?`<div class="notice">${esc(g.note)}</div>`:''}
         <h3 class="sectiontitle" style="margin-top:16px">③ 输出</h3>
-        <div class="toolbar"><button class="primary" data-action="v22-p2-daily-save">💾 保存日报</button><button data-action="v22-p2-daily-copy">📋 复制</button></div>
+        <div class="toolbar"><button class="primary" data-action="v22-p2-daily-save">${I.hardDrive||''} 保存日报</button><button data-action="v22-p2-daily-copy">${I.clipboard||''} 复制</button></div>
         <div class="toolbar"><button data-action="v22-p2-daily-md">Markdown</button><button data-action="v22-p2-daily-word">Word (.doc)</button><button data-action="v22-p2-daily-pdf">PDF (打印)</button><button data-action="v22-p2-daily-ppt">PPT (.pptx)</button></div>
         <p class="muted">导出内容来自上方编辑框的真实文本；PDF 通过浏览器打印另存为 PDF，PPT 每部分一页可继续编辑。</p>
       </div>
@@ -128,10 +129,10 @@
         <div class="field"><label>二、今日问题及处理情况</label><textarea id="dr-p2" rows="6">${esc(pv('p2'))}</textarea></div>
         <div class="field"><label>三、下一步工作计划</label><textarea id="dr-p3" rows="6">${esc(pv('p3'))}</textarea></div>
         <div class="muted">${saved?'已保存版本 · 更新于 '+esc((saved.updatedAt||'').slice(0,16).replace('T',' ')):'尚未保存，生成后请点击「保存日报」'}</div>
-        ${saved&&saved.sources?`<div class="notice">📍 本份日报的数据来源：${srcLine(saved.sources)}　<button class="small" data-nav="records">去核对原始记录</button></div>`:''}
+        ${saved&&saved.sources?`<div class="notice">${I.pin||''} 本份日报的数据来源：${srcLine(saved.sources)}　<button class="small" data-nav="records">去核对原始记录</button></div>`:''}
       </div>
     </div>
-    <div class="card"><h3 class="sectiontitle">📄 已保存日报</h3>
+    <div class="card"><h3 class="sectiontitle">${I.file||''} 已保存日报</h3>
       ${(d.dailyReports||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,20).map(x=>`<div class="rowitem"><b>${esc(x.date)}</b><span class="muted">${esc((x.p1||'').slice(0,40))}…</span><button class="small" data-action="v22-p2-daily-open" data-id="${esc(x.date)}">打开</button></div>`).join('')||empty('暂无已保存日报')}</div>`;
   });
 
@@ -186,12 +187,12 @@
     <div class="reportgrid">
       <div class="card"><h3 class="sectiontitle">补充输入（人工填写，AI 仅辅助检索）</h3>
         <div class="field"><label>个人成果</label><textarea id="wr-extra-achv" rows="4" placeholder="本周额外成果，例如：完成 XX 齐套方案并获采纳…">${esc(saved?.achievements||'')}</textarea></div>
-        <div class="toolbar"><button data-action="v22-p2-week-find-achv">🔍 帮我找成果</button></div>
+        <div class="toolbar"><button data-action="v22-p2-week-find-achv">${I.search||''} 帮我找成果</button></div>
         <div class="field"><label>遇到的问题与改善</label><textarea id="wr-extra-issue" rows="4" placeholder="按 问题 → 原因 → 措施 → 状态 补充…">${esc(saved?.issues||'')}</textarea></div>
-        <div class="toolbar"><button data-action="v22-p2-week-find-issue">🔍 帮我找问题</button></div>
+        <div class="toolbar"><button data-action="v22-p2-week-find-issue">${I.search||''} 帮我找问题</button></div>
         <div class="notice">「帮我找成果 / 帮我找问题」从本周真实记录与素材中检索候选并列出，由你勾选补充；未配置大模型时同样可用，不会生成虚构内容。</div>
         <h3 class="sectiontitle" style="margin-top:16px">操作</h3>
-        <div class="toolbar"><button class="primary" data-action="v22-p2-week-gen">🤖 生成周报</button><button class="primary" data-action="v22-p2-week-save">💾 保存周报</button><button data-action="v22-p2-week-copy">📋 复制</button></div>
+        <div class="toolbar"><button class="primary" data-action="v22-p2-week-gen">${I.robot||''} 生成周报</button><button class="primary" data-action="v22-p2-week-save">${I.hardDrive||''} 保存周报</button><button data-action="v22-p2-week-copy">${I.clipboard||''} 复制</button></div>
         <div class="toolbar"><button data-action="v22-p2-week-md">Markdown</button><button data-action="v22-p2-week-word">Word</button><button data-action="v22-p2-week-pdf">PDF</button><button data-action="v22-p2-week-ppt">PPT</button></div>
         ${g.warn?`<div class="notice warn">⚠️ ${esc(g.warn)}</div>`:''}${g.note?`<div class="notice">${esc(g.note)}</div>`:''}
       </div>
@@ -200,10 +201,10 @@
         <div class="field"><label>第二部分：遇到的问题及改善（问题→原因→措施→状态）</label><textarea id="wr-p2" rows="7">${esc(g.p2||'')}</textarea></div>
         <div class="field"><label>第三部分：可分享的小结</label><textarea id="wr-p3" rows="5">${esc(g.p3||'')}</textarea></div>
         <div class="muted">${saved?'已保存版本 · 更新于 '+esc((saved.updatedAt||'').slice(0,16).replace('T',' ')):'尚未保存'}</div>
-        ${saved&&saved.sources?`<div class="notice">📍 本份周报的数据来源：${srcLine(saved.sources)}　<button class="small" data-nav="records">去核对原始记录</button></div>`:''}
+        ${saved&&saved.sources?`<div class="notice">${I.pin||''} 本份周报的数据来源：${srcLine(saved.sources)}　<button class="small" data-nav="records">去核对原始记录</button></div>`:''}
       </div>
     </div>
-    <div class="card"><h3 class="sectiontitle">📚 本周真实素材明细（只读，生成依据）</h3>
+    <div class="card"><h3 class="sectiontitle">${I.books||''} 本周真实素材明细（只读，生成依据）</h3>
       <div class="tablewrap"><table><thead><tr><th>日期</th><th>类型</th><th>内容摘要</th></tr></thead><tbody>
       ${[...recs.map(r=>({date:r.date,type:'工作记录',text:`${r.title||''}｜${(r.done||r.content||'').slice(0,50)}${r.issue?'｜问题：'+r.issue.slice(0,30):''}`}))]
         .sort((a,b)=>String(a.date).localeCompare(String(b.date)))
@@ -222,9 +223,9 @@
       <div class="muted">${esc(x.type)} · 删除于 ${esc((x.deletedAt||'').slice(0,16).replace('T',' '))} · 来源 ${esc(x.source||'用户删除')} ${x.reason?'· '+esc(x.reason):''}</div></div>
       <span class="nowrap"><button class="small" data-action="v22-p2-rb-restore" data-id="${esc(x.id)}">恢复</button>
       <button class="small danger" data-action="v22-p2-rb-purge" data-id="${esc(x.id)}">永久删除</button></span></div>`).join('')||empty('回收站为空')}</div>
-    <div class="card"><h3 class="sectiontitle">🕘 操作历史与撤销</h3>
+    <div class="card"><h3 class="sectiontitle">${I.history||''} 操作历史与撤销</h3>
       <p class="muted">所有经 V2.2 流程的修改都记录操作时间、对象、修改前后内容与来源。可撤销最近一次未撤销的操作。</p>
-      <div class="toolbar"><button class="primary" data-action="v22-p2-undo">↩️ 撤销最近一次操作</button></div>
+      <div class="toolbar"><button class="primary" data-action="v22-p2-undo">${I.undo||''} 撤销最近一次操作</button></div>
       ${(d.opLog||[]).slice(0,25).map(o=>`<div class="rowitem"><div><b>${esc(o.action)} · ${esc(o.entityType||'')}</b>
         <div class="muted">${esc((o.at||'').slice(0,16).replace('T',' '))} · ${esc(o.source||'')} · ${esc(o.summary||'')}</div></div>
         ${o.undone?badge('已撤销',''):`<button class="small" data-action="v22-p2-undo-one" data-id="${esc(o.id)}">撤销</button>`}</div>`).join('')||empty('暂无操作历史')}</div>`;

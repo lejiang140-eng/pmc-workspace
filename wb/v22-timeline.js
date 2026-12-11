@@ -6,6 +6,7 @@
  * ============================================================ */
 (()=>{
   const C=()=>window.PMC_CORE, N=()=>window.PMCV22, S=()=>window.PMCSTORE;
+  const I=window.PMCICONS||{};
   const esc=s=>S().esc(s);
   const db=()=>S().db();
   const KEY='pmc_v22_timeline';
@@ -55,10 +56,10 @@
     return `<div class="tl-item tl-rec">
       <div class="tl-top"><b>${esc(it.title)}</b>${pubBadge(it.public)}
         <span class="tl-ops"><button class="small" data-action="view-record" data-id="${esc(it.id)}">查看</button></span></div>
-      <div class="tl-meta">${esc(it.project||'未关联项目')} · ${tagBadges(it.tags)}${it.atts?` · 📎 ${it.atts} 附件`:''}</div>
+      <div class="tl-meta">${esc(it.project||'未关联项目')} · ${tagBadges(it.tags)}${it.atts?` · ${I.attach} ${it.atts} 附件`:''}</div>
       ${it.done?`<div class="tl-line">✅ ${esc(it.done)}</div>`:''}
-      ${it.learn?`<div class="tl-line tl-learn">📖 学习：${esc(it.learn)}</div>`:''}
-      ${it.insight?`<div class="tl-line tl-insight">💡 心得：${esc(it.insight)}</div>`:''}
+      ${it.learn?`<div class="tl-line tl-learn">${I.book||''} 学习：${esc(it.learn)}</div>`:''}
+      ${it.insight?`<div class="tl-line tl-insight">${I.bulb||''} 心得：${esc(it.insight)}</div>`:''}
       ${it.issue?`<div class="tl-line tl-issue">⚠️ 卡点：${esc(it.issue)}</div>`:''}
     </div>`;
   }
@@ -69,9 +70,9 @@
     const projs=projectOptions();
     return `${C().head('统一事项时间线','工作记录按日期合并查看；本视图只读，编辑请到对应原模块')}
     <div class="cards">
-      ${KPI('记录条数',(d.records||[]).length,'c-blue','📝')}
-      ${KPI('心得条数',(d.records||[]).filter(r=>r.insight).length,'c-purple','💡')}
-      ${KPI('覆盖天数',groups.length,'c-teal','📅')}
+      ${KPI('记录条数',(d.records||[]).length,'c-blue',I.note||'')}
+      ${KPI('心得条数',(d.records||[]).filter(r=>r.insight).length,'c-purple',I.bulb||'')}
+      ${KPI('覆盖天数',groups.length,'c-teal',I.calendar||'')}
       ${KPI('今日事项',todayN,'c-green','✅')}
     </div>
     <div class="card"><div class="toolbar" style="flex-wrap:wrap">

@@ -9,6 +9,7 @@
  * ============================================================ */
 (()=>{
   const C=()=>window.PMC_CORE,N=()=>window.PMCV22,S=()=>window.PMCSTORE;
+  const I=window.PMCICONS||{};
   const esc=s=>S().esc(s),db=()=>S().db(),save=()=>S().save(),toast=m=>S().toast(m);
   const clone=x=>S().clone(x),uid=p=>S().uid(p);
   const T=()=>S().TODAY(),addD=(d,n)=>S().addDays(d,n),WS=s=>S().weekStart(s),WE=s=>S().weekEnd(s),MS=s=>S().monthStart(s);
@@ -611,7 +612,7 @@
   function renderPanel(){
     const body=$('#nlBody');if(!body)return;
     if(!state.messages.length){
-      body.innerHTML=`<div class="nl-welcome"><div class="nl-wicon">✨</div><b>AI智能工作指令</b><p>直接告诉系统你想做什么，系统帮你完成记录、查询、修改、整理和分析。</p>
+      body.innerHTML=`<div class="nl-welcome"><div class="nl-wicon">${I.sparkles||''}</div><b>AI智能工作指令</b><p>直接告诉系统你想做什么，系统帮你完成记录、查询、修改、整理和分析。</p>
         <div class="nl-hints">${EX_CHIPS.map(c=>`<button class="nl-hint" data-nlact="hint" data-text="${esc(c)}">${esc(c)}</button>`).join('')}</div>
         <p class="muted">当前为本地规则引擎：真实执行、关键信息缺失会追问、中高风险先预览确认、所有修改可撤销。配置大模型后可增强语义理解。</p></div>`;
     }else body.innerHTML=state.messages.map(msgHTML).join('');
@@ -632,8 +633,8 @@
     const el=document.createElement('div');
     el.innerHTML=`<div class="nl-mask" id="nlMask"></div>
     <aside class="nl-panel" id="nlPanel" role="dialog" aria-label="AI智能工作指令">
-      <div class="nl-head"><div class="nl-title"><span class="nl-logo">✨</span><div><b>AI智能工作指令</b><div class="nl-sub">直接告诉系统你想做什么，系统帮你完成记录、查询、修改、整理和分析</div></div></div>
-        <div class="nl-headact"><button class="small" id="nlHistoryBtn">🕘 历史</button><button class="small" id="nlClearBtn">清空</button><button class="small" id="nlCloseBtn">✕</button></div></div>
+      <div class="nl-head"><div class="nl-title"><span class="nl-logo">${I.sparkles||''}</span><div><b>AI智能工作指令</b><div class="nl-sub">直接告诉系统你想做什么，系统帮你完成记录、查询、修改、整理和分析</div></div></div>
+        <div class="nl-headact"><button class="small" id="nlHistoryBtn">${I.clock||''} 历史</button><button class="small" id="nlClearBtn">清空</button><button class="small" id="nlCloseBtn">✕</button></div></div>
       <div class="nl-body" id="nlBody"></div>
       <div class="nl-inputwrap">
         <div class="nl-chips">${EX_CHIPS.slice(0,4).map(c=>`<button class="nl-chip" data-nlact="hint" data-text="${esc(c)}">${esc(c.length>22?c.slice(0,22)+'…':c)}</button>`).join('')}</div>

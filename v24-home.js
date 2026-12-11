@@ -22,7 +22,8 @@
     node:S('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'),
     change:S('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
     alert:S('<path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.01"/>'),
-    attach:S('<path d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 1 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>')
+    attach:S('<path d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 1 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>'),
+    sparkles:S('<path d="M12 3l1.7 4.6L18.3 9l-4.6 1.7L12 15.3 10.3 10.7 5.7 9l4.6-1.4L12 3z"/>')
   };
   const ymd=d=>{const z=d||new Date();return z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0')};
   const addD=(b,n)=>{const d=new Date(b+'T00:00:00');d.setDate(d.getDate()+n);return ymd(d)};
@@ -263,7 +264,7 @@
             <button class="small" data-action="new-record"><span class="qi">${IC.alert}</span><span>异常登记</span></button>
             <button class="small" data-nav="attachments"><span class="qi">${IC.attach}</span><span>附件上传</span></button>
           </div>
-          <button class="small v24-quick-report" data-v24ask="把这周的工作记录整理成周报，按成果/问题/小结三段">✨ 生成周报</button>
+          <button class="small v24-quick-report" data-v24ask="把这周的工作记录整理成周报，按成果/问题/小结三段">${IC.sparkles} 生成周报</button>
           <div class="v24-quick-tip">建议每天花 3 分钟记录：完成事项、异常问题、跟进动作和下一步计划。</div>
         </div>`:''}
       </div>
@@ -320,7 +321,7 @@
           <div class="muted" style="font-size:12px">节点闭环率 ${riskRate}%（${s.closedMs}/${s.allMs}）· 问题记录 ${s.issueRecs.length} 条 · 含完成情况 ${s.weekR.filter(x=>x.done).length} 条</div>
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
             <button class="small" data-nav="v22-week">本周明细</button>
-            <button class="small" data-v24ask="把这周的工作记录整理成周报，按成果/问题/小结三段">✨ 生成周报</button>
+            <button class="small" data-v24ask="把这周的工作记录整理成周报，按成果/问题/小结三段">${IC.sparkles} 生成周报</button>
           </div>
         </div>`:''}
       </div>

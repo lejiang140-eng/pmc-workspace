@@ -308,29 +308,30 @@
   /* ---------- 隐私 / 数据面板 ---------- */
   function injectUI() {
     if (document.getElementById('v25Fab')) return;
+    var I = window.PMCICONS || {};
     var fab = document.createElement('button');
-    fab.id = 'v25Fab'; fab.title = '数据与隐私'; fab.innerHTML = '🔒<span>数据</span>';
+    fab.id = 'v25Fab'; fab.title = '数据与隐私'; fab.innerHTML = (I.lock || '') + '<span>数据</span>';
     document.body.appendChild(fab);
     var panel = document.createElement('div');
     panel.id = 'v25Panel'; panel.className = 'v25-panel';
     panel.innerHTML = [
-      '<div class="v25-ph"><b>🔒 数据与隐私</b><button id="v25PClose">✕</button></div>',
+      '<div class="v25-ph"><b>' + (I.lock || '') + ' 数据与隐私</b><button id="v25PClose">✕</button></div>',
       '<div class="v25-pb">',
       '<div class="v25-note">你的工作记录、项目、简历、附件、英语数据<b>只保存在这台设备的这个浏览器</b>，不会上传到任何服务器，也不会被其他访问者看到。换设备或换浏览器时，请用备份文件迁移。</div>',
       '<div class="v25-kv"><span>本机工作区</span><code id="v25Ws">-</code></div>',
       '<div class="v25-kv"><span>本地占用（含离线缓存）</span><code id="v25Usage">统计中…</code></div>',
       '<div class="v25-grp">',
-      '<button id="v25Backup" class="primary">⬇️ 立即备份（含附件）</button>',
-      '<button id="v25Restore">⬆️ 从备份恢复</button>',
-      '<button id="v25Csv">📄 导出工作记录 CSV</button>',
+      '<button id="v25Backup" class="primary">' + (I.download || '') + ' 立即备份（含附件）</button>',
+      '<button id="v25Restore">' + (I.upload || '') + ' 从备份恢复</button>',
+      '<button id="v25Csv">' + (I.file || '') + ' 导出工作记录 CSV</button>',
       '</div>',
       '<div class="v25-grp">',
-      '<button id="v25Demo">🧪 载入示例数据（虚构）</button>',
-      '<button id="v25Install" style="display:none">📱 添加到主屏幕 / 安装应用</button>',
+      '<button id="v25Demo">' + (I.flask || '') + ' 载入示例数据（虚构）</button>',
+      '<button id="v25Install" style="display:none">' + (I.monitor || '') + ' 添加到主屏幕 / 安装应用</button>',
       '<a class="v25-link" href="privacy.html" target="_blank" rel="noopener">阅读隐私与数据存储说明</a>',
       '</div>',
       '<div class="v25-grp v25-danger">',
-      '<button id="v25Wipe">🗑 清空本机所有数据</button>',
+      '<button id="v25Wipe">' + (I.trash || '') + ' 清空本机所有数据</button>',
       '</div>',
       '<div class="t">提示：浏览器清理缓存/无痕模式关闭/设备损坏都可能丢数据，建议每周点一次「立即备份」。</div>',
       '</div>'

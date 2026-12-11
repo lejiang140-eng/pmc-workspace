@@ -6,6 +6,7 @@
  * ============================================================ */
 (()=>{
   const C=()=>window.PMC_CORE,N=()=>window.PMCV22;
+  const I=window.PMCICONS||{};
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const db=()=>C().db();
   const R=(id,group,title,render,extra={})=>N().registerPage(id,{group,title,render,...extra});
@@ -36,15 +37,15 @@
     const pl=d.plans.filter(x=>x.status!=='完成'&&(!x.due||x.due<=t)).map(x=>`<div class="rowitem"><b>${esc(x.name)}</b><span><button class="small" data-action="plan-done" data-id="${x.id}">完成</button></span></div>`).join('');
     const vw=d.vocab.filter(x=>x.next&&x.next<=t).slice(0,20).map(x=>`<div class="rowitem"><b>${esc(x.word)}</b><span><button class="small" data-action="word-review" data-id="${x.id}">复习</button></span></div>`).join('');
     return `${C().head('今日待办','到期与逾期的节点、学习计划、词汇复习')}
-    <div class="card"><h3 class="sectiontitle">📁 节点待办</h3>${ms||empty('暂无到期节点')}</div>
-    <div class="card"><h3 class="sectiontitle">📚 学习计划</h3>${pl||empty('暂无到期计划')}</div>
-    <div class="card"><h3 class="sectiontitle">🇬🇧 词汇复习</h3>${vw||empty('暂无到期词汇')}<div class="toolbar"><button data-nav="v22-flash">进入闪卡</button></div></div>`;
+    <div class="card"><h3 class="sectiontitle">${I.folder||''} 节点待办</h3>${ms||empty('暂无到期节点')}</div>
+    <div class="card"><h3 class="sectiontitle">${I.books||''} 学习计划</h3>${pl||empty('暂无到期计划')}</div>
+    <div class="card"><h3 class="sectiontitle">${I.globe||''} 词汇复习</h3>${vw||empty('暂无到期词汇')}<div class="toolbar"><button data-nav="v22-flash">进入闪卡</button></div></div>`;
   });
 
   R('v22-today','工作台','今日工作概览',()=>{
     const t=today(),rs=db().records.filter(x=>x.date===t);
     return `${C().head('今日工作概览','今天录入的记录与素材覆盖情况')}
-    <div class="cards">${KPI('记录数',rs.length,'c-blue','📝')+KPI('含工作素材',rs.filter(x=>x.done).length,'c-teal','🧱')+KPI('含学习素材',rs.filter(x=>x.learn).length,'c-purple','📚')+KPI('含问题记录',rs.filter(x=>x.issue).length,'c-orange','⚠️')}</div>
+    <div class="cards">${KPI('记录数',rs.length,'c-blue',I.note||'')+KPI('含工作素材',rs.filter(x=>x.done).length,'c-teal',I.inbox||'')+KPI('含学习素材',rs.filter(x=>x.learn).length,'c-purple',I.books||'')+KPI('含问题记录',rs.filter(x=>x.issue).length,'c-orange','⚠️')}</div>
     <div class="card"><h3 class="sectiontitle">今日记录</h3>${rs.map(x=>`<div class="rowitem"><b>${esc(x.title)}</b><span class="muted">${esc(x.project||'')}</span></div>`).join('')||empty('今天还没有记录')}<div class="toolbar"><button class="primary" data-action="new-record">＋ 补录今日记录</button></div></div>`;
   });
 
@@ -63,18 +64,18 @@
     return `${C().head('项目进度提醒','未闭环节点按到期日排序，逾期优先处理')}
     <div class="card"><h3 class="sectiontitle">🔴 已逾期</h3>${ms.filter(x=>x.due&&x.due<t).map(row).join('')||empty('无逾期节点')}</div>
     <div class="card"><h3 class="sectiontitle">🟠 7 天内到期</h3>${ms.filter(x=>x.due&&x.due>=t&&x.due<=new Date(Date.now()+7*864e5).toISOString().slice(0,10)).map(row).join('')||empty('近期无到期')}</div>
-    <div class="card"><h3 class="sectiontitle">📋 其余未闭环</h3>${ms.filter(x=>!x.due||x.due>new Date(Date.now()+7*864e5).toISOString().slice(0,10)).map(row).join('')||empty('全部闭环 🎉')}</div>`;
+    <div class="card"><h3 class="sectiontitle">${I.clipboard||''} 其余未闭环</h3>${ms.filter(x=>!x.due||x.due>new Date(Date.now()+7*864e5).toISOString().slice(0,10)).map(row).join('')||empty('全部闭环 🎉')}</div>`;
   });
 
   R('v22-quick','工作台','快捷操作',()=>`${C().head('快捷操作','高频动作直达，全部调用真实业务功能')}
-    <div class="card"><h3 class="sectiontitle">📝 录入</h3><div class="toolbar">
+    <div class="card"><h3 class="sectiontitle">${I.note||''} 录入</h3><div class="toolbar">
       <button class="primary" data-action="new-record">＋ 工作记录</button><button data-action="new-project">＋ 项目</button>
       <button data-action="new-milestone">＋ 节点</button><button data-action="new-change">＋ 变更</button>
       <button data-action="new-plan">＋ 学习计划</button><button data-action="new-word">＋ 词汇</button></div></div>
-    <div class="card"><h3 class="sectiontitle">💼 求职</h3><div class="toolbar">
+    <div class="card"><h3 class="sectiontitle">${I.briefcase||''} 求职</h3><div class="toolbar">
       <button data-action="new-app">＋ 投递</button><button data-action="new-interview">＋ 面试</button>
       <button data-action="new-question">＋ 面试题</button><button data-action="new-review">＋ 复盘</button></div></div>
-    <div class="card"><h3 class="sectiontitle">🧭 常用页面</h3><div class="toolbar">
+    <div class="card"><h3 class="sectiontitle">${I.target||''} 常用页面</h3><div class="toolbar">
       ${['records','projects','v22-daily','v22-weekly','v21backup','v22-theme','v22-navsettings','v22-sysinfo'].map(id=>`<button data-nav="${id}">${esc(N().labelOf(id))}</button>`).join('')}</div></div>`);
 
   /* ==================== 02 工作素材管理 ==================== */
@@ -86,7 +87,7 @@ const recList=(title,list,field)=>`<div class="card"><h3 class="sectiontitle">${
     const ms=d.milestones.filter(x=>x.gap&&x.status!=='已闭环'),rs=d.records.filter(x=>x.issue);
     return `${C().head('项目异常管理','未闭环缺口节点 + 含问题的记录（问题→措施→状态）')}
     <div class="card"><h3 class="sectiontitle">⚠️ 缺口未闭环节点</h3>${ms.map(x=>`<div class="rowitem"><b>${esc(x.title||x.model)}</b><span>${esc(x.projectName||'')} ${badge('缺口','warn')}</span></div><p class="snippet">缺口：${esc(x.gap)}${x.action?' → 措施：'+esc(x.action):''}</p>`).join('')||empty('暂无缺口节点')}</div>
-    <div class="card"><h3 class="sectiontitle">🧾 问题记录</h3>${rs.map(x=>`<div class="rowitem"><b>${fmt(x.date)} ${esc(x.title)}</b><span class="muted">${esc(x.project||'')}</span></div><p class="snippet">${esc(x.issue)}</p>`).join('')||empty('暂无问题记录')}</div>`;
+    <div class="card"><h3 class="sectiontitle">${I.clipboard||''} 问题记录</h3>${rs.map(x=>`<div class="rowitem"><b>${fmt(x.date)} ${esc(x.title)}</b><span class="muted">${esc(x.project||'')}</span></div><p class="snippet">${esc(x.issue)}</p>`).join('')||empty('暂无问题记录')}</div>`;
   });
 
   /* ==================== 04 成果与能力 ==================== */
@@ -113,7 +114,7 @@ const recList=(title,list,field)=>`<div class="card"><h3 class="sectiontitle">${
   R('v22-engdaily','英语学习中心','每日学习任务',()=>{
     const t=today(),due=db().vocab.filter(x=>x.next&&x.next<=t);
     return `${C().head('每日学习任务','今日到期的词汇复习任务')}
-    <div class="cards">${KPI('今日到期',due.length,'c-teal','🇬🇧')+KPI('词汇总量',db().vocab.length,'c-blue','📖')+KPI('短文',db().essays.length,'c-purple','✍️')+KPI('口语记录',db().speaking.length,'c-orange','🎙')}</div>
+    <div class="cards">${KPI('今日到期',due.length,'c-teal',I.globe||'')+KPI('词汇总量',db().vocab.length,'c-blue',I.book||'')+KPI('短文',db().essays.length,'c-purple',I.edit||'')+KPI('口语记录',db().speaking.length,'c-orange',I.mic||'')}</div>
     <div class="card"><h3 class="sectiontitle">今日复习清单</h3>${due.map(x=>`<div class="rowitem"><b>${esc(x.word)}</b><span class="muted">${esc((x.meaning||'').slice(0,40))}</span><button class="small" data-action="word-review" data-id="${x.id}">复习</button></div>`).join('')||empty('今日无到期词汇')}</div>
     <div class="toolbar"><button class="primary" data-nav="v22-flash">闪卡复习</button><button data-nav="v22-essays">场景短文</button></div>`;
   });
@@ -127,15 +128,15 @@ const recList=(title,list,field)=>`<div class="card"><h3 class="sectiontitle">${
 R('v22-engretro','英语学习中心','口语复盘',()=>{
     const d=db();
     return `${C().head('口语复盘','口语记录与短文回顾')}
-    <div class="card"><h3 class="sectiontitle">🎙 口语记录 (${d.speaking.length})</h3>${d.speaking.slice(0,10).map(x=>`<div class="rowitem"><b>${fmt(x.date||x.createdAt||'')}</b><span class="muted">${esc(String(x.text||x.note||'').slice(0,60))}</span></div>`).join('')||empty('暂无口语记录')}</div>
-    <div class="card"><h3 class="sectiontitle">✍️ 场景短文 (${d.essays.length})</h3>${d.essays.slice(0,5).map(x=>`<div class="rowitem"><b>${esc(x.title||'')}</b><span class="muted">${fmt(x.date||'')}</span></div>`).join('')||empty('暂无短文')}</div>
+    <div class="card"><h3 class="sectiontitle">${I.mic||''} 口语记录 (${d.speaking.length})</h3>${d.speaking.slice(0,10).map(x=>`<div class="rowitem"><b>${fmt(x.date||x.createdAt||'')}</b><span class="muted">${esc(String(x.text||x.note||'').slice(0,60))}</span></div>`).join('')||empty('暂无口语记录')}</div>
+    <div class="card"><h3 class="sectiontitle">${I.edit||''} 场景短文 (${d.essays.length})</h3>${d.essays.slice(0,5).map(x=>`<div class="rowitem"><b>${esc(x.title||'')}</b><span class="muted">${fmt(x.date||'')}</span></div>`).join('')||empty('暂无短文')}</div>
     <div class="toolbar"><button data-nav="v22-speaking">去录音</button><button data-nav="v22-essays">看短文</button></div>`;
   });
   R('v22-engstats','英语学习中心','学习进度统计',()=>{
     const d=db(),t=today(),due=d.vocab.filter(x=>x.next&&x.next<=t);
     const cats={};d.vocab.forEach(x=>{const k=x.category||'未分类';cats[k]=(cats[k]||0)+1});
     return `${C().head('学习进度统计','词汇/短文/口语真实计数')}
-    <div class="cards">${KPI('词汇',d.vocab.length,'c-teal','📖')+KPI('待复习',due.length,'c-orange','⏰')+KPI('短文',d.essays.length,'c-purple','✍️')+KPI('口语',d.speaking.length,'c-blue','🎙')}</div>
+    <div class="cards">${KPI('词汇',d.vocab.length,'c-teal',I.book||'')+KPI('待复习',due.length,'c-orange',I.clock||'')+KPI('短文',d.essays.length,'c-purple',I.edit||'')+KPI('口语',d.speaking.length,'c-blue',I.mic||'')}</div>
     <div class="card"><h3 class="sectiontitle">词库分类分布</h3>${Object.entries(cats).map(([k,v])=>`<div class="rowitem"><b>${esc(k)}</b><span>${badge(v+' 词')}</span></div>`).join('')||empty('词库为空')}</div>`;
   });
 
@@ -192,11 +193,11 @@ AIRM('v22-ai-daily','AI日报生成',3,['基于当日真实素材生成三段式
   const bar=(v,max)=>`<div class="bar"><span style="width:${max?Math.round(v/max*100):0}%"></span></div>`;
   R('v22-stats-work','数据中心','工作数据统计',()=>{const rs=db().records;const m=byMonth(rs);const max=Math.max(...m.map(x=>x[1]),1);
     return `${C().head('工作数据统计','按月/项目/标签的真实计数')}
-    <div class="cards">${KPI('记录总数',rs.length,'c-blue','📝')+KPI('本月',rs.filter(x=>(x.date||'').slice(0,7)===today().slice(0,7)).length,'c-teal','📆')+KPI('问题记录',rs.filter(x=>x.issue).length,'c-orange','⚠️')+KPI('学习收获',rs.filter(x=>x.learn).length,'c-purple','📚')}</div>
+    <div class="cards">${KPI('记录总数',rs.length,'c-blue',I.note||'')+KPI('本月',rs.filter(x=>(x.date||'').slice(0,7)===today().slice(0,7)).length,'c-teal',I.calendar||'')+KPI('问题记录',rs.filter(x=>x.issue).length,'c-orange','⚠️')+KPI('学习收获',rs.filter(x=>x.learn).length,'c-purple',I.books||'')}</div>
     <div class="card"><h3 class="sectiontitle">近 6 个月记录量</h3>${m.map(([k,v])=>`<div class="rowitem"><b>${k}</b><span class="barwrap">${bar(v,max)} ${badge(v+' 条')}</span></div>`).join('')||empty('暂无记录')}</div>`});
   R('v22-stats-achv','数据中心','工作成果统计',()=>{const d=db();
     return `${C().head('工作成果统计','成果卡与重点标签的真实计数')}
-    <div class="cards">${KPI('成果卡',d.achievementCards.length,'c-green','🏆')+KPI('重点标签记录',d.records.filter(x=>(x.tags||[]).includes('简历重点成果')).length,'c-teal','⭐')+KPI('公开记录',d.records.filter(x=>x.public).length,'c-blue','👁')+KPI('附件',d.attachments.length,'c-purple','📎')}</div>`});
+    <div class="cards">${KPI('成果卡',d.achievementCards.length,'c-green',I.trophy)+KPI('重点标签记录',d.records.filter(x=>(x.tags||[]).includes('简历重点成果')).length,'c-teal',I.star)+KPI('公开记录',d.records.filter(x=>x.public).length,'c-blue',I.eye)+KPI('附件',d.attachments.length,'c-purple',I.attach)}</div>`});
 
   /* ==================== 10 系统设置 ==================== */
   R('v22-theme','系统设置','外观与主题',()=>{
@@ -206,7 +207,7 @@ AIRM('v22-ai-daily','AI日报生成',3,['基于当日真实素材生成三段式
       <div class="theme-head"><b>${t.name}</b>${id===cur?badge('当前','public'):''}</div>
       <div class="dots">${['#2563eb','#7c3aed','#16a34a','#f59e0b','#dc2626','#0891b2'].map(c=>id==='auto'?`<span class="dot half"></span>`:`<span class="dot" style="background:${t.primary||'#2563eb'}"></span><span class="dot" style="background:${t.accent||'#7c3aed'}"></span><span class="dot" style="background:${t.ok||'#16a34a'}"></span>`).join('')}</div>
       <p class="muted">${id==='auto'?'按系统深浅色自动切换 business / dark':(t.dark?'暗色界面':'明亮界面')}</p></div>`).join('')}</div>
-    <div class="card"><h3 class="sectiontitle">🎨 自定义</h3>
+    <div class="card"><h3 class="sectiontitle">${I.palette||''} 自定义</h3>
     <div class="formgrid">
       <div class="field"><label>主色调</label><input type="color" id="tc-primary" value="${custom.primary||'#2563eb'}"></div>
       <div class="field"><label>背景色</label><input type="color" id="tc-bg" value="${custom.bg||'#eef2f7'}"></div>
@@ -220,10 +221,10 @@ AIRM('v22-ai-daily','AI日报生成',3,['基于当日真实素材生成三段式
     const ui=N().ui;
     const all=[];N().NAVTREE.forEach(g=>g.items.forEach(it=>all.push([it.id,it.t])));
     return `${C().head('导航栏设置','收藏、展开状态、最近访问管理')}
-    <div class="card"><h3 class="sectiontitle">⭐ 常用菜单收藏（${ui.fav.length}）</h3>
+    <div class="card"><h3 class="sectiontitle">${I.bookmark||''} 常用菜单收藏（${ui.fav.length}）</h3>
     <div class="favgrid">${all.map(([id,t])=>`<label class="checkboxline"><input type="checkbox" ${ui.fav.includes(id)?'checked':''} data-favset="${id}"> ${esc(t)}</label>`).join('')}</div>
     <div class="toolbar"><button class="primary" data-action="v22-nav-savefav">保存收藏</button></div></div>
-    <div class="card"><h3 class="sectiontitle">🧭 导航状态</h3><div class="toolbar">
+    <div class="card"><h3 class="sectiontitle">${I.target||''} 导航状态</h3><div class="toolbar">
     <button data-action="v22-nav-expandall">全部展开</button><button data-action="v22-nav-collapseall">全部收起</button>
     <button data-action="v22-nav-clearrecents">清空最近访问</button><button data-action="v22-nav-reset">恢复默认导航</button></div>
     <p class="muted">菜单展开/收起、收藏、最近访问、上次页面均已自动记忆（本地存储）。</p></div>`;
@@ -238,7 +239,7 @@ AIRM('v22-ai-daily','AI日报生成',3,['基于当日真实素材生成三段式
   R('v22-storage','系统设置','数据存储设置',()=>{
     let total=0,rows='';for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),v=(localStorage.getItem(k)||'').length;total+=v;rows+=`<div class="rowitem"><b>${esc(k)}</b><span>${badge((v/1024).toFixed(1)+' KB')}</span></div>`}
     return `${C().head('数据存储设置','本地存储用量一览（只读展示，不执行清理）')}
-    <div class="cards">${KPI('LocalStorage 总量',(total/1024).toFixed(1)+'KB','c-teal','💾')+KPI('业务记录',db().records.length,'c-blue','📝')+KPI('操作历史',(db().opLog||[]).length,'c-orange','🧾')+KPI('回收站',(db().recycleBin||[]).length,'c-purple','🗑')}</div>
+    <div class="cards">${KPI('LocalStorage 总量',(total/1024).toFixed(1)+'KB','c-teal',I.hardDrive)+KPI('业务记录',db().records.length,'c-blue',I.note)+KPI('操作历史',(db().opLog||[]).length,'c-orange',I.clipboard)+KPI('回收站',(db().recycleBin||[]).length,'c-purple',I.trash)}</div>
     ${total/1024>3800?`<div class="card"><div class="notice danger">⚠️ 本地存储接近浏览器上限（约 5MB）。建议先到「数据备份」导出完整备份，再精简操作历史或清理已导出的附件。</div></div>`:''}
     <div class="card"><h3 class="sectiontitle">存储键明细</h3>${rows}</div>
     <div class="toolbar"><button class="primary" data-nav="v21backup">完整备份（含附件）</button><button data-action="v22-checkidb">检查附件库 IndexedDB</button><button data-action="v22-trim-ops">精简操作历史</button></div>
@@ -257,7 +258,7 @@ AIRM('v22-ai-daily','AI日报生成',3,['基于当日真实素材生成三段式
     return `${C().head('数据备份策略','备份提醒与最近备份时间')}
     <div class="card"><div class="field"><label>提醒周期（天）</label><input id="bk-remind" type="number" min="1" max="60" value="${b.remind}"></div>
     <div class="toolbar"><button class="primary" data-action="v22-bk-save">保存策略</button></div></div>
-    <div class="card"><h3 class="sectiontitle">🕘 最近一次备份</h3><p>${last?esc(last):'<span class="muted">尚未在本机导出过备份</span>'}</p>
+    <div class="card"><h3 class="sectiontitle">${I.clock||''} 最近一次备份</h3><p>${last?esc(last):'<span class="muted">尚未在本机导出过备份</span>'}</p>
     ${last&&((Date.now()-new Date(last).getTime())/864e5>b.remind)?badge('已超过提醒周期，请尽快备份','warn'):badge('备份节奏正常','public')}</div>
     <div class="toolbar"><button class="primary" data-nav="v21backup">立即完整备份</button></div>`;
   });

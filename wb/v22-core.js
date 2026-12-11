@@ -8,6 +8,7 @@
  * ============================================================ */
 (()=>{
   const C=()=>window.PMC_CORE,N=()=>window.PMCV22;
+  const I=window.PMCICONS||{};
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const clone=x=>JSON.parse(JSON.stringify(x));
   const db=()=>C().db();
@@ -126,17 +127,17 @@
   RP('v21backup','数据中心 · 备份','完整备份与数据检查',()=>{
     return `${head('完整备份与数据检查','业务数据 + 附件本体一并导出；导入前强制格式校验')}
     <div class="grid2">
-    <div class="card"><h3 class="sectiontitle">⬇️ 导出</h3>
+    <div class="card"><h3 class="sectiontitle">${I.download||''} 导出</h3>
     <p class="muted">完整备份包含业务数据库、快照、关联、附件元数据与附件本体（Base64）。文件可能较大，请保存到其他设备或云盘。</p>
     <div class="toolbar"><button class="primary" data-action="v21-full-backup">导出完整备份</button>
     <button data-action="v22-export-json">仅导出业务数据(JSON)</button></div></div>
-    <div class="card"><h3 class="sectiontitle">⬆️ 导入（带校验）</h3>
+    <div class="card"><h3 class="sectiontitle">${I.upload||''} 导入（带校验）</h3>
     <p class="muted">导入前校验文件格式、识别未知字段并提示覆盖风险；异构系统的备份会被拒绝。</p>
     <div class="toolbar"><button class="primary" data-action="v21-full-restore">导入完整/业务备份</button></div></div>
-    <div class="card"><h3 class="sectiontitle">🔍 一致性检查</h3>
+    <div class="card"><h3 class="sectiontitle">${I.search||''} 一致性检查</h3>
     <p class="muted">检查数组完整性、重复ID、关联孤儿与附件本体缺失；只报告，不自动修改。</p>
     <div class="toolbar"><button class="primary" data-action="v21-check">运行检查</button></div></div>
-    <div class="card"><h3 class="sectiontitle">🕘 建议备份节奏</h3><ul>
+    <div class="card"><h3 class="sectiontitle">${I.clock||''} 建议备份节奏</h3><ul>
     <li>重要工作记录完成后 / 项目节点闭环时</li><li>成果卡公开前</li><li>每周至少一次</li></ul></div></div>`;
   });
   RP('history','系统设置 · 历史快照','版本历史与恢复',()=>{

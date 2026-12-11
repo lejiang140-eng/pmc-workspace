@@ -18,7 +18,10 @@ window.PMCV22=(()=>{
     palette:T('<circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="8" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="10.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1.1" fill="currentColor" stroke="none"/>'),
     download:T('<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>'),
     help:T('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-.9 1-.9 1.8"/><circle cx="12" cy="16.5" r=".5" fill="currentColor" stroke="none"/>'),
-    info:T('<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".5" fill="currentColor" stroke="none"/>')
+    info:T('<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".5" fill="currentColor" stroke="none"/>'),
+    clock:T('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+    star:T('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17.8 6.6 20l1-6.1L3.2 9.5l6.1-.9z"/>'),
+    chart:T('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>')
   };
   const MIC={
     home:M('<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/>'),
@@ -104,10 +107,10 @@ window.PMCV22=(()=>{
       </div>
     </header>
     <div class="v22-globalbar" id="v22GlobalBar">
-      <span class="gb-label">✨ <b>AI智能工作指令</b></span>
+      <span class="gb-label">${TIC.sparkles} <b>AI智能工作指令</b></span>
       <input id="v22GlobalInput" placeholder="直接告诉系统你想做什么，例如：记录今天的新品进度、修改昨天的工作记录、生成本周周报……">
       <button class="primary" id="v22GlobalSend">发送 ↵</button>
-      <button id="v22GlobalHistory" title="历史指令">🕘</button>
+      <button id="v22GlobalHistory" title="历史指令">${TIC.clock}</button>
     </div>
     <div class="v22-body">
       <aside class="v22-sidebar" id="v22Sidebar">
@@ -148,15 +151,15 @@ window.PMCV22=(()=>{
   }
   function favHTML(){
     if(!ui.fav.length)return '';
-    return `<div class="v22-favbox"><div class="favtitle">⭐ 常用收藏</div>${ui.fav.map(id=>{
+    return `<div class="v22-favbox"><div class="favtitle">${TIC.star} 常用收藏</div>${ui.fav.map(id=>{
       const r=routeOf(id);if(!r)return '';const a=C().page===id?'active':'';
       return `<div class="navitem fav ${a}" data-nav="${id}"><span class="ni-t">${esc(r.it.t)}</span></div>`}).join('')}</div>`;
   }
   function drawerHTML(){
     const db=C().db();
     const rec=ui.recents.slice(0,8).map(id=>`<div class="navitem" data-nav="${id}"><span class="ni-t">${esc(labelOf(id))}</span></div>`).join('')||'<div class="muted">暂无访问记录</div>';
-    return `<div class="dbox"><h3>🕒 最近访问</h3>${rec}</div>
-    <div class="dbox"><h3>📈 数据概览</h3><div class="dgrid">
+    return `<div class="dbox"><h3>${TIC.clock} 最近访问</h3>${rec}</div>
+    <div class="dbox"><h3>${TIC.chart} 数据概览</h3><div class="dgrid">
       <div class="dcell"><b>${db.records.length}</b><span>工作记录</span></div><div class="dcell"><b>${db.projects.length}</b><span>项目</span></div>
       <div class="dcell"><b>${db.attachments.length}</b><span>附件</span></div><div class="dcell"><b>${db.achievementCards.length}</b><span>成果卡</span></div>
       <div class="dcell"><b>${db.vocab.length}</b><span>词汇</span></div><div class="dcell"><b>${db.applications.length}</b><span>投递</span></div></div></div>

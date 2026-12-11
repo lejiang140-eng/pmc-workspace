@@ -70,7 +70,10 @@ body.sbcollapsed .navitem{justify-content:center}
 .v22-navsearch input{width:100%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#fff;padding:8px 10px;border-radius:9px;font-size:12px;outline:none;margin-bottom:10px}
 .v22-navsearch input::placeholder{color:rgba(255,255,255,.5)}
 .v22-favbox{margin-bottom:8px;padding:8px;background:rgba(255,255,255,.05);border-radius:10px}
-.v22-favbox .favtitle{font-size:11px;color:rgba(255,255,255,.55);margin-bottom:4px}
+.v22-favbox .favtitle{font-size:11px;color:rgba(255,255,255,.55);margin-bottom:4px;display:inline-flex;align-items:center;gap:5px}
+.v22-favbox .favtitle svg{width:13px;height:13px}
+.v22-drawer .dbox h3{display:inline-flex;align-items:center;gap:6px}
+.v22-drawer .dbox h3 svg{width:15px;height:15px}
 .navgroup{margin-bottom:4px}
 .navgroup-head{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:9px;cursor:pointer;font-size:13px;font-weight:600;color:#fff;user-select:none}
 .navgroup-head:hover{background:rgba(255,255,255,.08)}
@@ -115,7 +118,8 @@ body.sbcollapsed .navitem{justify-content:center}
 .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
 .kpi{padding:15px 16px;border-left:4px solid var(--kc,var(--primary));margin:0}
 .kpi .num{font-size:26px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums}
-.kpi .label{font-size:12.5px;color:var(--muted)}
+.kpi .label{font-size:12.5px;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
+.kpi .label svg{flex:0 0 auto;width:15px;height:15px}
 .kpi.c-blue{--kc:var(--primary)}.kpi.c-purple{--kc:var(--accent-2)}.kpi.c-green{--kc:var(--ok)}
 .kpi.c-orange{--kc:var(--warn)}.kpi.c-red{--kc:var(--bad)}.kpi.c-teal{--kc:var(--info)}
 .grid2{display:grid;grid-template-columns:1.3fr 1fr;gap:14px}
@@ -190,7 +194,8 @@ tbody tr:hover td{background:var(--primary-soft)}
 
 /* ============ 阶段2：全局指令条 / 素材 / 联动清单 / 日报周报 ============ */
 .v22-globalbar{display:flex;align-items:center;gap:10px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--border);position:relative;z-index:20;box-shadow:0 2px 8px rgba(15,23,42,.03)}
-.v22-globalbar .gb-label{font-size:13px;color:var(--accent-2);white-space:nowrap}
+.v22-globalbar .gb-label{font-size:13px;color:var(--accent-2);white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.v22-globalbar .gb-label svg{width:15px;height:15px}
 .v22-globalbar input{flex:1;min-width:120px;border:1px solid var(--border);border-radius:10px;padding:9px 12px;background:var(--bg);color:var(--text);outline:none;font-size:13px}
 .v22-globalbar input:focus{border-color:var(--accent-2);box-shadow:0 0 0 3px var(--primary-soft)}
 .badge.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
@@ -262,7 +267,8 @@ body.nl-open .nl-mask{opacity:1;pointer-events:auto}
 .nl-card b{color:var(--text)}
 .nl-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .nl-welcome{text-align:center;padding:10px 4px}
-.nl-wicon{font-size:30px}
+.nl-wicon{font-size:30px;display:inline-flex;align-items:center}
+.nl-wicon svg{width:26px;height:26px}
 .nl-welcome b{display:block;margin:6px 0;font-size:16px}
 .nl-welcome p{font-size:12.5px;color:var(--muted);line-height:1.7;margin:6px 0}
 .nl-hints{display:flex;flex-direction:column;gap:6px;margin:12px 0}
@@ -335,7 +341,8 @@ button.shake{animation:nlshake .4s}
 .aichat{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:14px;align-items:start}
 .chatmain{display:flex;flex-direction:column;min-height:420px}
 .chatlog{flex:1;max-height:46vh;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:4px 2px 10px}
-.chatmeta{font-size:11px;color:var(--muted);margin-bottom:4px}
+.chatmeta{font-size:11px;color:var(--muted);margin-bottom:4px;display:inline-flex;align-items:center;gap:5px}
+.chatmeta svg{width:13px;height:13px}
 .chattext{font-size:13px;line-height:1.7}
 .chatctxbar{margin:6px 0}
 .chatctxbar summary{cursor:pointer;font-size:12.5px;color:var(--accent-2);padding:6px 0}
@@ -441,7 +448,9 @@ button.shake{animation:nlshake .4s}
 .tl-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .tl-ops{margin-left:auto}
 .tl-meta{margin:6px 0;font-size:12.5px;color:var(--muted)}
+.tl-meta svg{width:13px;height:13px;vertical-align:-2px}
 .tl-line{margin:5px 0;font-size:13px;line-height:1.6}
+.tl-line svg{width:14px;height:14px;vertical-align:-2px}
 .tl-learn{color:var(--info)}
 .tl-issue{color:var(--bad)}
 @media(max-width:600px){

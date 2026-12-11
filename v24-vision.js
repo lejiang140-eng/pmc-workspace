@@ -7,6 +7,7 @@
  */
 (function () {
   const KEY = 'pmc_v24_vision';
+  const I = window.PMCICONS || {};
   const DEFAULTS = {
     enabled: false,
     proxy: '',
@@ -242,7 +243,7 @@
     const h = window.__visionHealth || null;
     const dot = !c.enabled ? '⚪ 已关闭' : (!h ? '⚪ 未检测' : (h.ok ? '🟢 代理正常' : '🔴 代理未连上'));
     return `<div class="card" id="${CARD_ID}">
-      <h3 class="sectiontitle">🖼 图片识别（视觉模型）</h3>
+      <h3 class="sectiontitle">${I.image||''} 图片识别（视觉模型）</h3>
       <div class="notice ${c.enabled ? '' : 'warn'}">
         公开版<b>默认关闭</b>图片识别：图片只保存在你自己的浏览器里，不发送给任何人。
         <br>如果你想开启，需要<b>你自己</b>部署一个接收图片的代理（地址填在下面②），由它持有模型 Key；本站不提供、不代付。
