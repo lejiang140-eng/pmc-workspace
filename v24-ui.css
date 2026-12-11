@@ -41,6 +41,11 @@ body.sbcollapsed .v22-body{grid-template-columns:var(--side-w-collapsed) minmax(
 .tbtn:hover{border-color:var(--primary)!important;color:var(--primary)!important;transform:translateY(-1px)}
 .tbtn.ai{background:var(--ai-weak)!important;border-color:transparent!important;color:var(--ai)!important;font-weight:600}
 .tbtn.on{background:var(--primary-weak)!important;border-color:transparent!important;color:var(--primary)!important}
+/* 低频系统工具：视觉弱化但保持可达，不删除入口 */
+.tbtn.sys{color:var(--muted)!important;border-color:var(--line-soft,var(--line))!important;background:transparent!important;box-shadow:none!important;font-weight:500}
+.tbtn.sys:hover{color:var(--primary)!important;border-color:var(--primary)!important}
+.v22-topactions{display:flex;align-items:center;gap:8px}
+.v22-topactions .tbtn.sys{margin-left:2px}
 
 /* ---------------- 侧栏（浅色） ---------------- */
 .v22-sidebar{background:#fbfcfe!important;border-right:1px solid var(--line)!important;
@@ -176,6 +181,20 @@ label{color:var(--muted);font-size:12px}
 .tagx.blue{background:var(--primary-weak);color:var(--primary)}
 .v24-group-label{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.3px;margin:12px 0 4px}
 .v24-group-label:first-of-type{margin-top:0}
+.v24-group-label.v24-group-study{opacity:.85}
+.v24-todo-study{opacity:.85}
+.v24-todo-study .tx{font-size:13px}
+/* 空态引导按钮：跳既有真实页面，不虚构数据 */
+.kpi-guide{margin-top:10px;display:inline-flex;align-items:center;gap:6px;border:1px dashed var(--primary-weak);background:var(--primary-weak-2);color:var(--primary);
+  border-radius:9px;padding:6px 11px;font:600 12px/1 inherit;cursor:pointer;transition:background .15s,border-color .15s}
+.kpi-guide:hover{background:var(--primary-weak);border-color:var(--primary)}
+.kpi-guide svg{width:14px;height:14px}
+/* 手机端四列紧凑快捷区（桌面隐藏） */
+.v24-quick-mobile{display:none}
+/* 本地日报 / 周报（纯规则）入口组 */
+.v24-quick-local{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.v24-quick-local .small{flex:1 1 auto;justify-content:center}
+.v24-quick-local svg{width:15px;height:15px}
 .v24-quick-tip{margin-top:12px;font-size:11.5px;color:var(--muted);background:var(--bg-soft);border-radius:var(--r-md);padding:10px 12px}
 .v24-quick-report{margin-top:10px;width:100%;display:inline-flex;align-items:center;justify-content:center;gap:7px}
 .v24-quick-report svg{width:17px;height:17px}
@@ -267,15 +286,22 @@ label{color:var(--muted);font-size:12px}
 }
 @media(max-width:560px){
   .v22-topbar{padding:0 12px!important;gap:6px}
+  /* 手机顶栏仅保留：菜单(更多) / 品牌 / AI 轻量入口；其余低频按钮收纳进侧栏与设置（不删除） */
+  .v22-topactions .tbtn:not(.ai){display:none!important}
+  .v24-theme{display:none!important}
+  .v22-topactions .tbtn.ai{padding:0 10px!important}
   /* 手机端品牌保留短名，不留一块空位 */
-  .v22-brand .bt{display:inline-block;font-size:0!important;letter-spacing:0}
-  .v22-brand .bt::after{content:"PMC 工作台";font-size:13px;font-weight:600;color:var(--text-strong)}
+  .v22-brand .btext .bt{display:inline-block;font-size:0!important;letter-spacing:0}
+  .v22-brand .btext .bt::after{content:"PMC 工作台";font-size:13px;font-weight:600;color:var(--text-strong)}
   .v22-search{display:none}
   .v24-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .v24-kpi .v{font-size:22px}
   .pmc-composer{padding:12px;border-radius:var(--r-lg)}
   .pmc-composer textarea.cc-input{min-height:132px;max-height:50vh;font-size:14px}
   .pmc-composer .cc-ctx{max-width:100%;margin-left:0;order:9}
+  /* 手机收起态：AI 入口收成轻量单行，隐藏提示语与上下文胶囊；展开后照常显示 */
+  body:not(.composer-open) .pmc-composer .cc-hint,
+  body:not(.composer-open) .pmc-composer .cc-ctx{display:none}
   .pmc-composer .cc-send{padding:9px 14px}
   /* 工具栏在窄屏收成图标，避免“发送”被挤到第二行 */
   .pmc-composer .cc-tool{padding:7px 10px}
@@ -283,6 +309,17 @@ label{color:var(--muted);font-size:12px}
   .pmc-composer .cc-count{display:none}
   .pmc-composer .cc-bar{gap:5px;flex-wrap:nowrap}
   .v24-card{padding:14px}
+  /* 品牌副标题 / 版本号手机隐藏，避免拥挤 */
+  .v22-brand .brand-sub,.v22-brand .ver{display:none}
+  /* 四列紧凑快捷区（复用既有真实动作） */
+  .v24-quick-mobile{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:2px 0 14px}
+  .v24-quick-mobile button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font:600 12px/1 inherit;cursor:pointer}
+  .v24-quick-mobile button:active{background:var(--primary-weak-2)}
+  .v24-quick-mobile .qi{display:inline-flex;align-items:center;justify-content:center;color:var(--muted)}
+  .v24-quick-mobile .qi svg{width:19px;height:19px}
+  /* 手机单列堆叠：项目进度先于近期动态 */
+  .v24-card-proj{order:1}
+  .v24-card-recent{order:2}
 }
 @media(prefers-reduced-motion:reduce){
   *{animation:none!important;transition:none!important}
@@ -379,6 +416,12 @@ td{padding:12px 13px!important;border-bottom:1px solid #eef1f5!important}
 .navitem:hover{background:var(--bg-soft)!important;color:var(--text)!important}
 .navitem.active,.navitem.on{background:var(--primary-weak)!important;color:var(--primary)!important;font-weight:500;box-shadow:inset 2px 0 0 var(--primary)!important}
 .navitem.active:hover{color:var(--primary)!important}
+/* 折叠态（body.sbcollapsed）：侧栏同步收窄为 64px 图标条，元素宽度不再溢出 grid 列压到主内容；
+   父级/子级图标居中，隐藏箭头与计数，文字仍由 style.css 的 sbcollapsed 规则隐藏 */
+body.sbcollapsed .v22-sidebar{width:var(--side-w-collapsed)!important;padding:12px 0!important}
+body.sbcollapsed .navgroup-head{justify-content:center;gap:0;padding:10px 0!important}
+body.sbcollapsed .navgroup-head .chev,body.sbcollapsed .navgroup-head .gcount{display:none!important}
+body.sbcollapsed .navitem{justify-content:center;padding:8px 0!important}
 .v22-side-note{margin:12px 4px;padding:12px 14px;border-radius:11px;background:#f1f6ff;color:#4d6389;font-size:12px;line-height:1.6}
 
 /* ---- 线性图标与标题/按钮对齐（通用，不改布局） ---- */

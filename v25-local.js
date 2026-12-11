@@ -437,6 +437,12 @@
     SCHEMA: SCHEMA, IDB_NAME: IDB_NAME
   };
 
+  /* 首页/抽屉内「本地日报 / 周报」按钮（纯规则、不联网，复用既有 localDraft） */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-v25local]');
+    if (b) localDraft(b.dataset.v25local);
+  });
+
   window.addEventListener('pagehide', function () { try { flush(); } catch (e) {} });
   boot();
 })();

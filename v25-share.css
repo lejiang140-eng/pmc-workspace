@@ -71,6 +71,14 @@ body.v25-aibar #main{padding-bottom:44px}
   .v25-ai-acts button{padding:3px 8px;font-size:11.5px}
 }
 
+/* 手机端：取消常驻 AI 状态栏与左下数据悬浮球，入口收敛到侧栏「数据备份」与 AI 轻量按钮；功能不删除 */
+@media (max-width:900px){
+  #v25AiBar{display:none!important}
+  #v25Fab{display:none!important}
+  #v25Panel{display:none!important}
+  body.v25-aibar #main{padding-bottom:90px}
+}
+
 /* 修复：窄屏单列网格被长内容撑宽（导致横向滚动） */
 @media (max-width:1024px){
   #main .grid2{grid-template-columns:minmax(0,1fr)!important}

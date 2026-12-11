@@ -23,7 +23,9 @@
     change:S('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
     alert:S('<path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.01"/>'),
     attach:S('<path d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 1 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>'),
-    sparkles:S('<path d="M12 3l1.7 4.6L18.3 9l-4.6 1.7L12 15.3 10.3 10.7 5.7 9l4.6-1.4L12 3z"/>')
+    sparkles:S('<path d="M12 3l1.7 4.6L18.3 9l-4.6 1.7L12 15.3 10.3 10.7 5.7 9l4.6-1.4L12 3z"/>'),
+    file:S('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>'),
+    calendar:S('<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 9h18"/>')
   };
   const ymd=d=>{const z=d||new Date();return z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0')};
   const addD=(b,n)=>{const d=new Date(b+'T00:00:00');d.setDate(d.getDate()+n);return ymd(d)};
@@ -106,23 +108,24 @@
       closedMs,allMs,recentFeed,streak,byDay,upcome,riskN,projProgress};
   }
 
-  const kpi=(tone,ico,label,val,unit,desc,nav)=>`<div class="v24-kpi" data-tone="${tone}" ${nav?`data-nav="${nav}"`:''} style="cursor:pointer">
+  const kpi=(tone,ico,label,val,unit,desc,nav,guide)=>`<div class="v24-kpi" data-tone="${tone}" ${nav?`data-nav="${nav}"`:''} style="cursor:pointer">
     <div class="k"><i>${IC[ico]||''}</i>${esc(label)}</div>
     <div class="v">${val}<small>${unit}</small></div>
-    <div class="d">${desc}</div></div>`;
+    <div class="d">${desc}</div>
+    ${guide&&!Number(val)?`<button class="kpi-guide" type="button" data-nav="${guide.nav}">${esc(guide.text)}</button>`:''}</div>`;
 
-  /* ① 今日待办 */
+  /* ① 今日待办：工作项（节点）与个人学习提醒分组，工作优先 */
   function focusRows(s){
-    const rows=[];
-    s.overdue.slice(0,3).forEach(x=>rows.push({tag:'danger',t:'逾期',title:x.title||x.model||'未命名节点',
+    const work=[],study=[];
+    s.overdue.slice(0,3).forEach(x=>work.push({tag:'danger',t:'逾期',title:x.title||x.model||'未命名节点',
       meta:[x.projectName,x.due?'应完成 '+fmt(x.due):''].filter(Boolean),act:`data-action="close-milestone" data-id="${esc(x.id)}"`,btn:'闭环'}));
-    s.dueSoon.slice(0,2).forEach(x=>rows.push({tag:'warn',t:'将到期',title:x.title||x.model||'未命名节点',
+    s.dueSoon.slice(0,2).forEach(x=>work.push({tag:'warn',t:'将到期',title:x.title||x.model||'未命名节点',
       meta:[x.projectName,x.due?'截止 '+fmt(x.due):''].filter(Boolean),act:`data-action="close-milestone" data-id="${esc(x.id)}"`,btn:'闭环'}));
-    s.duePlans.slice(0,2).forEach(x=>rows.push({tag:'warn',t:'计划',title:x.name||'学习计划',
+    s.duePlans.slice(0,2).forEach(x=>study.push({tag:'warn',t:'计划',title:x.name||'学习计划',
       meta:['学习计划',x.due?'到期 '+fmt(x.due):''].filter(Boolean),act:`data-action="plan-done" data-id="${esc(x.id)}"`,btn:'完成'}));
-    if(s.dueVocab.length)rows.push({tag:'ok',t:'英语',title:`英语词汇复习 ${s.dueVocab.length} 个到期`,
+    if(s.dueVocab.length)study.push({tag:'ok',t:'英语',title:`英语词汇复习 ${s.dueVocab.length} 个到期`,
       meta:['闪卡 / 听写 / 跟读 任选'],nav:'v22-flash',btn:'开始'});
-    return rows.slice(0,6);
+    return {work:work.slice(0,4),study:study.slice(0,3)};
   }
 
   /* ② 项目风险面板 */
@@ -207,7 +210,7 @@
 
   function render(){
     const s=data(),d=s.d,t=s.t;
-    const rows=focusRows(s);
+    const {work:rows, study:studyRows}=focusRows(s);
     const risk=riskRows(s);
     const due=dueRows(s);
     const maxBar=Math.max(1,...s.byDay);
@@ -232,16 +235,24 @@
       <!-- 第二层：统计卡片（口径不变：本周记录仍为本周累计） -->
       <div class="v24-kpis">
         ${kpi('blue','todo','今日待办',s.overdue.length+s.duePlans.length,' 项',`逾期 ${s.overdue.length} · 到期计划 ${s.duePlans.length}`,'v22-today-todo')}
-        ${kpi('violet','week','本周记录',s.weekR.length,' 条',`今日 ${s.todayR.length} 条 · 目标完成 ${pct}%`,'v22-week')}
-        ${kpi('green','projects','在办项目',s.activeP.length,' 个',`未闭环节点 ${s.openMs.length} 个`,'projects')}
-        ${kpi('amber','achv','待沉淀成果',s.pendingAchv.length,' 条',`已有成果卡 ${s.cards.length} 张`,'achievements')}
+        ${kpi('violet','week','本周记录',s.weekR.length,' 条',`今日 ${s.todayR.length} 条 · 目标完成 ${pct}%`,'v22-week',{nav:'records',text:'记录今天的工作'})}
+        ${kpi('green','projects','在办项目',s.activeP.length,' 个',`未闭环节点 ${s.openMs.length} 个`,'projects',{nav:'projects',text:'创建第一个新品项目'})}
+        ${kpi('amber','achv','待沉淀成果',s.pendingAchv.length,' 条',`已有成果卡 ${s.cards.length} 张`,'achievements',{nav:'achievements',text:'从工作记录提炼成果'})}
+      </div>
+
+      <!-- 手机端四列紧凑快捷区（桌面隐藏；复用既有真实动作） -->
+      <div class="v24-quick-mobile">
+        <button data-action="new-record"><span class="qi">${IC.rec}</span><span>工作记录</span></button>
+        <button data-action="new-project"><span class="qi">${IC.folder}</span><span>新建项目</span></button>
+        <button data-action="new-milestone"><span class="qi">${IC.node}</span><span>添加节点</span></button>
+        <button data-action="new-record"><span class="qi">${IC.alert}</span><span>异常登记</span></button>
       </div>
 
       <!-- 第三层：今日行动 + 快速入口 -->
       <div class="v24-grid">
         ${(show('todo')||show('risk'))?`<div class="v24-card">
           <div class="ch"><h3>今日行动</h3><button class="link" data-nav="v22-projalert">全部提醒 →</button></div>
-          ${show('todo')?`<div class="v24-group-label">待办与临近节点</div>
+          ${show('todo')?`<div class="v24-group-label">工作待办与临近节点</div>
           ${rows.length?rows.map(r=>`<div class="v24-todo">
             <span class="dot" ${r.act||`data-nav="${r.nav}"`} title="${r.btn}"></span>
             <div class="tx"><div>${esc(r.title)}</div><div class="meta">${r.meta.map(esc).join(' · ')}</div></div>
@@ -252,6 +263,13 @@
           ${risk.length?risk.map(r=>`<div class="v24-mini" ${r.nav?`data-nav="${r.nav}"`:''} style="cursor:pointer">
             <span class="tagx ${r.tag}">${r.t}</span><b>${esc(r.title)}</b><span class="muted">${r.meta.map(esc).join(' · ')}</span></div>`).join('')
           :`<div class="v24-empty">暂无缺料、逾期、停滞或缺口风险，节奏健康。</div>`}`:''}
+          ${studyRows.length?`<div class="v24-group-label v24-group-study">个人学习提醒（辅助）</div>
+          ${studyRows.map(r=>`<div class="v24-todo v24-todo-study">
+            <span class="dot" ${r.act||`data-nav="${r.nav}"`} title="${r.btn}"></span>
+            <div class="tx"><div>${esc(r.title)}</div><div class="meta">${r.meta.map(esc).join(' · ')}</div></div>
+            <span class="tagx ${r.tag}">${r.t}</span>
+            <button class="small" ${r.act||`data-nav="${r.nav}"`}>${r.btn}</button>
+          </div>`).join('')}`:''}
         </div>`:''}
 
         ${show('quick')?`<div class="v24-card">
@@ -265,20 +283,24 @@
             <button class="small" data-nav="attachments"><span class="qi">${IC.attach}</span><span>附件上传</span></button>
           </div>
           <button class="small v24-quick-report" data-v24ask="把这周的工作记录整理成周报，按成果/问题/小结三段">${IC.sparkles} 生成周报</button>
+          <div class="v24-quick-local">
+            <button class="small" data-v25local="daily">${IC.file} 本地日报</button>
+            <button class="small" data-v25local="weekly">${IC.calendar} 本地周报</button>
+          </div>
           <div class="v24-quick-tip">建议每天花 3 分钟记录：完成事项、异常问题、跟进动作和下一步计划。</div>
         </div>`:''}
       </div>
 
       <!-- 第四层：近期工作动态 + 项目进度 -->
       <div class="v24-grid">
-        ${show('recent')?`<div class="v24-card">
+        ${show('recent')?`<div class="v24-card v24-card-recent">
           <div class="ch"><h3>近期工作动态</h3><button class="link" data-nav="v22-week">全部记录 →</button></div>
           ${s.recentFeed.map(x=>`<div class="v24-mini"><span class="tagx">${esc(x.type)}</span><b>${esc((x.title||'').slice(0,24))}</b><span class="muted">${esc(x.meta||'')}${x.date?' · '+fmt(x.date):''}</span></div>`).join('')
           ||'<div class="v24-empty">还没有动态，从右侧快速入口开始第一条</div>'}
           <div class="v24-mini" style="border:none"><span class="tagx ok">闭环</span><b>记录 → 成果卡 → 简历</b><span class="muted">素材 ${d.records.filter(x=>x.done||x.learn||x.issue).length} · 附件 ${(d.attachments||[]).length}</span></div>
         </div>`:''}
 
-        <div class="v24-card">
+        <div class="v24-card v24-card-proj">
           <div class="ch"><h3>项目进度</h3><button class="link" data-nav="projects">项目管理 →</button></div>
           ${s.projProgress.map(projRow).join('')||`<div class="v24-empty">添加新品项目后，在这里查看项目概况、阶段与关键节点。</div>`}
         </div>

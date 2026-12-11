@@ -94,16 +94,16 @@ window.PMCV22=(()=>{
     return `<div class="v22-shell">
     <header class="v22-topbar">
       <button class="v22-icobtn" id="v22MenuBtn" title="菜单">${TIC.menu}</button>
-      <div class="v22-brand"><span class="logo">💎</span><span class="btext"><span class="bt">PMC工作台 · 免费公开版</span><small class="brand-sub">PERSONAL WORKSPACE · CHATGPT EDITION</small></span><span class="ver">V3.5.17</span></div>
+      <div class="v22-brand"><span class="logo">💎</span><span class="btext"><span class="bt">PMC工作台 · 免费公开版</span><small class="brand-sub">PERSONAL WORKSPACE · CHATGPT EDITION</small></span><span class="ver">V3.5.18</span></div>
       <div class="v22-search"><input id="v22Search" placeholder="搜索记录、项目、节点、词汇、面试…" value="${esc(C().searchTerm)}" autocomplete="off"><div id="v22SearchResults" class="v22-search-res"></div></div>
       <div class="v22-topactions">
         <button class="tbtn v22-cmdbtn" id="v22CmdBtn" title="全局命令面板（⌘K / Ctrl+K）">⌘ <span class="k">K</span></button>
         <button class="tbtn ai" id="v22AIBtn">${TIC.sparkles} AI指令</button>
         <button class="tbtn ${pub?'on':''}" id="v22ModeBtn">${pub?TIC.eye+' 简历视图':TIC.lock+' 自用系统'}</button>
         <button class="tbtn" id="v22ThemeBtn" title="外观与主题">${TIC.palette}</button>
-        <button class="tbtn" id="v22BackupBtn" title="数据备份">${TIC.download}</button>
-        <button class="tbtn" id="v22HelpBtn" title="帮助">${TIC.help}</button>
-        <button class="tbtn desktoponly" id="v22DrawerBtn" title="辅助信息">${TIC.info}</button>
+        <button class="tbtn sys" id="v22BackupBtn" title="数据备份">${TIC.download}</button>
+        <button class="tbtn sys" id="v22HelpBtn" title="帮助">${TIC.help}</button>
+        <button class="tbtn sys desktoponly" id="v22DrawerBtn" title="辅助信息">${TIC.info}</button>
       </div>
     </header>
     <div class="v22-globalbar" id="v22GlobalBar">
