@@ -69,8 +69,24 @@ function switchEng(t){$$('[data-etab]').forEach(x=>{x.classList.toggle('active',
 function modal(content){let m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="modalbox"><div class="modalhead"><h2 style="margin:0">${content.title||'录入'}</h2><button id="modalClose">✕</button></div>${content.html||content}</div>`;document.body.append(m);$('#modalClose').onclick=()=>m.remove();m.onclick=e=>{if(e.target===m)m.remove()};return m}
 function formHTML(fields,data={},saveLabel='保存'){let html=`<form id="form" class="formgrid">`;for(let f of fields){let val=data[f.key]??f.default??'';let cls=f.full?'field full':'field';html+=`<div class="${cls}"><label>${esc(f.label)}</label>`;if(f.type==='textarea')html+=`<textarea name="${f.key}" ${f.required?'required':''}>${esc(val)}</textarea>`;else if(f.type==='select')html+=`<select name="${f.key}">${f.options.map(o=>`<option ${val===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`;else if(f.type==='combobox')html+=`<input name="${f.key}" list="dl-${f.key}" value="${esc(val)}" ${f.placeholder?`placeholder="${esc(f.placeholder)}"`:''}><datalist id="dl-${f.key}">${f.options.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>`;else if(f.type==='checkbox')html+=`<input name="${f.key}" type="checkbox" ${val?'checked':''}>`;else html+=`<input name="${f.key}" type="${f.type||'text'}" value="${esc(val)}" ${f.required?'required':''} ${f.placeholder?`placeholder="${esc(f.placeholder)}"`:''}>`;html+='</div>'}html+=`<div class="field full"><button class="primary" type="submit">${saveLabel}</button></div></form>`;return html}
 function submitModal(title,fields,data,saveFn){let m=modal({title,html:formHTML(fields,data)});m.querySelector('#form').onsubmit=e=>{e.preventDefault();let fd=new FormData(e.target),v={};fields.forEach(f=>v[f.key]=f.type==='checkbox'?e.target.elements[f.key].checked:fd.get(f.key));saveFn(v);m.remove();render()}}
+/* 项目名称归一化：仅做无损规范化——去除首尾/内部空白与分隔标点、统一全半角、转小写；
+   不删除型号、数字、关键后缀等具有业务意义的字符。 */
 function recNormName(s){return String(s||'').replace(/[\s｜|·\-—_/\\,，。:：;；()（）\[\]【】]/g,'').toLowerCase()}
-function recSameProject(a,b){const x=recNormName(a),y=recNormName(b);if(!x||!y)return false;return x===y||x.includes(y)||y.includes(x)}
+/* 项目同属判定（只读派生，不加外键、不改数据结构）：
+   第一层：两侧都携带可靠 projectId 时，优先按 ID 精确相等；
+   第二层：无可靠 ID 时，仅允许项目全称归一化后完全相等；
+   第三层：短名称、子串包含、相似名称不建立确定性关联；
+   第四层：无法确定的关系保持未匹配，不擅自推断。
+   入参 a/b 可为项目名称字符串，或携带 project/projectId 的对象（兼容未来落库 ID）。 */
+function recSameProject(a,b){
+  const ao=a&&typeof a==='object'?a:null, bo=b&&typeof b==='object'?b:null;
+  const aId=ao&&ao.projectId, bId=bo&&bo.projectId;
+  if(aId&&bId)return String(aId)===String(bId);   // 两侧都有可靠 ID：ID 精确相等
+  if(aId||bId)return false;                        // 仅一侧有 ID：不凭名称推断
+  const x=recNormName(ao?ao.project:a), y=recNormName(bo?bo.project:b);
+  if(!x||!y)return false;
+  return x===y;                                    // 全称归一化全等，不做子串包含
+}
 function recProjectOptions(cur){
   const names=(db.projects||[]).map(p=>p.name).filter(Boolean);
   if(cur&&!names.some(n=>recNormName(n)===recNormName(cur)))names.unshift(cur);
@@ -333,7 +349,7 @@ function sourceRefBlock(ref){
   if(!b&&!m)html+='<div class="muted">原始来源已删除或不可用。</div>';
   html+='</div>';return html;
 }
-/* 同项目节点：按项目名只读派生（recSameProject 模糊匹配），不加外键 */
+/* 同项目节点：按项目名只读派生（recSameProject 精确匹配，不加外键） */
 function sameProjMilestones(rec){return (db.milestones||[]).filter(m=>recSameProject(rec.project,m.projectName))}
 /* 引用本记录的成果卡：sourceIds 精确匹配记录 id（只读派生，不回写记录） */
 function refAchvs(rid){return (db.achievementCards||[]).filter(c=>String(c.sourceIds||'').split(/[,，\s、]+/).includes(rid))}
