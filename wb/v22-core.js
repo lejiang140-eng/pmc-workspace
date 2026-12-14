@@ -265,9 +265,23 @@
       case 'v22-nav-collapseall':ui.closed=N().NAVTREE.map(g=>g.id);renderApp();toast('已收起全部菜单');return;
       case 'v22-nav-clearrecents':ui.recents=[];N().persistUI();renderApp();toast('最近访问已清空');return;
       case 'v22-nav-reset':ui.closed=[];ui.fav=[];ui.recents=[];ui.sbCollapsed=false;N().persistUI();renderApp();toast('导航已恢复默认');return;
-      /* ---- 首页布局 ---- */
+      /* ---- 首页布局（P1-1：开关 + 顺序，键与首页 LAYOUT_BLOCKS 一致） ---- */
       case 'v22-home-save':{const p={};document.querySelectorAll('[data-homeset]').forEach(el=>p[el.dataset.homeset]=el.checked?1:0);
+        const ord=[...document.querySelectorAll('[data-homeord]')].map(el=>el.dataset.homeord).filter(Boolean);
+        if(ord.length)p.order=ord;
         localStorage.setItem('pmc_v22_home',JSON.stringify(p));renderApp();toast('首页布局已保存');return}
+      case 'v22-home-move':{const raw=String(idv||''),bar=raw.lastIndexOf('|'),k=raw.slice(0,bar),dir=+(raw.slice(bar+1)||0);
+        if(!k||!dir)return;
+        const base=(window.PMC_HOME_ORDER||[]).slice();
+        const pref=(()=>{try{const v=JSON.parse(localStorage.getItem('pmc_v22_home')||'{}');return (v&&typeof v==='object')?v:{}}catch(e){return{}}})();
+        const ord=[];(Array.isArray(pref.order)?pref.order:[]).forEach(x=>{if(base.indexOf(x)>=0&&ord.indexOf(x)<0)ord.push(x)});
+        base.forEach(x=>{if(ord.indexOf(x)<0)ord.push(x)});
+        const i=ord.indexOf(k),j=i+dir;
+        if(i<0||j<0||j>=ord.length)return;
+        const tmp=ord[i];ord[i]=ord[j];ord[j]=tmp;
+        pref.order=ord;localStorage.setItem('pmc_v22_home',JSON.stringify(pref));
+        renderApp();toast(dir<0?'已上移':'已下移');return}
+      case 'v22-home-reset':{localStorage.removeItem('pmc_v22_home');renderApp();toast('首页布局已恢复默认');return}
       /* ---- 备份策略 ---- */
       case 'v22-bk-save':{const v=Math.max(1,Math.min(60,+($('#bk-remind')?.value||7)));
         localStorage.setItem('pmc_v22_backupcfg',JSON.stringify({remind:v}));toast('备份策略已保存');renderApp();return}

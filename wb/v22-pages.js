@@ -28,7 +28,17 @@
   const setSettings=(key,v)=>{try{localStorage.setItem(key,JSON.stringify(v))}catch{}};
 
   /* ==================== 01 工作台 ==================== */
-  const HOMEPREF=()=>settings('pmc_v22_home',{todo:1,today:1,week:1,projects:1,risk:1,achv:1,study:1,eng:1,recent:1,ai:1,quick:1,due:1});
+  /* 首页板块清单：键必须与 v24-home.js 的 LAYOUT_BLOCKS 完全一致（P1-1 起由单一清单驱动开关+排序） */
+  const HOME_BLOCKS=[['focus','今天先做（本地规则前 3 条）'],['todo','今日行动（待办 / 风险 / 学习）'],['quick','快速入口'],
+    ['overview','智能概览'],['proj','项目进度'],['recent','近期工作动态'],['due','即将到期（7 天）'],['achv','成果沉淀'],
+    ['study','学习计划'],['week','本周节奏与趋势'],['eng','英语成长'],['cal','工作日历']];
+  const HOME_KEYS=HOME_BLOCKS.map(x=>x[0]);
+  try{window.PMC_HOME_ORDER=HOME_KEYS.slice()}catch(e){}
+  const homePrefRaw=()=>{try{const v=JSON.parse(localStorage.getItem('pmc_v22_home')||'{}');return (v&&typeof v==='object')?v:{}}catch(e){return{}}};
+  const homeOrderNow=()=>{const p=homePrefRaw();const out=[];
+    (Array.isArray(p.order)?p.order:[]).forEach(k=>{if(HOME_KEYS.indexOf(k)>=0&&out.indexOf(k)<0)out.push(k)});
+    HOME_KEYS.forEach(k=>{if(out.indexOf(k)<0)out.push(k)});return out};
+  const HOMEPREF=()=>{const p=homePrefRaw();const o={};HOME_KEYS.forEach(k=>{o[k]=p[k]===undefined?1:(p[k]?1:0)});o.order=homeOrderNow();return o};
 
   R('v22-today-todo','工作台','今日待办',()=>{
     const d=db(),t=today();
@@ -230,11 +240,20 @@ AIRM('v22-ai-daily','AI日报生成',3,['基于当日真实素材生成三段式
     <p class="muted">菜单展开/收起、收藏、最近访问、上次页面均已自动记忆（本地存储）。</p></div>`;
   });
   R('v22-homelayout','系统设置','首页布局设置',()=>{
-    const pref=HOMEPREF();
-    const items=[['ai','AI智能输入框（第3阶段预览）'],['quick','快捷记录条'],['todo','今日待办'],['due','即将到期（7天）'],['today','今日工作记录'],['week','本周工作概览'],['projects','进行中项目'],['risk','项目风险提醒'],['achv','待整理成果'],['study','学习计划'],['eng','今日英语复习'],['recent','最近使用']];
-    return `${C().head('首页布局设置','控制工作台首页显示哪些卡片')}
-    <div class="card"><div class="formgrid">${items.map(([k,t])=>`<label class="checkboxline"><input type="checkbox" ${pref[k]?'checked':''} data-homeset="${k}"> ${t}</label>`).join('')}</div>
-    <div class="toolbar"><button class="primary" data-action="v22-home-save">保存布局</button></div></div>`;
+    const pref=HOMEPREF(),order=pref.order,label={};HOME_BLOCKS.forEach(([k,t])=>label[k]=t);
+    return `${C().head('首页布局设置','勾选要显示的板块，用 ↑↓ 调整先后顺序；保存后首页立即生效')}
+    <div class="card">
+      ${order.map((k,i)=>`<div data-homeord="${k}" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line)">
+        <div style="display:inline-flex;gap:6px;align-items:center">
+          <button class="small" data-action="v22-home-move" data-id="${k}|-1" ${i===0?'disabled':''} aria-label="上移">↑</button>
+          <button class="small" data-action="v22-home-move" data-id="${k}|1" ${i===order.length-1?'disabled':''} aria-label="下移">↓</button></div>
+        <div style="flex:1;min-width:110px">${label[k]}<div class="muted" style="font-size:12px">${k}</div></div>
+        <label style="display:inline-flex;align-items:center;gap:6px;min-height:40px;cursor:pointer">
+          <input type="checkbox" ${pref[k]?'checked':''} data-homeset="${k}"><span style="font-size:13px">显示</span></label>
+      </div>`).join('')}
+      <p class="muted" style="margin-top:10px">关掉的板块不渲染；首页 KPI 四卡与手机四宫格不受影响。新增板块默认显示，桌面上下两列按顺序流式排列，手机单列顺序排列。</p>
+      <div class="toolbar"><button class="primary" data-action="v22-home-save">保存布局</button><button data-action="v22-home-reset">恢复默认</button></div>
+    </div>`;
   });
   R('v22-storage','系统设置','数据存储设置',()=>{
     let total=0,rows='';for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),v=(localStorage.getItem(k)||'').length;total+=v;rows+=`<div class="rowitem"><b>${esc(k)}</b><span>${badge((v/1024).toFixed(1)+' KB')}</span></div>`}
