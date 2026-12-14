@@ -50,7 +50,9 @@
       const vault=await openIDB(),tx=vault.transaction('files','readonly'),req=tx.objectStore('files').getAll();
       req.onsuccess=async()=>{
         try{
-          const files=[];for(const f of req.result)files.push({id:f.id,name:f.name,type:f.type,size:f.size,data:await blob64(f.blob)});
+          const files=[];for(const f of req.result){
+            if(String(f.id||'').indexOf('SNAP:')===0)continue;   /* 快照附件本体不重复导出 */
+            files.push({id:f.id,name:f.name,type:f.type,size:f.size,data:await blob64(f.blob)})}
           plan.payload.files=files;
           plan.payload.filesCount=files.length;
           download(JSON.stringify(plan.payload),plan.fileName,'application/json');
@@ -110,7 +112,7 @@
       ${(plan.ai.legacyPrompts||plan.ai.prompts||plan.ai.chat)?`<div style="margin:8px 0"><b>AI 资产（默认不恢复）</b></div>
       ${ (plan.kind==='v3'?plan.ai.prompts:plan.ai.legacyPrompts)?`<label class="ctxitem"><input type="checkbox" data-imppr-all><span><em>提示词</em>自定义提示词 ${plan.kind==='v3'?plan.ai.prompts:plan.ai.legacyPrompts} 条（合并，不覆盖业务）</span></label>`:''}
       ${plan.ai.chat?`<label class="ctxitem"><input type="checkbox" data-impchat><span><em>对话</em>历史 AI 对话正文 ${plan.ai.chat} 条（可能含私密内容，默认不导入）</span></label>`:''}`:''}
-      <div class="notice warn">导入前会自动生成一条「导入前快照」，可在版本历史回退。附件恢复采用先暂存后提交：任一步失败，业务数据与附件均保持导入前状态。</div>
+      <div class="notice warn">导入前会自动生成「导入前快照」，并<b>完整暂存本机现有附件本体</b>（不是摘要/文件名），可在版本历史一键回退。若本地空间不足或快照写入校验不通过，会直接取消导入，业务数据与附件均不改变。</div>
       <div class="toolbar"><button class="primary" id="imp-ok">确认导入</button><button id="imp-cancel">取消</button></div>`;
     const m=C().modal({title:'导入备份（分类恢复）',html});
     m.querySelector('#imp-cancel').onclick=()=>m.remove();
@@ -129,15 +131,21 @@
       }catch(e){toast('导入失败，已保持原数据：'+e.message)}
     };
   }
-  /* 从「导入前快照」回退（业务数据；含附件时不回滚附件本体） */
-  function restoreImportSnapshot(idv){
-    const s=(db().snapshots||[]).find(x=>x.id===idv);
-    if(!s||!s.beforeFull||!s.beforeFull.db){toast('该快照没有可回退的完整内容');return}
-    if(!confirm('回退到「'+(s.date||'')+'」的导入前状态？当前业务数据会被替换（附件本体若未包含在快照内则保持现状）。'))return;
-    const restored={...C().fresh(),...clone(s.beforeFull.db)};
-    restored.snapshots=[clone(s),...(restored.snapshots||[])].slice(0,200); /* 保留该快照，便于再次回退 */
-    C().setDb(restored);
-    save();renderApp();toast('已回退到导入前快照');
+  /* 从「导入前快照」回退：业务数据 + 附件本体一起回退；校验不通过不执行任何写入 */
+  async function restoreImportSnapshot(idv){
+    const S=SVC();
+    if(!S){toast('智能服务层未加载，已取消回退');return}
+    const s=(db().snapshots||[]).find(x=>x&&x.id===idv);
+    if(!s){toast('找不到该快照（可能已被清理）');return}
+    const files=s.filesIncluded?` + 附件本体 ${s.fileCount||(s.beforeFull&&s.beforeFull.files||[]).length} 个`:'（该快照不含附件，附件不会改变）';
+    const ask=`回退到「${s.date||''}」的导入前状态？当前业务数据${files}会被替换；校验不通过会自动中止，不做任何写入。`;
+    if(!confirm(ask))return;
+    toast('正在校验快照完整性并回退…');
+    try{
+      const r=await S.backup.restoreBeforeSnapshot(idv);
+      toast(r.ok?r.message:('回退失败：'+r.message));
+      if(r.ok)renderApp();
+    }catch(e){toast('回退失败，当前数据未改变：'+e.message)}
   }
 
   /* ---------- 一致性检查 ---------- */
@@ -209,7 +217,7 @@
     <div class="card"><h3 class="sectiontitle">${I.upload||''} 导入（分类恢复 + 原子保护）</h3>
     <p class="muted">导入前展示文件内类别与条数；v3 备份按勾选类别恢复，未勾选类别逐集合保持原值；v2.2 旧备份兼容读取但不再无提示全量覆盖。</p>
     <div class="toolbar"><button class="primary" data-action="v21-full-restore">导入完整/业务/AI 资产备份</button></div>
-    <div class="notice warn">恢复前自动生成「导入前快照」；附件采用先暂存后提交，任一步失败业务数据与附件均保持导入前状态。</div></div>
+    <div class="notice warn">恢复前自动生成「导入前快照」：完整暂存现有附件本体（不是摘要），可一键完整回退；空间不足或校验失败会直接取消导入，不做破坏性写入。</div></div>
 
     <div class="card"><h3 class="sectiontitle">${I.search||''} 一致性检查</h3>
     <p class="muted">检查数组完整性、重复ID、关联孤儿与附件本体缺失；只报告，不自动修改。</p>
@@ -219,12 +227,16 @@
   });
   RP('history','系统设置 · 历史快照','版本历史与恢复',()=>{
     const d=db();
-    return `${head('版本历史与恢复','V2.2 起产生的快照含完整恢复数据（旧快照仅摘要）；导入前会自动留一条「全库」快照')}
-    <div class="card">${d.snapshots.slice(0,100).map((s,i)=>`<div class="rowitem">
+    return `${head('版本历史与恢复','导入前快照含完整附件本体（P0-1 起），校验通过才允许回退；旧快照仅保留摘要')}
+    <div class="card">${d.snapshots.slice(0,100).map((s,i)=>{
+      const canRoll=!!(s.beforeFull&&s.beforeFull.db)&&!s.bundleExpired;
+      const btnText=s.filesIncluded?'回退业务+附件':'回退导入前';
+      return `<div class="rowitem">
     <div><b>${esc(s.type)} · ${esc(s.action)}</b><div class="muted">${esc(s.date)} · ${esc(s.id||'无ID')} · ${esc(s.summary||'')}</div></div>
-    ${s.beforeFull&&s.beforeFull.db?`<button class="small" data-action="v22-import-restore" data-id="${esc(s.id)}">回退到导入前</button>`
-      :(s.after&&s.id?`<button class="small" data-action="v21-restore-snapshot" data-id="${i}">恢复此快照</button>`:badge('仅摘要','warn'))}</div>`).join('')||'<div class="empty">暂无历史快照</div>'}</div>
-    <p class="muted">提示：V2.2 之后的编辑（经成果卡等 v22 流程）会产生可恢复快照；V1 时代旧快照只保留摘要，用于追溯。「回退到导入前」只回退业务数据，附件本体若未包含在快照内则保持现状。</p>`;
+    ${canRoll?`<button class="small" data-action="v22-import-restore" data-id="${esc(s.id)}">${btnText}</button>`
+      :(s.bundleExpired?badge('附件快照已清理，不可回退','warn')
+      :(s.after&&s.id?`<button class="small" data-action="v21-restore-snapshot" data-id="${i}">恢复此快照</button>`:badge('仅摘要','warn')))}</div>`}).join('')||'<div class="empty">暂无历史快照</div>'}</div>
+    <p class="muted">提示：V2.2 之后的编辑（经成果卡等 v22 流程）会产生可恢复快照；V1 时代旧快照只保留摘要，用于追溯。「回退业务+附件」会同时恢复业务数据与附件本体；附件本体只保留最近 5 个快照，更早的快照仍可回退业务数据，但附件需用备份文件恢复。</p>`;
   });
 
   /* ============================================================
@@ -283,7 +295,8 @@
       case 'v22-import-restore':restoreImportSnapshot(idv);return;
       case 'v22-week-draft':{download(C().weekly(),'周报草稿_'+todayStr()+'.md','text/markdown');toast('周报草稿已导出');return}
       case 'v22-checkidb':{openIDB().then(v=>{const r=v.transaction('files','readonly').objectStore('files').getAll();
-        r.onsuccess=()=>toast('附件库 IndexedDB：'+r.result.length+' 个文件本体');r.onerror=()=>toast('读取附件库失败')}).catch(()=>toast('IndexedDB不可用'));return}
+        r.onsuccess=()=>{const all=r.result||[];const real=all.filter(x=>String(x.id||'').indexOf('SNAP:')!==0);
+          toast('附件库 IndexedDB：'+real.length+' 个业务文件本体（另含 '+(all.length-real.length)+' 个快照副本）')};r.onerror=()=>toast('读取附件库失败')}).catch(()=>toast('IndexedDB不可用'));return}
       /* ---- V2.1 移植功能 ---- */
       case 'v21-restore-snapshot':restoreSnapshot(idv);return;
       case 'v21-full-backup':fullBackup();return;

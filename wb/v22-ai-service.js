@@ -477,24 +477,134 @@
     return `<div class="notice ${warns.length?'warn':'info'}">识别为 <b>${esc(plan.kind)}</b> 备份（version ${esc(plan.version||'—')}）。${warns.map(w=>'<br>· '+esc(w)).join('')}</div>
       <div class="muted" style="margin:6px 0">文件内业务类别与条数：</div>${rows}`;
   }
+  /* 附件库：业务附件与「导入前快照附件」共用同一对象仓库，靠保留前缀区分（不改任何存储结构） */
+  const SNAP_PREFIX='SNAP:';
+  const SNAP_MAX_BYTES=80*1024*1024;   /* 单个快照附件本体总量上限：超过即判定“无法完整保存”，直接阻断导入 */
+  const SNAP_KEEP=5;                   /* 仅保留最近 5 个含附件快照的本体，更早的标记为过期（业务数据仍可回退） */
+  const isSnapRec=r=>!!r&&String(r.id||'').indexOf(SNAP_PREFIX)===0;
+  const snapFileId=(sid,fid)=>SNAP_PREFIX+sid+':'+fid;
+  function fmtSize(n){const b=Number(n)||0;
+    if(b<1024)return b+' B';
+    if(b<1048576)return (b/1024).toFixed(1)+' KB';
+    if(b<1073741824)return (b/1048576).toFixed(1)+' MB';
+    return (b/1073741824).toFixed(2)+' GB'}
   function idbOpen(){
     return new Promise((res,rej)=>{const r=indexedDB.open('PMC_ERP_V2_Vault',1);
       r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('files'))r.result.createObjectStore('files',{keyPath:'id'})};
       r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
   }
-  function idbAll(){
+  function idbAll(opt){
+    const withSnap=!!(opt&&opt.includeSnapshots);
     return idbOpen().then(v=>new Promise((res,rej)=>{
       const tx=v.transaction('files','readonly'),rq=tx.objectStore('files').getAll();
-      rq.onsuccess=()=>res(rq.result||[]);rq.onerror=()=>rej(rq.error||new Error('读取附件库失败'))}));
+      rq.onsuccess=()=>{const all=rq.result||[];res(withSnap?all:all.filter(r=>!isSnapRec(r)))};
+      rq.onerror=()=>rej(rq.error||new Error('读取附件库失败'))}));
   }
-  function idbReplace(records){
+  /* 整体替换附件：默认保留快照专用记录，否则回退/导入会把快照附件本体一并清掉 */
+  function idbReplace(records,opt){
+    const keepSnap=!(opt&&opt.preserveSnapshots===false);
     return idbOpen().then(v=>new Promise((res,rej)=>{
       const tx=v.transaction('files','readwrite'),st=tx.objectStore('files');
-      st.clear();
-      (records||[]).forEach(r=>st.put(r));
+      const putAll=()=>{(records||[]).forEach(r=>st.put(r))};
+      if(!keepSnap){st.clear();putAll()}
+      else{
+        const keys=st.getAllKeys();
+        keys.onsuccess=()=>{(keys.result||[]).forEach(k=>{if(String(k).indexOf(SNAP_PREFIX)!==0)st.delete(k)});putAll()};
+        keys.onerror=()=>rej(keys.error||new Error('读取附件键失败'));
+      }
       tx.oncomplete=()=>res(true);
       tx.onerror=()=>rej(tx.error||new Error('写入附件库失败'));
       tx.onabort=()=>rej(tx.error||new Error('写入附件库被中止'))}));
+  }
+  /* 写入快照附件本体并回读校验；任一处不符即视为“快照不完整” */
+  async function blobHash(blob){
+    try{
+      const buf=await blob.arrayBuffer();
+      if(!(window.crypto&&crypto.subtle))return '';
+      const dg=await crypto.subtle.digest('SHA-256',buf);
+      return Array.from(new Uint8Array(dg)).map(b=>b.toString(16).padStart(2,'0')).join('');
+    }catch(e){return ''}
+  }
+  async function writeBundle(snapId,files){
+    const recs=await Promise.all((files||[]).map(async f=>({id:snapFileId(snapId,f.id),name:String(f.name||''),type:String(f.type||''),
+      size:Number(f.size||(f.blob&&f.blob.size)||0),blob:f.blob,snapOf:snapId,sha256:await blobHash(f.blob)})));
+    if(!recs.length)return [];
+    await idbOpen().then(v=>new Promise((res,rej)=>{
+      const tx=v.transaction('files','readwrite'),st=tx.objectStore('files');
+      recs.forEach(r=>st.put(r));
+      tx.oncomplete=()=>res(true);
+      tx.onerror=()=>rej(tx.error||new Error('写入快照附件失败'));
+      tx.onabort=()=>rej(tx.error||new Error('写入快照附件被中止'))}));
+    const back=await idbAll({includeSnapshots:true});
+    const got=back.filter(r=>String(r.id).indexOf(SNAP_PREFIX+snapId+':')===0);
+    if(got.length!==recs.length)throw new Error('快照附件写入后校验失败（数量不符）');
+    for(const r of recs){
+      const hit=got.find(x=>x.id===r.id);
+      if(!hit||!hit.blob||Number(hit.size)!==Number(r.size))throw new Error('快照附件写入后校验失败（缺失或大小不符）');
+    }
+    return recs.map(r=>({id:r.id.slice((SNAP_PREFIX+snapId+':').length),name:r.name,type:r.type,size:r.size,sha256:r.sha256}));
+  }
+  async function deleteBundle(snapId){
+    return idbOpen().then(v=>new Promise((res,rej)=>{
+      const tx=v.transaction('files','readwrite'),st=tx.objectStore('files');
+      const keys=st.getAllKeys();
+      keys.onsuccess=()=>{(keys.result||[]).forEach(k=>{if(String(k).indexOf(SNAP_PREFIX+snapId+':')===0)st.delete(k)})};
+      keys.onerror=()=>rej(keys.error||new Error('读取附件键失败'));
+      tx.oncomplete=()=>res(true);
+      tx.onerror=()=>rej(tx.error||new Error('清理快照附件失败'))}));
+  }
+  async function pruneBundles(keepId){
+    const list=(db().snapshots||[]).filter(Boolean);
+    const older=list.filter(x=>x.filesIncluded&&!x.bundleExpired&&x.id!==keepId);
+    const keep=older.slice(0,Math.max(0,SNAP_KEEP-1)).map(x=>x.id);
+    const drop=older.filter(x=>!keep.includes(x.id)).map(x=>x.id);
+    /* 顺手清理无归属的旧快照副本（例如快照条目被旧备份覆盖后残留），避免越攒越多 */
+    const known=new Set(list.map(x=>x.id));known.add(keepId);
+    let orphans=[];
+    try{
+      const all=await idbAll({includeSnapshots:true});
+      const ids=new Set();
+      all.forEach(r=>{const k=String(r.id||'');if(k.indexOf(SNAP_PREFIX)!==0)return;
+        const rest=k.slice(SNAP_PREFIX.length),i=rest.indexOf(':');if(i>0)ids.add(rest.slice(0,i))});
+      orphans=[...ids].filter(sid=>!known.has(sid)&&!drop.includes(sid));
+    }catch(e){}
+    for(const sid of drop.concat(orphans)){try{await deleteBundle(sid)}catch(e){}}
+    return drop;
+  }
+  async function storageRoom(needBytes){
+    try{
+      if(!(navigator.storage&&navigator.storage.estimate))return {known:false,ok:true};
+      const est=await navigator.storage.estimate();
+      const quota=Number(est.quota||0),usage=Number(est.usage||0);
+      if(!quota)return {known:false,ok:true};
+      const free=Math.max(0,quota-usage);
+      return {known:true,ok:free>=needBytes,quota,usage,free};
+    }catch(e){return {known:false,ok:true,error:e.message}}
+  }
+  /* 生成完整快照：附件本体完整暂存并回读校验；无法完整保存则返回 error，调用方必须中止导入 */
+  async function makeSnapshot(beforeDb,files,withFiles){
+    const snapId=uid('SNAP');
+    let manifest=[],total=0;
+    const sizeOf=f=>Number(f.size||(f.blob&&f.blob.size)||0);
+    if(withFiles){
+      total=(files||[]).reduce((a,f)=>a+sizeOf(f),0);
+      if(total>SNAP_MAX_BYTES)
+        return {error:`附件合计 ${fmtSize(total)}，超过单个快照可完整保存的上限 ${fmtSize(SNAP_MAX_BYTES)}，无法生成完整恢复快照，已取消本次导入（业务数据与附件均未改变）`};
+      const need=Math.round(total*2.2+JSON.stringify(beforeDb||{}).length*1.2);
+      const room=await storageRoom(need);
+      if(room.known&&!room.ok)
+        return {error:`本地可用空间不足（剩余约 ${fmtSize(room.free)}，完整保存附件本体约需 ${fmtSize(need)}），已取消本次导入（业务数据与附件均未改变）`};
+      try{manifest=await writeBundle(snapId,files||[])}
+      catch(e){
+        try{await deleteBundle(snapId)}catch(_){}
+        return {error:'写入快照附件失败，已取消本次导入（业务数据与附件均未改变）：'+(e&&e.message||e)};
+      }
+    }
+    return {snap:{id:snapId,snapV:2,type:'全库',action:'导入前自动快照',date:new Date().toISOString(),
+      filesIncluded:!!withFiles,fileCount:manifest.length,restorable:true,bundleExpired:false,
+      summary:withFiles?`导入前全量快照（业务数据 + 附件本体 ${manifest.length} 个，${fmtSize(total)}，已完整暂存，可完整回退）`
+        :'导入前业务快照（本次导入不涉及附件，附件未改动；可回退业务数据）',
+      beforeFull:{db:clone(beforeDb),files:manifest,filesIncluded:!!withFiles}}};
   }
   function blob64(blob){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(blob)})}
   function dataURLBlob(url){
@@ -531,16 +641,8 @@
     }
     return next;
   }
-  function buildSnapshotEntry(beforeDb,withFiles,fileCount){
-    const payload={db:clone(beforeDb),at:new Date().toISOString(),filesIncluded:!!withFiles,fileCount:fileCount||0};
-    let size=0;try{size=JSON.stringify(payload).length}catch{}
-    const tooBig=size>1500000;
-    return {id:uid('SNAP'),type:'全库',action:'导入前自动快照',date:new Date().toISOString(),
-      summary:tooBig?'导入前快照（库体量较大，仅记录摘要；请保留导入前备份文件）'
-        :`导入前全量快照（业务数据${withFiles?' + 附件本体':''}），可在版本历史回退`,
-      restorable:!tooBig,beforeFull:tooBig?null:payload};
-  }
-  /* 原子导入：任一步失败 → 业务库与附件本体均保持导入前状态 */
+  /* 原子导入：任一步失败 → 业务库与附件本体均保持导入前状态
+     P0-1：快照必须含附件本体；无法完整保存则中止导入，绝不留下“半套快照”再执行破坏性恢复 */
   async function applyImport(x,sel={}){
     const plan=planImport(x);
     if(!plan.ok)return {ok:false,message:plan.error};
@@ -550,7 +652,7 @@
     /* 1) 先把附件全部解码暂存；任一损坏直接终止，不触库 */
     let staged=null;
     if(srcFiles.length){
-      try{staged=srcFiles.map(f=>({id:f.id||f.key,name:f.name||'',type:f.type||'',size:f.size||0,blob:dataURLBlob(f.data||'')}))}
+      try{staged=srcFiles.map(f=>({id:f.id||f.key,name:f.name||'',type:f.type||'',size:Number(f.size)||0,blob:dataURLBlob(f.data||'')}))}
       catch(e){return {ok:false,message:'附件数据损坏，已取消导入（业务数据与附件均未改变）：'+e.message}}
     }
     const beforeDb=clone(db());
@@ -560,17 +662,26 @@
     }
     let next;
     try{next=nextDbFor(plan,{groups,aiPrompts:!!sel.aiPrompts})}catch(e){return {ok:false,message:'组装恢复数据失败：'+e.message}}
-    /* 2) 恢复前快照先写进下一个库（不新增集合，仍用 snapshots） */
-    const snap=buildSnapshotEntry(beforeDb,!!staged,(beforeFiles||[]).length);
+    /* 2) 恢复前快照：附件本体完整入库并回读校验；保存失败/空间不足 → 直接中止，不写任何业务数据 */
+    const made=await makeSnapshot(beforeDb,staged?beforeFiles:[],!!staged);
+    if(made.error)return {ok:false,message:made.error};
+    const snap=made.snap;
+    const dropped=await pruneBundles(snap.id);
     next.snapshots=Array.isArray(next.snapshots)?next.snapshots:[];
+    next.snapshots=next.snapshots.map(s0=>{
+      if(!s0||!dropped.includes(s0.id))return s0;
+      return Object.assign({},s0,{bundleExpired:true,
+        summary:'导入前快照（附件本体已按“仅保留最近 '+SNAP_KEEP+' 个”清理；业务数据仍可回退，附件需用备份文件恢复）'});
+    });
     next.snapshots.unshift(snap);
     if(next.snapshots.length>200)next.snapshots.length=200;
-    /* 3) 附件：整体替换，失败回滚到导入前附件 */
+    /* 3) 附件：整体替换，失败回滚到导入前附件（快照记录保留） */
     if(staged){
       try{await idbReplace(staged)}
       catch(e){
         try{if(beforeFiles)await idbReplace(beforeFiles)}catch(e2){}
-        return {ok:false,message:'附件恢复失败，已回滚：'+e.message}
+        try{await deleteBundle(snap.id)}catch(e3){}
+        return {ok:false,message:'附件恢复失败，已回滚，业务数据与附件均未改变：'+e.message}
       }
     }
     /* 4) 业务库：一次 setDb，失败回滚业务与附件 */
@@ -579,7 +690,8 @@
     }catch(e){
       try{C().setDb(beforeDb);save()}catch{}
       try{if(staged&&beforeFiles)await idbReplace(beforeFiles)}catch{}
-      return {ok:false,message:'业务数据恢复失败，已回滚：'+e.message}
+      try{await deleteBundle(snap.id)}catch{}
+      return {ok:false,message:'业务数据恢复失败，已回滚，业务数据与附件均保持导入前状态：'+e.message}
     }
     try{S().logOp({source:'备份恢复',action:'导入备份',entityType:'',entityId:'',before:null,
       after:{snapshotId:snap.id,groups,kind:plan.kind},summary:'导入 '+plan.kind+' 备份（'+groups.length+' 个业务类别）'})}catch{}
@@ -587,7 +699,52 @@
     if(window.PMCV22&&PMCV22.renderApp)PMCV22.renderApp();
     const restored=plan.groups.filter(g=>groups.includes(g.id)).reduce((a,g)=>a+g.count,0);
     return {ok:true,kind:plan.kind,snapshotId:snap.id,restored,groups,
-      message:`导入完成：恢复业务数据 ${restored} 条，AI 对话/提示词未自动恢复；已生成导入前快照`};
+      message:`导入完成：恢复业务数据 ${restored} 条，AI 对话/提示词未自动恢复；已生成导入前快照${snap.filesIncluded?'（含附件本体 '+snap.fileCount+' 个，可完整回退）':'（本次不涉及附件）'}`};
+  }
+  /* 回退到「导入前快照」：业务数据与附件本体一起回退；校验不通过则不执行任何写入 */
+  async function restoreBeforeSnapshot(snapId){
+    const s=(db().snapshots||[]).find(x=>x&&x.id===snapId);
+    if(!s)return {ok:false,message:'找不到该快照（可能已被清理）'};
+    if(!s.beforeFull||!s.beforeFull.db)return {ok:false,message:'该快照生成于旧版本，只保留摘要、没有可回退的完整内容；请用导入前导出的备份文件恢复'};
+    if(s.bundleExpired)return {ok:false,message:'该快照的附件本体已被清理（仅保留最近 '+SNAP_KEEP+' 个），无法完整回退；请用导入前导出的备份文件恢复'};
+    const needFiles=!!s.filesIncluded;
+    let bundle=null;
+    if(needFiles){
+      const manifest=s.beforeFull.files||[];
+      let all=null;
+      try{all=await idbAll({includeSnapshots:true})}catch(e){return {ok:false,message:'读取附件库失败，已取消回退，当前数据未改变：'+e.message}}
+      const rows=all.filter(r=>String(r.id).indexOf(SNAP_PREFIX+snapId+':')===0);
+      if(rows.length!==manifest.length)
+        return {ok:false,message:`该快照的附件本体不完整（应有 ${manifest.length} 个，实存 ${rows.length} 个），已阻止回退，当前业务数据与附件均未改变`};
+      for(const m of manifest){
+        const hit=rows.find(x=>x.id===snapFileId(snapId,m.id));
+        if(!hit||!hit.blob||Number(hit.size)!==Number(m.size))
+          return {ok:false,message:'该快照的附件本体校验失败（缺失或大小不符），已阻止回退，当前业务数据与附件均未改变'};
+        if(m.sha256){const h=await blobHash(hit.blob);
+          if(h&&m.sha256&&h!==m.sha256)
+            return {ok:false,message:'该快照的附件本体校验失败（内容摘要不符），已阻止回退，当前业务数据与附件均未改变'}}
+        (bundle=bundle||[]).push({id:m.id,name:hit.name,type:hit.type,size:hit.size,blob:hit.blob});
+      }
+    }
+    const beforeDb=clone(db());
+    let beforeFiles=null;
+    try{beforeFiles=await idbAll()}catch(e){return {ok:false,message:'读取现有附件库失败，已取消回退，当前数据未改变：'+e.message}}
+    const target=Object.assign({},C().fresh(),clone(s.beforeFull.db));
+    target.snapshots=[clone(s)].concat(Array.isArray(target.snapshots)?target.snapshots:[]).slice(0,200); /* 保留该快照，可反复回退 */
+    if(needFiles){
+      try{await idbReplace(bundle||[])}
+      catch(e){
+        try{if(beforeFiles)await idbReplace(beforeFiles)}catch(e2){}
+        return {ok:false,message:'附件回滚失败，已恢复原附件，业务数据未改变：'+e.message}
+      }
+    }
+    try{C().setDb(target);save()}
+    catch(e){
+      try{C().setDb(beforeDb);save()}catch{}
+      try{if(needFiles&&beforeFiles)await idbReplace(beforeFiles)}catch{}
+      return {ok:false,message:'业务回滚失败，已恢复原数据：'+e.message}
+    }
+    return {ok:true,message:'已回退到导入前：业务数据 + 附件 '+(needFiles?(bundle||[]).length:'未改变（快照不含附件）'),files:needFiles?(bundle||[]).length:0};
   }
   function applyAIAssets(plan,sel={}){
     const d=S().ensure();
@@ -627,6 +784,7 @@
     preview:{open:openPreview,get:getPreview,update:updatePreview,cancel:cancelPreview,confirm:confirmPreview,html:previewHTML},
     usage:{LOG_FIELDS,log:usageLog,confirmed:usageConfirmed},
     backup:{GROUPS,AI_KEYS,isCustomPrompt,groupStats,aiStats,exportPlan,riskText,
-      planImport,importSummaryHTML,applyImport,buildBusinessDb,BASE_POLICY,idbAll,idbReplace}
+      planImport,importSummaryHTML,applyImport,restoreBeforeSnapshot,buildBusinessDb,BASE_POLICY,
+      idbAll,idbReplace,SNAP_PREFIX,SNAP_KEEP,SNAP_MAX_BYTES}
   };
 })();
