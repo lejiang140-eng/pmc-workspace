@@ -617,3 +617,10 @@ body.search-open .v22-topbar{transform:none!important;filter:none!important;back
    把 toast 提到提示条之上并抬到提示条上方，避免提示只露出半行 */
 .toast{z-index:9000!important}
 body.v25-aibar .toast{bottom:calc(70px + env(safe-area-inset-bottom,0px))!important}
+
+/* V3.5.27（P4.1.3）：待办候选区表格 */
+.p3-tb{width:100%;border-collapse:collapse;font-size:13px}
+.p3-tb th,.p3-tb td{padding:6px 8px;border-bottom:1px solid rgba(28,58,110,.10);text-align:left;vertical-align:middle}
+.p3-tb .p3-title{width:100%;min-width:180px}
+.p3-tb .p3-due{width:132px}
+@media (max-width:700px){.p3-tb{min-width:600px}.p3-tb .p3-title{min-width:150px}.p3-tb .p3-due{width:118px}}
