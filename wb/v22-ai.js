@@ -229,14 +229,27 @@
   function defaultConfig(){const b=backend();return available()?{id:'BACKEND',name:b.mode==='key'?'本机 Key':'后端中转',model:b.verifiedModel||b.model||'',baseUrl:b.baseUrl}:null}
   function defaultName(){return available()?(backend().mode==='key'?(backend().verifiedModel||backend().model||'本机 Key'):'后端中转'):''}
   function maskKey(k){if(!k)return'（未填写）';if(k.length<=4)return'••••';return k.slice(0,2)+'••••••'+k.slice(-2)}
-  function logCall(ok,ms,chars,err){
+  /* 调用记录：P1 批准的最小字段集（scene/confirmed 之外不新增任何键）
+     不保存提示词正文、响应正文、API Key。confirmed 只记真实确认状态（默认 false）。 */
+  function logCall(ok,ms,chars,err,scene){
+    const rec={id:uid('CALL'),at:new Date().toISOString(),configId:'BACKEND',model:'服务端配置',
+      scene:String(scene||'unknown'),confirmed:false,ok:!!ok,latency:Number(ms||0),
+      promptChars:Number(chars||0),error:String(err||'').slice(0,200)};
+    const SVC=window.PMCAISVC;
+    if(SVC&&SVC.usage&&SVC.usage.log){
+      /* 统一走服务层 usageLog，避免两套字段口径 */
+      return SVC.usage.log({scene:rec.scene,confirmed:false,ok:rec.ok,latency:rec.latency,promptChars:rec.promptChars,error:rec.error});
+    }
     const d=S().ensure();
-    d.aiCallLogs.unshift({id:uid('CALL'),at:new Date().toISOString(),configId:'BACKEND',model:'服务端配置',ok,latency:ms,promptChars:chars,error:err||''});
+    d.aiCallLogs.unshift(rec);
     if(d.aiCallLogs.length>120)d.aiCallLogs.length=120;
     persist();
+    return rec;
   }
   /* 统一调用入口：支持「本机 Key 直连」与「自己的中转网关」两种方式 */
   async function call(messages,opts={}){
+    const scene=opts.scene||'unknown';
+    const emit=rec=>{try{if(typeof opts.onLog==='function')opts.onLog(rec)}catch(e){}};
     const b=backend();
     if(b.mode==='off')throw new Error('AI 增强未启用（基础功能不受影响）');
     if(!b.baseUrl)throw new Error('未填写服务地址，请到「系统设置 → AI后端配置」填写');
@@ -273,7 +286,7 @@
         const rt=data&&data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.reasoning_content;
         throw new Error(rt?'模型只输出了思考过程、正文为空（token 被思考耗尽），请重试或把输出要求写得更具体':'服务返回内容为空');
       }
-      logCall(true,Date.now()-t0,chars,'');
+      emit(logCall(true,Date.now()-t0,chars,'',scene));
       return String(content);
     }catch(e){
       const raw=e.message||'调用失败';
@@ -283,7 +296,7 @@
       else if(netDown&&b.mode==='key')msg='连不上这个服务：可能它不允许浏览器直接调用（跨域被拦）。本项目不会用代理绕过跨域限制，请换一个支持浏览器直连的服务，或自己部署网关。';
       else if(netDown)msg='连不上你配置的网关（'+b.baseUrl+'）。请检查地址与密码，或到「AI后端配置」关闭——不影响其它功能';
       else msg=raw;
-      logCall(false,Date.now()-t0,chars,msg);
+      emit(logCall(false,Date.now()-t0,chars,msg,scene));
       throw new Error(msg);
     }finally{clearTimeout(to)}
   }
@@ -572,13 +585,10 @@
     (d.achievementCards||[]).forEach(c=>out.push({t:'成果卡',label:c.title,text:cut(`[已有成果卡] ${c.title}｜${c.summary||''}`,200)}));
     (d.sops||[]).slice(0,10).forEach(x=>out.push({t:'SOP',label:x.title||x.name||'',
       text:cut(`[工作方法/SOP] ${x.title||x.name||''}｜${x.content||x.body||''}`,200)}));
-    (d.applications||[]).slice(0,10).forEach(a=>out.push({t:'求职',label:`${a.company||''} ${a.position||''}`,
-      text:cut(`[投递] ${a.company||''}｜${a.position||''}｜状态：${a.status||'—'}｜${a.note||''}`,200)}));
-    (d.interviews||[]).slice(0,10).forEach(i=>out.push({t:'面试',label:`${i.date||''} ${i.company||''}`,
-      text:cut(`[面试 ${i.date||''}] ${i.company||''}｜岗位：${i.position||'—'}｜结果：${i.result||'—'}｜复盘：${i.review||i.note||'—'}`,200)}));
-    (d.vocab||[]).slice(0,10).forEach(v=>out.push({t:'词汇',label:v.word||v.en||'',
-      text:cut(`[词汇] ${v.word||v.en||''}｜${v.cn||v.meaning||''}｜状态：${v.state||'—'}`,120)}));
-    return out;
+    /* P2 硬排除：applications / interviews / vocab 永不进入业务 AI 上下文，
+       不提供单次手动勾选放行入口（未来需另立独立场景）。 */
+    const F=window.PMCAISVC;
+    return F&&F.privacy?F.privacy.filterContext(out).allowed:out;
   }
   function ctxItems(){return ctxPool()}
 
@@ -601,6 +611,7 @@
     <div class="card"><h3 class="sectiontitle">${b.raw?'②':'①'} 选择要发送的上下文（只发送勾选内容 · 共 ${items.length} 条可选）</h3>
       <div class="toolbar"><button class="small" data-action="v22-ai-ctxall" data-id="${key}">全选</button><button class="small" data-action="v22-ai-ctxnone" data-id="${key}">清空</button>
       <span class="badge info">隐私：默认不发送未勾选数据</span><span class="badge">单条上限 200 字 / 总量 6000 字</span></div>
+      <div class="notice" id="hardexcl-${key}">${hardExcludeNotice()}</div>
       <div class="ctxwrap" id="ctx-${key}">${items.map((x,i)=>`<label class="ctxitem"><input type="checkbox" class="ctxchk" data-text="${esc(x.text)}" data-grp="${esc(x.t)}"><span><em>${esc(x.t)}</em>${esc(x.label)}</span></label>`).join('')||empty('暂无可用上下文，请先录入记录')}</div>
     </div>
     <div class="card"><h3 class="sectiontitle">${b.raw?'③':'②'} 任务要求（可修改）</h3>
@@ -624,12 +635,28 @@
   }
   Object.keys(BENCHES).forEach(key=>R('v22-'+key,'AI智能助手',BENCHES[key].title,()=>benchHTML(key)));
 
+  /* 隐私硬排除说明：只显示类别与条数，不回显被排除数据正文 */
+  function hardExcludeNotice(){
+    const F=window.PMCAISVC;
+    if(!F||!F.privacy)return '';
+    const list=F.privacy.hardCounts().filter(x=>x.count>0);
+    if(!list.length)return '🔒 隐私硬排除：求职、面试、英语词汇三类数据已被永久排除在业务 AI 上下文之外（本机暂无这类数据）。';
+    return '🔒 隐私硬排除：'+list.map(x=>`${x.label} ${x.count} 条`).join('、')+
+      ' 已被永久排除在业务 AI 上下文之外，<b>不支持单次手动放开</b>；只显示类别与条数，不显示正文。';
+  }
   let abortCtrl=null;
   function setStatus(key,txt){const e=$('#ai-status-'+key);if(e)e.textContent=txt}
+  /* 勾选内容 → 隐私过滤（硬排除在请求组装前执行）→ 预算裁剪 */
+  let lastExcluded=[];
+  const lastTrace={};
   function pickedCtx(key){
-    const lines=[...$$(`#ctx-${key} .ctxchk:checked`)].map(c=>c.dataset.text);
+    const nodes=[...$$(`#ctx-${key} .ctxchk:checked`)].map(c=>({t:c.dataset.grp,text:c.dataset.text}));
+    const F=window.PMCAISVC;
+    const f=F&&F.privacy?F.privacy.filterContext(nodes):{allowed:nodes,excluded:[]};
+    lastExcluded=f.excluded||[];
     let s='',out=[];
-    for(const l of lines){if((s+l).length>6000)break;out.push(l);s+=l+'\n'}
+    for(const it of f.allowed){if((s+it.text).length>6000)break;out.push(it.text);s+=it.text+'\n'}
+    if(lastExcluded.length)setStatus(key,'已按隐私规则排除：'+lastExcluded.map(x=>x.label+' '+x.count+' 条').join('、'));
     return out;
   }
   function taskOf(key){
@@ -663,23 +690,59 @@
     setStatus(key,'生成中…（可点停止）');
     abortCtrl=new AbortController();
     try{
-      const content=await call(buildMessages(b.scene,taskOf(key),ctx),{signal:abortCtrl.signal,temperature:0.6});
-      $('#out-'+key).value=content;setStatus(key,'✅ 完成，请核对后保存');
+      const SVC=window.PMCAISVC;
+      let content='',trace=null;
+      if(SVC&&SVC.invoke){
+        const r=await SVC.invoke(buildMessages(b.scene,taskOf(key),ctx),{signal:abortCtrl.signal,temperature:0.6,scene:b.scene});
+        if(!r.ok){setStatus(key,'❌ '+(r.error?r.error.message:'生成失败')+'（可点「复制 Prompt」降级使用）');toast('生成失败：'+(r.error?r.error.message:''));return}
+        content=r.text;trace=r.trace;lastTrace[key]=trace;
+      }else{
+        content=await call(buildMessages(b.scene,taskOf(key),ctx),{signal:abortCtrl.signal,temperature:0.6,scene:b.scene});
+      }
+      $('#out-'+key).value=content;
+      setStatus(key,'✅ 完成，请核对后保存'+(lastExcluded.length?'（已排除私密类别 '+lastExcluded.length+' 类）':''));
     }catch(e){
       setStatus(key,'❌ '+e.message+'（可点「复制 Prompt」降级使用）');
       toast('生成失败：'+e.message);
     }
     finally{abortCtrl=null}
   });
+  /* 预览确认弹层：T1.7 唯一写库路径（确认前不落库，取消/关闭即丢弃） */
+  function previewDialog(title,pv,okLabel,after){
+    const SVC=window.PMCAISVC;
+    const m=C().modal({title,html:`${SVC.preview.html({preview:pv})}
+      <div class="toolbar"><button class="primary" id="pv-ok">${esc(okLabel||'确认写入')}</button>
+      <button id="pv-cancel">取消（丢弃预览）</button></div>`});
+    m.querySelector('#pv-cancel').onclick=()=>{SVC.preview.cancel();m.remove();toast('已取消：预览内容已丢弃，未写入任何数据')};
+    m.querySelector('#pv-ok').onclick=()=>{
+      const r=SVC.preview.confirm(pv.id);m.remove();
+      toast(r.ok?(r.message||'已写入'):(r.message||'写入失败'));
+      if(r.ok&&typeof after==='function')after(r);
+    };
+    return m;
+  }
+  function legacyOutRecord(b,text,title){
+    const rec={id:uid('R'),date:T(),title,project:'',tags:[b.scene],done:text,issue:'',public:false,createdAt:new Date().toISOString(),source:'AI生成'};
+    S().ensure().records.unshift(rec);
+    S().logOp({source:'AI生成',action:'转为工作记录',entityType:'工作记录',entityId:rec.id,before:null,after:clone(rec),summary:rec.title});
+    save();toast('已转成工作记录，可到「工作记录」页查看');
+  }
   on('v22-ai-out-record',key=>{
     const b=BENCHES[key],text=(val('#out-'+key)||'').trim();
     if(!text){toast('结果为空，先生成或手写一版再转');return}
     const first=(text.split('\n').find(x=>x.trim())||'AI结果').replace(/^[#*\-\s\d.、]+/,'').slice(0,28);
-    const rec={id:uid('R'),date:T(),title:(b.title.replace(/^AI/,'')+'：'+first).slice(0,40),project:'',tags:[b.scene],
-      done:text,issue:'',public:false,createdAt:new Date().toISOString(),source:'AI生成'};
-    S().ensure().records.unshift(rec);
-    S().logOp({source:'AI生成',action:'转为工作记录',entityType:'工作记录',entityId:rec.id,before:null,after:clone(rec),summary:rec.title});
-    save();toast('已转成工作记录，可到「工作记录」页查看');
+    const title=(b.title.replace(/^AI/,'')+'：'+first).slice(0,40);
+    const SVC=window.PMCAISVC;
+    if(!SVC||!SVC.preview){legacyOutRecord(b,text,title);return}
+    const cand={id:uid('R'),date:T(),title,project:'',tags:[b.scene],done:text,issue:'',public:false,createdAt:new Date().toISOString(),source:'AI生成'};
+    const pv=SVC.preview.open({
+      scene:b.scene,candidates:[{title,date:cand.date,preview:text.slice(0,400)}],
+      sources:[{type:'ai-output',id:key,label:'本次 AI 生成结果'}],
+      summary:'将新建 1 条工作记录（确认前不写库）',trace:lastTrace[key]||null,
+      apply:()=>{const rec=clone(cand);S().ensure().records.unshift(rec);
+        S().logOp({source:'AI生成',action:'转为工作记录',entityType:'工作记录',entityId:rec.id,before:null,after:clone(rec),summary:rec.title});
+        save();return {written:1,message:'已转成工作记录，可到「工作记录」页查看'}}});
+    previewDialog('预览：转为工作记录',pv,'确认写入工作记录');
   });
   /* 把「待办拆解」的输出逐条写成待办节点（milestones），今天新建的会进「今日待办」 */
   function parseDueDate(s){
@@ -717,24 +780,39 @@
   on('v22-ai-todo-commit',key=>{
     const text=(val('#out-'+key)||'').trim();
     if(!text){toast('先生成一版待办清单');return}
-    const d=S().ensure(),now=new Date().toISOString(),t=T();
+    const SVC=window.PMCAISVC;
     let items=parseTodoItems(text);
     if(!items.length){
       const first=text.split('\n').map(x=>x.replace(/^[#*\-\s\d.、]+/,'').trim()).find(Boolean)||'待办拆解结果';
       if(!confirm('没识别到带“｜”分栏的清单结构。要不要把整段结果写成 1 条待办节点？'))return;
       items=[{title:first.slice(0,44),pr:'',due:'',body:text.slice(0,300)}];
     }
+    if(!SVC||!SVC.preview){
+      /* 降级：保持旧路径（服务层未加载时） */
+      commitTodo(items,'待办拆解');return;
+    }
+    const v=SVC.validate(text,'todo');
+    const pv=SVC.preview.open({
+      scene:'todo-extract',candidates:items,
+      sources:[{type:'ai-output',id:key,label:'本次待办拆解结果'}],
+      summary:`候选待办 ${items.length} 条${v.ok?'':'（格式校验告警：'+v.errors.join('；')+'）'}`,
+      warnings:v.errors,trace:lastTrace[key]||null,
+      apply:cands=>commitTodo(cands,'待办拆解')});
+    previewDialog('预览：写入今日待办',pv,'确认写入 '+items.length+' 条待办');
+  });
+  function commitTodo(items,projectName){
+    const d=S().ensure(),now=new Date().toISOString(),t=T();
     let n=0,skip=0;
-    items.forEach(it=>{
+    (items||[]).forEach(it=>{
       const dup=(d.milestones||[]).some(x=>x.status!=='已闭环'&&(x.title||'')===it.title);
       if(dup){skip++;return}
-      d.milestones.unshift({id:uid('MS'),title:it.title,projectName:'待办拆解',model:'',
+      d.milestones.unshift({id:uid('MS'),title:it.title,projectName:projectName||'待办拆解',model:'',
         gap:it.pr?'优先级 '+it.pr:'',action:'',due:it.due||t,status:'待办',createdAt:now,source:'AI待办拆解',note:it.body});
       n++;
     });
     if(n){S().logOp({source:'AI生成',action:'写入待办',entityType:'节点',entityId:'',before:null,after:null,summary:`新增 ${n} 条待办节点`});save()}
-    toast(n?`已写入 ${n} 条待办节点${skip?'，跳过 '+skip+' 条重复':''}`:(skip?'这些待办都已在列表里，没有新增':'没有可写入的条目'));
-  });
+    return {written:n,message:n?`已写入 ${n} 条待办节点${skip?'，跳过 '+skip+' 条重复':''}`:(skip?'这些待办都已在列表里，没有新增':'没有可写入的条目')};
+  }
   on('v22-ai-rewrite',async key=>{
     if(!available()){toast('AI 增强未启用，无法改写');return}
     const cur=val('#out-'+key);if(!cur.trim()){toast('先生成一版结果再改写');return}
@@ -756,9 +834,22 @@
     return ok;
   }
   on('v22-ai-copyout',key=>{const t=val('#out-'+key);if(!t){toast('结果为空');return}window.PMCP2.copyText(t)});
+  /* 保存生成结果：涉及业务数据写入，先走内存预览确认（T1.7） */
+  const SAVE_LABEL={daily:'今日日报',weekly:'本周周报',achv:'成果卡草稿',retro:'项目复盘',resume:'简历版本',none:'工作心得'};
   on('v22-ai-saveout',key=>{
     const b=BENCHES[key],text=val('#out-'+key);
     if(!text.trim()){toast('结果为空，未保存');return}
+    const SVC=window.PMCAISVC;
+    if(!SVC||!SVC.preview){commitSaveOut(key,text);return}
+    const pv=SVC.preview.open({
+      scene:b.scene,candidates:[{title:'保存为'+(SAVE_LABEL[b.save]||'工作内容'),chars:String(text).length}],
+      sources:[{type:'ai-output',id:key,label:'本次生成结果'}],
+      summary:'确认后写入「'+(SAVE_LABEL[b.save]||'工作心得')+'」；取消即丢弃，不写库',
+      trace:lastTrace[key]||null,apply:()=>commitSaveOut(key,text)});
+    previewDialog('预览：保存生成结果',pv,'确认保存');
+  });
+  function commitSaveOut(key,text){
+    const b=BENCHES[key];
     const d=S().ensure(),now=new Date().toISOString();
     if(b.save==='daily'){
       const date=T();const prev=d.dailyReports.find(x=>x.date===date);
@@ -787,7 +878,8 @@
       save();toast('已保存到工作心得');
     }
     REFRESH();
-  });
+    return {written:1,message:'已保存：'+(SAVE_LABEL[b.save]||'工作心得')};
+  }
   function matchProjectLoose(text){const p=db().projects.find(x=>text.includes(x.name));return p?p.name:''}
 
   /* ============================================================
