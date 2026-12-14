@@ -612,3 +612,8 @@ body.search-open .v22-topbar{transform:none!important;filter:none!important;back
 /* P2（V3.5.25）：日报/周报工具栏按钮较多，手机端改为换行显示，避免新增按钮被横向滚动遮住 */
 .toolbar.wrap{flex-wrap:wrap;overflow:visible;max-width:100%;min-width:0}
 .toolbar.wrap button{flex:0 0 auto}
+
+/* V3.5.26：底部「AI 增强未启用」提示条会盖住 toast（.toast z-index:80 < #v25AiBar 8800），
+   把 toast 提到提示条之上并抬到提示条上方，避免提示只露出半行 */
+.toast{z-index:9000!important}
+body.v25-aibar .toast{bottom:calc(70px + env(safe-area-inset-bottom,0px))!important}
