@@ -157,6 +157,23 @@
     return rows.sort((a,b)=>String(a.meta[1]||'').localeCompare(String(b.meta[1]||''))).slice(0,6);
   }
 
+  /* ③ 智能概览（T1.9）：本地规则优先，AI 可选；AI 结果只存内存，采纳不落库 */
+  let ov={text:'',mode:'local',at:''},ovPv=null;
+  function localOv(s){
+    const parts=[];
+    parts.push(`今日记录 ${s.todayR.length} 条 · 本周 ${s.weekR.length} 条 · 连续 ${s.streak} 天`);
+    const first=s.overdue[0];
+    if(first)parts.push(`最需要先处理：${first.title||first.model||'逾期节点'}（应完成 ${fmt(first.due)}${first.projectName?'，项目 '+first.projectName:''}）`);
+    if(s.due7.length)parts.push(`7 天内到期 ${s.due7.length} 个节点 · 待沉淀成果 ${s.pendingAchv.length} 条`);
+    parts.push(`风险合计 ${s.riskN} 项（缺料 ${s.shortMat.length} / 逾期订单 ${s.lateDemands.length} / 停滞项目 ${s.stale.length}）`);
+    return parts.join('\n');
+  }
+  function privacyLine(){
+    const SVC=window.PMCAISVC;if(!SVC||!SVC.privacy)return '';
+    const list=SVC.privacy.hardCounts().filter(x=>x.count>0);
+    return `<div class="muted" style="font-size:12px;margin-top:6px">🔒 业务 AI 硬排除：${list.length?list.map(x=>x.label+' '+x.count+' 条').join(' / '):'本机暂无求职、面试、词汇数据'}；不支持单次手动放开。</div>`;
+  }
+
   function achvBlock(s){
     const list=s.pendingAchv.slice(0,3);
     const rows=list.map(x=>`<div class="v24-mini"><span class="tagx ai">待整理</span><b>${esc((x.title||'工作记录').slice(0,24))}</b><span class="muted">${esc(x.date||'')}</span></div>`).join('');
@@ -289,6 +306,17 @@
           </div>
           <div class="v24-quick-tip">建议每天花 3 分钟记录：完成事项、异常问题、跟进动作和下一步计划。</div>
         </div>`:''}
+
+        ${show('overview')?`<div class="v24-card v24-card-overview">
+          <div class="ch"><h3>智能概览</h3><span class="muted" style="font-size:12px">${ov.mode==='ai'?'AI 已采纳（仅本次会话）':'本地规则 · 可核对'}</span></div>
+          <div class="v24-mini"><span class="tagx ${s.overdue.length?'danger':'ok'}">待办</span><b>逾期 ${s.overdue.length} · 7 天内 ${s.due7.length}</b><span class="muted">待沉淀成果 ${s.pendingAchv.length} 条</span></div>
+          <div class="notice" style="white-space:pre-wrap">${esc(ovPv?ovPv.summary:(ov.text||localOv(s)))}</div>
+          <div class="toolbar">
+            ${ovPv?`<button class="small primary" data-action="v24-overview-accept">采纳概览</button><button class="small" data-action="v24-overview-drop">丢弃</button>`
+              :`<button class="small" data-action="v24-overview-ai">生成概览</button><button class="small" data-nav="v22-projalert">全部提醒 →</button>`}
+          </div>
+          ${privacyLine()}
+        </div>`:''}
       </div>
 
       <!-- 第四层：近期工作动态 + 项目进度 -->
@@ -363,4 +391,51 @@
   }
 
   N.registerPage('v22-home',{group:'今天',title:'工作台首页',render});
+
+  /* ---------- T1.9 智能概览动作：服务层生成 → 内存预览 → 采纳/丢弃 ---------- */
+  const onA=(a,fn)=>{try{window.PMCSTORE&&PMCSTORE.on(a,fn)}catch(e){}};
+  onA('v24-overview-ai',async()=>{
+    const SVC=window.PMCAISVC;
+    if(!SVC){try{N().toast('智能服务层未加载，无法生成概览')}catch(e){}return}
+    const ctx=SVC.context.buildContext('home-overview');
+    const s=data();
+    ovPv=null;
+    if(!SVC.config().enabled){
+      ov={text:SVC.localSummary('home-overview'),mode:'local',at:''};
+      N().renderMain();
+      try{N().toast('AI 未启用：已用本地规则生成概览（数字来自本机真实数据）')}catch(e){}
+      return;
+    }
+    try{N().toast('正在生成概览…（只发送勾选的业务上下文，已硬排除求职/面试/词汇）')}catch(e){}
+    const msgs=[
+      {role:'system',content:'你是 PMC 工作台的概览助手。只能使用给定事实归纳，不得新增或推测任何数字与结论。输出 3~5 行纯文本，每行一个要点，不要 Markdown 标题与列表符号。'},
+      {role:'system',content:'【唯一事实来源】\n'+ctx.lines.map(l=>'- '+l).join('\n')},
+      {role:'user',content:'请用 3~5 行概括今天最该关注的 1~3 件事，并写明来源类别（记录/节点/项目/订单/计划）。'}
+    ];
+    const r=await SVC.invoke(msgs,{scene:'home-overview',temperature:0.3,maxTokens:600});
+    if(!r.ok){
+      ov={text:SVC.localSummary('home-overview')+'\n（AI 调用失败，已回退本地规则：'+((r.error&&r.error.message)||'未知错误')+'）',mode:'local',at:''};
+      N().renderMain();
+      try{N().toast('AI 生成失败，已回退本地规则概览')}catch(e){}
+      return;
+    }
+    ovPv=SVC.preview.open({scene:'home-overview',candidates:[],sources:ctx.sources,summary:r.text,trace:r.trace});
+    N().renderMain();
+    try{N().toast('已生成预览：点「采纳概览」才显示；不写库，刷新即丢弃')}catch(e){}
+  });
+  onA('v24-overview-accept',()=>{
+    const SVC=window.PMCAISVC;
+    if(!ovPv||!SVC){try{N().toast('没有待采纳的概览')}catch(e){}return}
+    const text=ovPv.summary,at=ovPv.at;
+    SVC.preview.confirm(ovPv.id);
+    ov={text,mode:'ai',at};ovPv=null;
+    N().renderMain();
+    try{N().toast('已采纳本次概览（仅内存，刷新即丢弃，不写库）')}catch(e){}
+  });
+  onA('v24-overview-drop',()=>{
+    const SVC=window.PMCAISVC;
+    if(SVC&&ovPv)SVC.preview.cancel();
+    ovPv=null;N().renderMain();
+    try{N().toast('已丢弃预览，未产生任何写入')}catch(e){}
+  });
 })();
