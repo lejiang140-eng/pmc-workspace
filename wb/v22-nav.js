@@ -84,6 +84,17 @@ window.PMCV22=(()=>{
   /* v22-resume-versions 在 G5 中已存在，G7 中改用 v22-resume-versions2 去重 */
 
   const PAGES={};                 // id -> {title, group, render(), phase?, after?}
+  /* P1-4 返回栈：只记录用户主动跳转的页面，最多 10 层；不入 localStorage */
+  let pageHist=[], navGoBack=false;
+  const takeBack=()=>{
+    if(!pageHist.length)return '';
+    const prev=pageHist[pageHist.length-1];
+    return `<button class="v22-backbtn" id="v22BackBtn" title="返回上一页：${esc(labelOf(prev))}">← 返回</button>`;
+  };
+  const goBack=()=>{
+    const prev=pageHist.pop();
+    if(prev){navGoBack=true;navigate(prev)}
+  };
   const registerPage=(id,meta)=>{PAGES[id]=meta};
   const routeOf=id=>{ for(const g of NAVTREE){for(const it of g.items){if(it.id===id)return {it,group:g}} } return null };
   const labelOf=id=>{ const r=routeOf(id); if(r)return r.it.t; return V1PAGES[id]||PAGES[id]?.title||id };
@@ -192,8 +203,24 @@ window.PMCV22=(()=>{
     if(tab){const el=document.querySelector(`[data-${tab.type}="${tab.value}"]`);if(el&&el.onclick)el.onclick()}
     /* 面包屑与导航高亮 */
     const crumbEl=$('#v22Crumb');
-    if(crumbEl)crumbEl.innerHTML=`<span class="c1">${esc(groupOf(page))}</span><span class="sep">›</span><span class="c2">${esc(labelOf(page))}</span>
+    if(crumbEl)crumbEl.innerHTML=`${takeBack()}<span class="c1">${esc(groupOf(page))}</span><span class="sep">›</span><span class="c2">${esc(labelOf(page))}</span>
       <span class="crumb-right">${c.publicMode?'<span class="badge public">简历视图·仅公开内容</span>':''}<span class="muted" style="font-size:12px">${new Date().toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})}</span></span>`;
+    const backBtn=$('#v22BackBtn');
+    if(backBtn)backBtn.onclick=()=>goBack();
+    /* P1-4 批量按钮收敛：手机上默认折起，点「批量操作」再展开（只改展示，不动业务） */
+    try{
+      const batchBtn=$('#main [data-action="batch-record-delete"]')||$('#main [data-action="batch-record-public"]');
+      if(batchBtn){
+        const tb=batchBtn.closest('.toolbar');
+        if(tb&&!tb.querySelector('.batch-toggle')){
+          const tgl=document.createElement('button');
+          tgl.className='batch-toggle';tgl.type='button';tgl.textContent='批量操作 ▾';
+          tgl.onclick=()=>{const open=tb.classList.toggle('batch-open');tgl.textContent=open?'批量操作 ▴':'批量操作 ▾'};
+          tb.insertBefore(tgl,tb.firstChild);
+          tb.classList.add('batch-collapsed');
+        }
+      }
+    }catch{}
     window.scrollTo(0,0);
   }
   function navigate(id){
@@ -204,6 +231,8 @@ window.PMCV22=(()=>{
     if(!route&&!v1&&!meta)return;
     if(c.publicMode&&!['resume','records'].includes(id)){c.toast&&c.toast('简历视图下仅可访问简历与公开记录');return}
     const target=route&&route.it.route?route.it.route:id;
+    if(!navGoBack&&target!==c.page&&c.page){pageHist.push(c.page);if(pageHist.length>10)pageHist.shift()}
+    navGoBack=false;
     c.page=target;
     if(route&&route.it.tab)ui.pendingTab=route.it.tab;
     if(route&&route.it.action==='help'){c.help();return}

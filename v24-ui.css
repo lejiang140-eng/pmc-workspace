@@ -149,7 +149,8 @@ label{color:var(--muted);font-size:12px}
 /* 「今天先做」优先级序号 */
 .v24-ord{flex:0 0 auto;width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
   font-size:11px;font-weight:700;line-height:1;color:var(--primary);background:var(--primary-weak-2)}
-/* P1-2 快捷录入：一句话 → 预览 → 保存/撤销 */.v24-capture{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:12px 14px;margin-bottom:14px;box-shadow:var(--sh-1)}
+/* P1-2 快捷录入：一句话 → 预览 → 保存/撤销 */
+.v24-capture{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:12px 14px;margin-bottom:14px;box-shadow:var(--sh-1)}
 .v24-capture .cap-row{display:flex;gap:8px;align-items:center}
 .v24-capture .cap-ico{flex:0 0 auto;display:inline-flex;color:var(--muted)}
 .v24-capture #v24CapInput{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px;line-height:1.4;
@@ -575,3 +576,35 @@ body.composer-open .pmc-composer .cc-result{display:block}
 @media(min-width:561px){.v22-searchclose{display:none!important}}
 /* 打开手机搜索时让顶栏不再作为 fixed 包含块，搜索面板才能铺满视口 */
 body.search-open .v22-topbar{transform:none!important;filter:none!important;backdrop-filter:none!important;overflow:visible!important}
+
+/* ---------------- P1-4 移动端交互 ---------------- */
+/* 返回上一页（记录 10 层页面栈，仅内存） */
+.v22-backbtn{display:none;align-items:center;justify-content:center;gap:4px;min-height:32px;padding:4px 10px;margin-right:8px;
+  border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font-size:12px;cursor:pointer;white-space:nowrap}
+/* 批量操作折叠开关：桌面不出现 */
+.toolbar .batch-toggle{display:none}
+@media(max-width:900px){
+  /* 返回按钮只在窄屏出现 */
+  .v22-backbtn{display:inline-flex}
+  /* 页头吸顶：滚动时保留页面上下文；高度对齐 60px 顶栏 */
+  #main .pagehead{position:sticky;top:60px;z-index:25;background:var(--bg);border-bottom:1px solid var(--line)}
+}
+@media(max-width:650px){
+  /* 弹窗：底部抽屉 */
+  .modal{align-items:flex-end;padding:0}
+  .modalbox{width:100%;max-width:100%;max-height:88vh;border-radius:16px 16px 0 0;padding:16px 14px 12px;overflow:auto;overscroll-behavior:contain}
+  .modalbox .modalhead{position:sticky;top:-16px;z-index:3;background:var(--card);padding-top:6px}
+  .modalbox input,.modalbox select,.modalbox textarea{min-height:40px;font-size:15px}
+  .modalbox #form .field.full:last-child{position:sticky;bottom:-12px;z-index:2;background:var(--card);padding:10px 0 4px;margin-top:0}
+  .modalbox #form .field.full:last-child button{width:100%;min-height:44px}
+  /* 触控尺寸：可点元素至少 40px */
+  .small{min-height:40px;padding:8px 12px}
+  .toolbar button{min-height:40px}
+  .v22-topbar .tbtn{min-height:40px}
+  .v22-backbtn{min-height:40px;min-width:40px}
+  /* 卡片右上角「全部提醒 →」等文字链接也补足触控高度 */
+  .v24-card .ch .link{min-height:40px;display:inline-flex;align-items:center}
+  /* 批量操作默认收起，点开再显示 */
+  .toolbar .batch-toggle{display:inline-flex!important;align-items:center}
+  .toolbar.batch-collapsed:not(.batch-open)>*:not(.batch-toggle){display:none!important}
+}
