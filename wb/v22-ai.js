@@ -544,8 +544,8 @@
    * 七、业务 AI 工作台
    * ============================================================ */
   const BENCHES={
-    'ai-daily':{title:'AI日报生成',sub:'勾选真实记录 → 按《日报标准写法》生成 → 编辑后保存',scene:'daily',save:'daily'},
-    'ai-weekly':{title:'AI周报生成',sub:'勾选本周真实记录与素材 → 按《周报标准写法》生成',scene:'weekly',save:'weekly'},
+    'ai-daily':{title:'AI日报生成',sub:'勾选真实记录 → 按《日报标准写法》生成 → 编辑后保存',scene:'daily',save:'daily',log:'report-daily'},
+    'ai-weekly':{title:'AI周报生成',sub:'勾选本周真实记录与素材 → 按《周报标准写法》生成',scene:'weekly',save:'weekly',log:'report-weekly'},
     'ai-todo':{title:'AI待办拆解',sub:'写一句话目标或粘一段需求 → 拆成带交付物/依赖/耗时/优先级/责任人的待办清单',scene:'todo',save:'none',pickCtx:true,
       raw:{label:'要拆解的目标或任务',ph:'一句话也可以，例如：示范项目A 新品要在 12/20 完成试产，帮我把齐套、排产、试产准备拆到人头上。也可以直接粘一段客户/领导的需求原文。'}},
     'ai-minutes':{title:'AI会议纪要',sub:'粘会议记录或口述原稿 → 出结论、决议、待办、未决项、风险',scene:'minutes',save:'none',
@@ -693,7 +693,7 @@
       const SVC=window.PMCAISVC;
       let content='',trace=null;
       if(SVC&&SVC.invoke){
-        const r=await SVC.invoke(buildMessages(b.scene,taskOf(key),ctx),{signal:abortCtrl.signal,temperature:0.6,scene:b.scene});
+        const r=await SVC.invoke(buildMessages(b.scene,taskOf(key),ctx),{signal:abortCtrl.signal,temperature:0.6,scene:b.log||b.scene});
         if(!r.ok){setStatus(key,'❌ '+(r.error?r.error.message:'生成失败')+'（可点「复制 Prompt」降级使用）');toast('生成失败：'+(r.error?r.error.message:''));return}
         content=r.text;trace=r.trace;lastTrace[key]=trace;
       }else{
@@ -844,7 +844,9 @@
     const pv=SVC.preview.open({
       scene:b.scene,candidates:[{title:'保存为'+(SAVE_LABEL[b.save]||'工作内容'),chars:String(text).length}],
       sources:[{type:'ai-output',id:key,label:'本次生成结果'}],
-      summary:'确认后写入「'+(SAVE_LABEL[b.save]||'工作心得')+'」；取消即丢弃，不写库',
+      summary:(b.save==='daily'||b.save==='weekly')
+        ? '确认后把结果带入「'+(b.save==='daily'?'日报生成':'周报生成')+'」页的编辑框（仍不会直接写库，保存由页面按钮完成）；取消即丢弃'
+        : '确认后写入「'+(SAVE_LABEL[b.save]||'工作心得')+'」；取消即丢弃，不写库',
       trace:lastTrace[key]||null,apply:()=>commitSaveOut(key,text)});
     previewDialog('预览：保存生成结果',pv,'确认保存');
   });
@@ -852,14 +854,11 @@
     const b=BENCHES[key];
     const d=S().ensure(),now=new Date().toISOString();
     if(b.save==='daily'){
-      const date=T();const prev=d.dailyReports.find(x=>x.date===date);
-      if(prev){prev.p1=text;prev.updatedAt=now;S().logOp({source:'AI生成',action:'更新日报',entityType:'日报',entityId:prev.id,before:null,after:clone(prev),summary:date})}
-      else{const rec={id:uid('DR'),date,p1:text,p2:'',p3:'',updatedAt:now,source:'ai'};d.dailyReports.unshift(rec);S().logOp({source:'AI生成',action:'保存日报',entityType:'日报',entityId:rec.id,before:null,after:clone(rec),summary:date})}
-      save();toast('已保存为今日日报（可到日报页继续编辑）');
+      handoffReport('daily',T(),text);
+      return {written:0,message:'草稿已带入日报页编辑框，核对后点「保存日报」才会落库'};
     }else if(b.save==='weekly'){
-      const ws=S().weekStart();const prev=d.weeklyReports.find(x=>x.ws===ws);
-      if(prev){prev.p1=text;prev.updatedAt=now}else d.weeklyReports.unshift({id:uid('WR'),ws,we:S().weekEnd(ws),p1:text,p2:'',p3:'',updatedAt:now});
-      save();toast('已保存为本周周报');
+      handoffReport('weekly',S().weekStart(),text);
+      return {written:0,message:'草稿已带入周报页编辑框，核对后点「保存周报」才会落库'};
     }else if(b.save==='achv'){
       const first=text.split('\n').find(x=>x.trim())||'成果卡草稿';
       const rec={id:uid('AC'),title:first.replace(/^[#*\-\s\d.、]+/,'').slice(0,40),summary:text,public:false,createdAt:now,source:'ai'};
@@ -881,6 +880,15 @@
     return {written:1,message:'已保存：'+(SAVE_LABEL[b.save]||'工作心得')};
   }
   function matchProjectLoose(text){const p=db().projects.find(x=>text.includes(x.name));return p?p.name:''}
+  /* 日报/周报的唯一写入口是「日报生成 / 周报生成」页：台架只把结果作为会话草稿带过去。
+     不再直接写 p1、不再覆盖已保存版本、不再产生无 sources 的记录。 */
+  function handoffReport(kind,key,text){
+    const P=window.PMCP2;
+    if(P&&P.setReportDraft)P.setReportDraft(kind,key,text);
+    else{try{localStorage.setItem('pmc_p2_ai_draft',JSON.stringify({kind,key,at:new Date().toISOString(),draft:{p1:String(text||''),p2:'',p3:''}}))}catch(e){}}
+    N().navigate(kind==='daily'?'v22-daily':'v22-weekly');
+    toast('已带入'+(kind==='daily'?'日报页':'周报页')+'草稿：核对后点「保存」才会写入（未改动任何已保存版本）');
+  }
 
   /* ============================================================
    * 八、提示词生成器（让 AI 产出可复用提示词）
