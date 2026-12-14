@@ -182,9 +182,9 @@ window.PMCV22=(()=>{
     const html=meta?meta.render():c.pageView();
     $('#main').innerHTML=html;
     try{c.bindMain()}catch{}
-    /* v22/v21 动作交由 V22ACTION 分发（V1 bindMain 不认识这些代码） */
+    /* v22/v21/v24 动作交由 V22ACTION 分发（V1 bindMain 不认识这些代码，会给它们绑上无效 onclick） */
     document.querySelectorAll('[data-action]').forEach(el=>{const a=el.dataset.action;
-      if(a&&(a.startsWith('v22-')||a.startsWith('v21-')))el.onclick=null});
+      if(a&&(a.startsWith('v22-')||a.startsWith('v21-')||a.startsWith('v24-')))el.onclick=null});
     /* 深链 V1 页内 Tab */
     const tab=ui.pendingTab;ui.pendingTab=null;
     if(tab){const el=document.querySelector(`[data-${tab.type}="${tab.value}"]`);if(el&&el.onclick)el.onclick()}

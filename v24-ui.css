@@ -149,6 +149,21 @@ label{color:var(--muted);font-size:12px}
 /* 「今天先做」优先级序号 */
 .v24-ord{flex:0 0 auto;width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
   font-size:11px;font-weight:700;line-height:1;color:var(--primary);background:var(--primary-weak-2)}
+/* P1-2 快捷录入：一句话 → 预览 → 保存/撤销 */
+.v24-capture{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:12px 14px;margin-bottom:14px;box-shadow:var(--sh-1)}
+.v24-capture .cap-row{display:flex;gap:8px;align-items:center}
+.v24-capture .cap-ico{flex:0 0 auto;display:inline-flex;color:var(--muted)}
+.v24-capture #v24CapInput{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px;line-height:1.4;
+  background:var(--bg-soft);color:var(--text);font-family:inherit}
+.v24-capture #v24CapInput:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-weak)}
+.v24-cap-pv{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px;font-size:13px}
+.v24-cap-pv .cap-title{font-weight:600;margin:6px 0;color:var(--text-strong)}
+.v24-cap-pv .cap-issue{color:var(--danger);font-size:12px}
+.v24-cap-msg{margin-top:8px;font-size:12px;color:var(--muted);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+/* 预览区按钮组：覆盖移动端 .toolbar 的 nowrap/overflow，避免按钮被拉伸和裁切 */
+.v24-capture .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;overflow:visible;max-width:100%;min-width:0;margin-top:8px}
+.v24-capture .toolbar button{flex:0 0 auto;min-height:32px}
+.v24-capture .toolbar>span{flex:1 1 100%;min-width:0}
 .v24-todo{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .v24-todo:last-child{border-bottom:none}
 .v24-todo .dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--line-strong);flex:0 0 auto;cursor:pointer;

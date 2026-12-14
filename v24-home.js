@@ -53,7 +53,96 @@
   const show=k=>hp[k]===undefined?true:!!hp[k];
   const STALE_DAYS=30; // 停滞项目：N 天内无关联记录且无未闭环节点
 
-  /* ---------- 首页板块：顺序与开关（与「系统设置 → 首页布局设置」一一对应） ---------- */
+  /* ---------- P1-2 快捷录入：一句话 → 本轮预览 → 确认保存 → 10 秒内可撤销 ---------- */
+  let capText='',capPv=null,capMsg='',capUndoId=null,capTimer=null;
+  const CAP_DAYS={'今天':0,'昨天':-1,'前天':-2,'明天':1};
+  /* 纯本地规则解析：日期 / 已有项目名 / #标签 / 卡点；不做语义推测，解析结果先给用户看 */
+  function capParseText(txt){
+    let text=String(txt||'').replace(/\s+/g,' ').trim();
+    if(!text)return null;
+    const out={date:today(),project:'',title:'',tags:[],issue:'',raw:text};
+    let dateWord='';
+    Object.keys(CAP_DAYS).forEach(k=>{if(!dateWord&&text.indexOf(k)>=0){dateWord=k;out.date=addD(today(),CAP_DAYS[k])}});
+    const md=text.match(/(?<!\d)(\d{1,2})\s*[月/-]\s*(\d{1,2})\s*日?/);
+    if(md){const mm=+md[1],dd=+md[2];if(mm>=1&&mm<=12&&dd>=1&&dd<=31)
+      out.date=today().slice(0,4)+'-'+String(mm).padStart(2,'0')+'-'+String(dd).padStart(2,'0')}
+    out.tags=(text.match(/#[\u4e00-\u9fa5A-Za-z0-9_-]{1,12}/g)||[]).map(x=>x.slice(1)).slice(0,5);
+    const mi=text.match(/(?:卡点|问题|阻塞|难点|风险)\s*[:：]?\s*([^。；;\n]+)/);
+    if(mi)out.issue=mi[1].trim();
+    let names=[];
+    try{names=(C().db().projects||[]).map(p=>p.name).filter(Boolean)}catch(e){names=[]}
+    const hit=names.slice().sort((a,b)=>String(b).length-String(a).length).find(n=>text.indexOf(n)>=0);
+    if(hit)out.project=hit;
+    let t=text;
+    out.tags.forEach(x=>{t=t.split('#'+x).join(' ')});
+    if(mi)t=t.split(mi[0]).join(' ');
+    if(dateWord)t=t.split(dateWord).join(' ');
+    t=t.replace(/^[，,、:：\s-]+|[，,、:：\s-]+$/g,'').replace(/\s+/g,' ').trim();
+    out.title=t.slice(0,80)||'工作记录';
+    return out;
+  }
+  function capBar(){
+    const p=capPv;
+    const pv=p?`<div class="v24-cap-pv">
+        <div class="cap-line"><b>将保存：</b><span>${esc(p.date)}</span>${p.project?` · <span class="tagx blue">${esc(p.project)}</span>`:' · 未关联项目'}${p.tags.length?p.tags.map(t=>`<span class="tagx">#${esc(t)}</span>`).join(''):''}</div>
+        <div class="cap-title">${esc(p.title)}</div>
+        ${p.issue?`<div class="cap-issue">卡点：${esc(p.issue)}</div>`:''}
+        <div class="toolbar" style="margin-top:8px">
+          <button class="small primary" data-action="v24-cap-save">保存记录</button>
+          <button class="small" data-action="v24-cap-full">补充字段（完整表单）</button>
+          <button class="small" data-action="v24-cap-cancel">取消</button>
+          <span class="muted" style="font-size:12px">不改再按回车也直接保存</span>
+        </div></div>`:'';
+    const msg=capMsg?`<div class="v24-cap-msg">${esc(capMsg)}${capUndoId?`<button class="small" data-action="v24-cap-undo">撤销</button>`:''}</div>`:'';
+    return `<div class="v24-capture">
+      <div class="cap-row"><span class="cap-ico">${IC.rec||''}</span>
+        <input id="v24CapInput" type="text" maxlength="200" autocomplete="off" value="${esc(capText)}"
+          placeholder="一句话记录，回车预览：省电 Ultra 跟了首检会议 #会议 卡点：模具未到">
+        <button class="small primary" data-action="v24-cap-parse">解析</button>
+      </div>${pv}${msg}</div>`;
+  }
+  const capFocus=()=>{try{const el=document.getElementById('v24CapInput');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}}catch(e){}};
+  function capPreview(){
+    capPv=capParseText(capText);
+    capMsg='';
+    N.renderMain();capFocus();
+  }
+  function capCommit(){
+    const p=capPv;if(!p)return;
+    const C0=window.PMC_CORE;if(!C0){try{N.toast('核心存储未加载，已取消保存')}catch(e){}return}
+    const d=C0.db();
+    const rec={id:'R'+Date.now().toString(36),date:p.date,project:p.project||'',title:p.title,tags:p.tags.slice(),
+      issue:p.issue||'',done:'',learn:'',insight:'',public:false};
+    d.records=(Array.isArray(d.records)?d.records:[]);
+    d.records.unshift(rec);
+    try{window.PMCSTORE.save()}catch(e){try{N.toast('保存失败：'+(e&&e.message||e))}catch(_){}return}
+    capUndoId=rec.id;capPv=null;capText='';
+    capMsg='已保存 1 条：'+p.title+'（10 秒内可撤销）';
+    if(capTimer)clearTimeout(capTimer);
+    capTimer=setTimeout(()=>{capUndoId=null;capMsg='';try{N.renderMain()}catch(e){}},10000);
+    N.renderMain();
+    try{N.toast('已保存到工作记录；要补完成情况点「补充字段」')}catch(e){}
+  }
+  function capUndo(){
+    if(!capUndoId)return;
+    const C0=window.PMC_CORE;if(!C0)return;
+    const d=C0.db();
+    d.records=(Array.isArray(d.records)?d.records:[]).filter(r=>r.id!==capUndoId);
+    try{window.PMCSTORE.save()}catch(e){}
+    if(capTimer)clearTimeout(capTimer);
+    capUndoId=null;capMsg='已撤销，这条记录未写入';
+    N.renderMain();
+  }
+  /* 输入框回车：先出预览；预览未改动时再按回车直接保存 */
+  document.addEventListener('keydown',e=>{
+    const el=e.target;
+    if(!el||el.id!=='v24CapInput'||e.key!=='Enter')return;
+    e.preventDefault();
+    capText=String(el.value||'');
+    if(capPv&&capPv.raw===capText)capCommit();else capPreview();
+  });
+  document.addEventListener('input',e=>{const el=e.target;if(el&&el.id==='v24CapInput')capText=String(el.value||'')});
+
   const LAYOUT_BLOCKS=[['focus','今天先做'],['todo','今日行动'],['quick','快速入口'],['overview','智能概览'],
     ['proj','项目进度'],['recent','近期工作动态'],['due','即将到期（7 天）'],['achv','成果沉淀'],
     ['study','学习计划'],['week','本周节奏与趋势'],['eng','英语成长'],['cal','工作日历']];
@@ -437,6 +526,8 @@
         ${kpi('amber','achv','待沉淀成果',s.pendingAchv.length,' 条',`已有成果卡 ${s.cards.length} 张`,'achievements',{nav:'achievements',text:'从工作记录提炼成果'})}
       </div>
 
+      ${capBar()}
+
       <!-- 手机端四列紧凑快捷区（桌面隐藏；复用既有真实动作） -->
       <div class="v24-quick-mobile">
         <button data-action="new-record"><span class="qi">${IC.rec}</span><span>工作记录</span></button>
@@ -459,19 +550,35 @@
 
   /* ---------- T1.9 智能概览动作：服务层生成 → 内存预览 → 采纳/丢弃 ---------- */
   const onA=(a,fn)=>{try{window.PMCSTORE&&PMCSTORE.on(a,fn)}catch(e){}};
+  onA('v24-cap-parse',()=>{const el=document.getElementById('v24CapInput');if(el)capText=String(el.value||'');capPreview()});
+  onA('v24-cap-save',()=>capCommit());
+  onA('v24-cap-cancel',()=>{capPv=null;capMsg='';N.renderMain();capFocus()});
+  onA('v24-cap-undo',()=>capUndo());
+  onA('v24-cap-full',()=>{
+    const p=capPv;if(!p)return;
+    if(typeof window.action!=='function'&&!(window.PMC_CORE&&window.PMC_CORE.action)){try{N.toast('完整表单未加载，请先直接保存或到工作记录页新增')}catch(e){}return}
+    try{(window.PMC_CORE&&window.PMC_CORE.action)?window.PMC_CORE.action('new-record'):window.action('new-record')}catch(e){try{N.toast('打开完整表单失败')}catch(_){}return}
+    const form=document.querySelector('.modal #form');
+    if(!form)return;
+    const set=(k,v)=>{const el=form.elements[k];if(el&&v!==undefined&&v!==null&&String(v)!=='')el.value=v};
+    set('date',p.date);set('project',p.project);set('title',p.title);set('tags',p.tags.join(','));
+    if(p.issue)set('issue',p.issue);
+    const idea=form.querySelector('#recIdea');if(idea)idea.value=p.raw;
+    try{N.toast('已把解析结果填进完整表单，可补完成情况后再保存')}catch(e){}
+  });
   onA('v24-overview-ai',async()=>{
     const SVC=window.PMCAISVC;
-    if(!SVC){try{N().toast('智能服务层未加载，无法生成概览')}catch(e){}return}
+    if(!SVC){try{N.toast('智能服务层未加载，无法生成概览')}catch(e){}return}
     const ctx=SVC.context.buildContext('home-overview');
     const s=data();
     ovPv=null;
     if(!SVC.config().enabled){
       ov={text:SVC.localSummary('home-overview'),mode:'local',at:''};
-      N().renderMain();
-      try{N().toast('AI 未启用：已用本地规则生成概览（数字来自本机真实数据）')}catch(e){}
+      N.renderMain();
+      try{N.toast('AI 未启用：已用本地规则生成概览（数字来自本机真实数据）')}catch(e){}
       return;
     }
-    try{N().toast('正在生成概览…（只发送勾选的业务上下文，已硬排除求职/面试/词汇）')}catch(e){}
+    try{N.toast('正在生成概览…（只发送勾选的业务上下文，已硬排除求职/面试/词汇）')}catch(e){}
     const msgs=[
       {role:'system',content:'你是 PMC 工作台的概览助手。只能使用给定事实归纳，不得新增或推测任何数字与结论。输出 3~5 行纯文本，每行一个要点，不要 Markdown 标题与列表符号。'},
       {role:'system',content:'【唯一事实来源】\n'+ctx.lines.map(l=>'- '+l).join('\n')},
@@ -480,28 +587,28 @@
     const r=await SVC.invoke(msgs,{scene:'home-overview',temperature:0.3,maxTokens:600});
     if(!r.ok){
       ov={text:SVC.localSummary('home-overview')+'\n（AI 调用失败，已回退本地规则：'+((r.error&&r.error.message)||'未知错误')+'）',mode:'local',at:''};
-      N().renderMain();
-      try{N().toast('AI 生成失败，已回退本地规则概览')}catch(e){}
+      N.renderMain();
+      try{N.toast('AI 生成失败，已回退本地规则概览')}catch(e){}
       return;
     }
     ovPv=SVC.preview.open({scene:'home-overview',candidates:[],sources:ctx.sources,summary:r.text,trace:r.trace});
-    N().renderMain();
-    try{N().toast('已生成预览：点「采纳概览」才显示；不写库，刷新即丢弃')}catch(e){}
+    N.renderMain();
+    try{N.toast('已生成预览：点「采纳概览」才显示；不写库，刷新即丢弃')}catch(e){}
   });
   onA('v24-overview-accept',()=>{
     const SVC=window.PMCAISVC;
-    if(!ovPv||!SVC){try{N().toast('没有待采纳的概览')}catch(e){}return}
+    if(!ovPv||!SVC){try{N.toast('没有待采纳的概览')}catch(e){}return}
     const text=ovPv.summary,at=ovPv.at;
     SVC.preview.confirm(ovPv.id);
     ov={text,mode:'ai',at};ovPv=null;
-    N().renderMain();
-    try{N().toast('已采纳本次概览（仅内存，刷新即丢弃，不写库）')}catch(e){}
+    N.renderMain();
+    try{N.toast('已采纳本次概览（仅内存，刷新即丢弃，不写库）')}catch(e){}
   });
   onA('v24-overview-drop',()=>{
     const SVC=window.PMCAISVC;
     if(SVC&&ovPv)SVC.preview.cancel();
-    ovPv=null;N().renderMain();
-    try{N().toast('已丢弃预览，未产生任何写入')}catch(e){}
+    ovPv=null;N.renderMain();
+    try{N.toast('已丢弃预览，未产生任何写入')}catch(e){}
   });
 })();
 
