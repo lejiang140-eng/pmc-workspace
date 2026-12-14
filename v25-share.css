@@ -43,6 +43,10 @@ body.v25-aibar #main{padding-bottom:44px}
 .v25-ai-acts{display:flex;gap:6px}
 .v25-ai-acts button{padding:4px 10px;border-radius:8px;border:1px solid var(--primary-weak);background:#fff;color:var(--primary);font:600 12px/1 inherit;cursor:pointer}
 .v25-ai-acts button:hover{background:#eef4ff}
+/* 收起后折叠为右下角小胶囊，可点击展开；窄屏（提示条本身隐藏）一并隐藏 */
+.v25-aibar-pill{position:fixed;right:16px;bottom:16px;z-index:8700;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid var(--primary-weak);background:rgba(244,248,255,.96);color:var(--primary);font:600 12px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(28,58,110,.10);backdrop-filter:blur(6px)}
+.v25-aibar-pill:hover{background:#eef4ff}
+.v25-aibar-pill .dot{width:7px;height:7px;border-radius:50%;background:#c9d3e3;display:inline-block;flex:0 0 auto}
 
 .v25-genbtn{padding:6px 12px;border-radius:9px;border:1px dashed var(--primary-weak);background:var(--primary-weak-2);color:var(--primary);font:600 12.5px/1 inherit;cursor:pointer}
 
@@ -74,6 +78,7 @@ body.v25-aibar #main{padding-bottom:44px}
 /* 手机端：取消常驻 AI 状态栏与左下数据悬浮球，入口收敛到侧栏「数据备份」与 AI 轻量按钮；功能不删除 */
 @media (max-width:900px){
   #v25AiBar{display:none!important}
+  .v25-aibar-pill{display:none!important}
   #v25Fab{display:none!important}
   #v25Panel{display:none!important}
   body.v25-aibar #main{padding-bottom:90px}

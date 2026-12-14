@@ -191,7 +191,7 @@
           guardTimer = setTimeout(function () {
             guardTimer = null;
             if (!document.getElementById('v25Fab')) injectUI();
-            if (!barClosed && !document.getElementById('v25AiBar')) aiNotice();
+            if (!document.getElementById('v25AiBar') && !document.getElementById('v25AiPill')) { barClosed = false; aiNotice(); }
           }, 120);
         }).observe(document.body, { childList: true });
       } catch (e) {}
@@ -211,17 +211,50 @@
       return baseUrl;
     } catch (e) { return ''; }
   }
-  function aiNotice() {
+  /* 提示条收起状态：本地记忆，收起后折叠为左下角小胶囊，可随时展开 */
+  function aiBarCollapsed() { return lsGet('pmc_v25_aibar_collapsed') === '1'; }
+  function setAiBarCollapsed(v) { lsSet('pmc_v25_aibar_collapsed', v ? '1' : '0'); }
+  function removeAiBar() {
+    var b = document.getElementById('v25AiBar');
+    if (b) b.remove();
+    document.body.classList.remove('v25-aibar');
+  }
+  function aiPill() {
     if (aiBackend()) return;
+    if (document.getElementById('v25AiPill')) return;
+    var p = document.createElement('button');
+    p.id = 'v25AiPill';
+    p.type = 'button';
+    p.className = 'v25-aibar-pill';
+    p.title = '点击展开「AI 未启用」提示';
+    p.innerHTML = '<span class="dot"></span>AI 说明';
+    p.onclick = function () {
+      setAiBarCollapsed(false);
+      p.remove();
+      barClosed = false;
+      aiNotice();
+    };
+    document.body.appendChild(p);
+  }
+  function aiNotice() {
+    if (aiBackend()) { removeAiBar(); var q = document.getElementById('v25AiPill'); if (q) q.remove(); return; }
     if (document.getElementById('v25AiBar')) return;
+    if (aiBarCollapsed()) { barClosed = true; aiPill(); return; }
     var bar = document.createElement('div');
     bar.id = 'v25AiBar';
     bar.innerHTML = '<span class="v25-ai-long">⚪ <b>AI 增强未启用，基础功能可以正常使用。</b>记录、项目、成果卡、简历、英语、日报周报、备份导入导出全部可用；想用 AI 可自行配置自己的 API Key，费用自负。</span>' +
       '<span class="v25-ai-short">⚪ <b>AI 增强未启用</b> · 基础功能全部可用</span>' +
-      '<span class="v25-ai-acts"><button id="v25GenDaily">本地生成日报</button><button id="v25GenWeekly">本地生成周报</button><button id="v25AiClose">收起</button></span>';
+      '<span class="v25-ai-acts"><button id="v25GenDaily">本地生成日报</button><button id="v25GenWeekly">本地生成周报</button><button id="v25AiClose" title="收起为左下角小按钮，可随时展开">收起</button></span>';
     document.body.appendChild(bar);
     document.body.classList.add('v25-aibar');
-    document.getElementById('v25AiClose').onclick = function () { barClosed = true; bar.remove(); document.body.classList.remove('v25-aibar'); };
+    var pill = document.getElementById('v25AiPill');
+    if (pill) pill.remove();
+    document.getElementById('v25AiClose').onclick = function () {
+      barClosed = true;
+      setAiBarCollapsed(true);
+      removeAiBar();
+      aiPill();
+    };
     document.getElementById('v25GenDaily').onclick = function () { localDraft('daily'); };
     document.getElementById('v25GenWeekly').onclick = function () { localDraft('weekly'); };
   }
@@ -230,9 +263,10 @@
     var b = document.getElementById('v25AiBar');
     if (aiBackend()) {
       if (b) { b.remove(); document.body.classList.remove('v25-aibar'); }
+      var p = document.getElementById('v25AiPill'); if (p) p.remove();
       return;
     }
-    if (!b && !barClosed) aiNotice();
+    if (!b && !document.getElementById('v25AiPill')) aiNotice();
   });
 
   /* 本地模板生成（纯规则，不联网） */
