@@ -184,8 +184,7 @@
         model: '', gap: p.pr ? '优先级 ' + p.pr : '', action: '',
         due: p.due, status: '待办', createdAt: now,
         source: p.srcLabel || '待办提取',
-        note: `来源：${p.srcLabel || ''}（${p.srcType}:${p.srcId}）· ${String(p.note || '').slice(0, 200)}`,
-        srcRef: { type: p.srcType, id: p.srcId }
+        note: `来源：${p.srcLabel || ''}（${p.srcType}:${p.srcId}）· ${String(p.note || '').slice(0, 200)}`
       });
       n++;
     });
