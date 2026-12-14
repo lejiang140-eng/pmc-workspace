@@ -35,54 +35,109 @@
   const dataURLBlob=url=>{const [h,data]=url.split(',');const mime=(h.match(/:(.*?);/)||[])[1]||'application/octet-stream';
     const bin=atob(data),arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);return new Blob([arr],{type:mime})};
 
-  /* ---------- 完整备份（业务数据 + 附件本体 base64） ---------- */
+  /* ---------- 完整备份（v3：业务白名单 + 附件本体；AI 对话/提示词/日志默认排除） ---------- */
+  const SVC=()=>window.PMCAISVC;
+  function exportSel(){
+    const nodes=[...document.querySelectorAll('[data-expcat]')];
+    if(!nodes.length)return null;                       /* 页面未渲染勾选框时按全部业务类别 */
+    return nodes.filter(x=>x.checked).map(x=>x.dataset.expcat);
+  }
   async function fullBackup(){
+    const S=SVC();
+    if(!S){toast('智能服务层未加载，已取消导出');return}
     try{
+      const plan=S.backup.exportPlan({scope:'full',groups:exportSel()});
       const vault=await openIDB(),tx=vault.transaction('files','readonly'),req=tx.objectStore('files').getAll();
       req.onsuccess=async()=>{
         try{
           const files=[];for(const f of req.result)files.push({id:f.id,name:f.name,type:f.type,size:f.size,data:await blob64(f.blob)});
-          const out={schema:'PMC_ERP_V22_FULL',version:2.2,exportedAt:new Date().toISOString(),db:clone(db()),files};
-          download(JSON.stringify(out),'PMC工作台账V2.2完整备份.json','application/json');
+          plan.payload.files=files;
+          plan.payload.filesCount=files.length;
+          download(JSON.stringify(plan.payload),plan.fileName,'application/json');
           localStorage.setItem('pmc_v22_lastbackup',new Date().toISOString());
-          toast('完整备份已导出');
+          toast('完整备份已导出：业务数据 '+(plan.summary.groups.reduce((a,g)=>a+g.count,0))+' 条 + 附件 '+files.length+' 个（不含 AI 对话正文/提示词/日志/Key）');
         }catch(e){toast('附件编码失败：'+e.message)}
       };
-    }catch(e){toast('备份失败：IndexedDB不可用')}
+      req.onerror=()=>toast('读取附件库失败，已取消导出');
+    }catch(e){toast('备份失败：'+e.message)}
   }
 
-  /* ---------- 带格式校验的导入（审计发现 C 修复） ---------- */
-  const KNOWN=['records','projects','milestones','changes','reviews','skills','plans','applications','interviews','questions','vocab','essays','speaking','attachments','tags','snapshots','templates','achievementCards','v21Links','version','chatBatches','chatMessages','chatJudgments'];
+  /* ---------- 带格式校验的导入（v3 分类恢复 / v2.2 兼容 + 原子保护） ---------- */
+  const KNOWN=['records','projects','milestones','changes','reviews','skills','plans','applications','interviews','questions','vocab','essays','speaking','attachments','tags','snapshots','templates','achievementCards','v21Links','version','chatBatches','chatMessages','chatJudgments','materials','materialArchive','dailyReports','weeklyReports','pilotItems','materialReady','demands','retros','resumeVersions','sops','insights','opLog','recycleBin','aiPrompts','aiHistory','aiCallLogs','standards'];
   function importJSON(){
     const i=document.createElement('input');i.type='file';i.accept='.json,application/json';
     i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();
-      r.onload=async()=>{
-        try{
-          const x=JSON.parse(r.result);
-          // 兼容三种历史格式：完整备份(db/files)、面板备份(data/attachments)、裸业务库 JSON
-          const src=x.db||x.data||x;
-          const files=(x.files||x.attachments||[]).map(f=>({id:f.id||f.key,name:f.name||'',type:f.type||'',size:f.size||0,data:f.data||''}));
-          const knownArrs=['records','projects','milestones','changes','plans','applications','vocab'];
-          const hit=knownArrs.filter(k=>Array.isArray(src[k])).length;
-          if(hit<2)throw Error('不是本系统的备份文件（未识别出业务集合）');
-          const unknown=Object.keys(src).filter(k=>!KNOWN.includes(k));
-          const msg=`识别到业务数据：${knownArrs.join('、')} 等集合。\n`+
-            (unknown.length?`⚠️ 发现 ${unknown.length} 个未知字段：${unknown.slice(0,8).join('、')}${unknown.length>8?'…':''}\n`:'')+
-            (files.length?`包含 ${files.length} 个附件本体，将恢复到 IndexedDB。\n`:'')+
-            '导入将覆盖当前本地数据，建议先导出备份。确定继续？';
-          if(!confirm(msg))return;
-          if(files.length){
-            const v=await openIDB(),tx=v.transaction('files','readwrite');
-            tx.objectStore('files').clear();
-            for(const file of files)tx.objectStore('files').put({id:file.id,name:file.name,type:file.type,size:file.size,blob:dataURLBlob(file.data)});
-            tx.oncomplete=()=>{C().setDb({...C().fresh(),...src});save();toast('完整备份恢复成功');renderApp()};
-            tx.onerror=()=>toast('附件恢复失败（业务数据已恢复）');
-          }else{
-            C().setDb({...C().fresh(),...src});save();toast('备份导入成功');renderApp();
-          }
-        }catch(e){toast('备份文件无效：'+e.message)}};
+      r.onload=()=>{
+        let x=null;
+        try{x=JSON.parse(r.result)}catch(e){toast('备份文件无效：不是合法 JSON');return}
+        const S=SVC();
+        if(!S){toast('智能服务层未加载，已取消导入');return}
+        const plan=S.backup.planImport(x);
+        if(!plan.ok){toast('备份文件无效：'+plan.error);return}
+        importDialog(x,plan);
+      };
+      r.onerror=()=>toast('文件读取失败');
       r.readAsText(f)};
     i.click();
+  }
+  function importDialog(x,plan){
+    const S=SVC();
+    if(plan.kind==='ai-assets'){
+      const ps=(x.aiAssets&&x.aiAssets.prompts)||[];
+      const html=`${S.backup.importSummaryHTML(plan)}
+        <div style="margin:8px 0"><b>选择要合并的 AI 资产</b></div>
+        ${ps.length?ps.map(p=>`<label class="ctxitem"><input type="checkbox" data-imppr value="${esc(p.id||p.key||'')}"><span><em>${esc(p.builtin?'内置':'自定义')}</em>${esc(p.name||p.id||'')}</span></label>`).join(''):'<div class="muted">文件内没有自定义提示词</div>'}
+        <label class="ctxitem"><input type="checkbox" data-impstd><span><em>标准</em>自定义写作标准</span></label>
+        ${(x.aiChat||[]).length?`<label class="ctxitem"><input type="checkbox" data-impchat><span><em>对话</em>历史 AI 对话正文 ${x.aiChat.length} 条（默认不导入）</span></label>`:''}
+        <div class="toolbar"><button class="primary" id="imp-ok">确认合并（不覆盖业务数据）</button><button id="imp-cancel">取消</button></div>`;
+      const m=C().modal({title:'导入 AI 资产',html});
+      m.querySelector('#imp-cancel').onclick=()=>m.remove();
+      m.querySelector('#imp-ok').onclick=async()=>{
+        const prompts=[...m.querySelectorAll('[data-imppr]:checked')].map(e=>e.value);
+        const includeStandards=!!m.querySelector('[data-impstd]')&&m.querySelector('[data-impstd]').checked;
+        const includeChat=!!m.querySelector('[data-impchat]')&&m.querySelector('[data-impchat]').checked;
+        m.remove();
+        const r=await S.backup.applyImport(x,{prompts,includeStandards,includeChat});
+        toast(r.ok?r.message:('导入失败：'+r.message));
+        if(r.ok)renderApp();
+      };
+      return;
+    }
+    const groups=plan.groups.filter(g=>g.inFile);
+    const html=`${S.backup.importSummaryHTML(plan)}
+      <div class="muted" style="margin:8px 0">选择要恢复的业务类别（未勾选的类别逐集合保持原值，不会被覆盖）：</div>
+      ${groups.map(g=>`<label class="ctxitem"><input type="checkbox" data-impcat value="${esc(g.id)}" checked><span><em>${esc(g.label)}</em>${g.count} 条</span></label>`).join('')}
+      ${(plan.ai.legacyPrompts||plan.ai.prompts||plan.ai.chat)?`<div style="margin:8px 0"><b>AI 资产（默认不恢复）</b></div>
+      ${ (plan.kind==='v3'?plan.ai.prompts:plan.ai.legacyPrompts)?`<label class="ctxitem"><input type="checkbox" data-imppr-all><span><em>提示词</em>自定义提示词 ${plan.kind==='v3'?plan.ai.prompts:plan.ai.legacyPrompts} 条（合并，不覆盖业务）</span></label>`:''}
+      ${plan.ai.chat?`<label class="ctxitem"><input type="checkbox" data-impchat><span><em>对话</em>历史 AI 对话正文 ${plan.ai.chat} 条（可能含私密内容，默认不导入）</span></label>`:''}`:''}
+      <div class="notice warn">导入前会自动生成一条「导入前快照」，可在版本历史回退。附件恢复采用先暂存后提交：任一步失败，业务数据与附件均保持导入前状态。</div>
+      <div class="toolbar"><button class="primary" id="imp-ok">确认导入</button><button id="imp-cancel">取消</button></div>`;
+    const m=C().modal({title:'导入备份（分类恢复）',html});
+    m.querySelector('#imp-cancel').onclick=()=>m.remove();
+    m.querySelector('#imp-ok').onclick=async()=>{
+      const sel={groups:[...m.querySelectorAll('[data-impcat]:checked')].map(e=>e.value),
+        aiPrompts:!!(m.querySelector('[data-imppr-all]')&&m.querySelector('[data-imppr-all]').checked)};
+      const includeChat=!!(m.querySelector('[data-impchat]')&&m.querySelector('[data-impchat]').checked);
+      if(!sel.groups.length&&!sel.aiPrompts&&!includeChat){toast('至少勾选一个类别');return}
+      if(!confirm('确认按所选类别恢复？未勾选的类别不会被覆盖；恢复前会自动生成快照。'))return;
+      m.remove();
+      toast('正在恢复…（先暂存附件，失败会自动回滚）');
+      try{
+        const r=await S.backup.applyImport(x,sel);
+        toast(r.ok?r.message:('导入失败：'+r.message));
+        if(r.ok)renderApp();
+      }catch(e){toast('导入失败，已保持原数据：'+e.message)}
+    };
+  }
+  /* 从「导入前快照」回退（业务数据；含附件时不回滚附件本体） */
+  function restoreImportSnapshot(idv){
+    const s=(db().snapshots||[]).find(x=>x.id===idv);
+    if(!s||!s.beforeFull||!s.beforeFull.db){toast('该快照没有可回退的完整内容');return}
+    if(!confirm('回退到「'+(s.date||'')+'」的导入前状态？当前业务数据会被替换（附件本体若未包含在快照内则保持现状）。'))return;
+    const restored={...C().fresh(),...clone(s.beforeFull.db)};
+    restored.snapshots=[clone(s),...(restored.snapshots||[])].slice(0,200); /* 保留该快照，便于再次回退 */
+    C().setDb(restored);
+    save();renderApp();toast('已回退到导入前快照');
   }
 
   /* ---------- 一致性检查 ---------- */
@@ -125,19 +180,37 @@
   const head=(t,s)=>C().head(t,s);
   const RP=(id,group,title,render)=>N().registerPage(id,{group,title,render});
   RP('v21backup','数据中心 · 备份','完整备份与数据检查',()=>{
-    return `${head('完整备份与数据检查','业务数据 + 附件本体一并导出；导入前强制格式校验')}
+    const S=SVC();
+    const gs=S?S.backup.groupStats():[];
+    const ai=S?S.backup.aiStats():{prompts:[],customPrompts:0,chat:0,logs:0};
+    const totalBiz=gs.reduce((a,g)=>a+g.count,0);
+    return `${head('完整备份与数据检查','业务数据 + 附件本体一并导出；AI 对话/提示词/日志/Key 默认不进备份')}
     <div class="grid2">
-    <div class="card"><h3 class="sectiontitle">${I.download||''} 导出</h3>
-    <p class="muted">完整备份包含业务数据库、快照、关联、附件元数据与附件本体（Base64），可用于完整恢复；文件可能较大，请保存到其他设备或云盘。</p>
-    <div class="toolbar"><button class="primary" data-action="v21-full-backup">导出完整备份（含附件本体）</button>
-    <button data-action="v22-export-json">仅导出业务数据 JSON（不含附件）</button></div>
+    <div class="card"><h3 class="sectiontitle">${I.download||''} 导出（分类）</h3>
+    <p class="muted">先勾选要导出的类别：<b>当前共 ${totalBiz} 条业务数据</b>。完整备份含附件本体（Base64），文件可能较大。</p>
+    <div class="ctxwrap">${gs.map(g=>`<label class="ctxitem"><input type="checkbox" data-expcat value="${esc(g.id)}" checked><span><em>${esc(g.label)}</em>${g.count} 条${g.risk?' · '+esc(g.risk):''}</span></label>`).join('')}</div>
+    <div class="notice warn">${esc(S?S.backup.riskText('biz'):'')}<br>附件本体只在「完整备份」中携带；业务 JSON 不含附件、不含 AI 对话正文、不含自定义提示词。</div>
+    <div class="toolbar"><button class="primary" data-action="v21-full-backup">导出完整备份（业务+附件）</button>
+    <button data-action="v22-export-json">导出业务数据 JSON（不含附件）</button></div>
     <ul class="muted" style="margin:8px 0 0;line-height:1.7">
-    <li>完整 JSON：业务数据 + 附件本体（Base64）一并打包，可完整恢复。</li>
-    <li>业务数据 JSON：仅含业务集合，<b>不含附件二进制本体</b>；附件请用完整备份恢复。</li>
+    <li>完整 JSON：勾选的业务集合 + 附件本体（Base64），可完整恢复。</li>
+    <li>业务数据 JSON：勾选的业务集合，<b>不含附件二进制本体</b>；附件请用完整备份恢复。</li>
     <li>CSV：仅记录 / 词汇表格数据，用于分析或交换，<b>不等同完整系统备份</b>。</li></ul></div>
-    <div class="card"><h3 class="sectiontitle">${I.upload||''} 导入（带校验）</h3>
-    <p class="muted">导入前校验文件格式、识别未知字段并提示覆盖风险；异构系统的备份会被拒绝。</p>
-    <div class="toolbar"><button class="primary" data-action="v21-full-restore">导入完整/业务备份</button></div></div>
+
+    <div class="card"><h3 class="sectiontitle">${I.lock||''} AI 资产（独立导出）</h3>
+    <p class="muted">内置提示词不导出（可用内置模板恢复）；只有你勾选的自定义提示词会写入 <b>aiAssets.prompts</b>。默认不导出对话正文、不导出调用日志、不含 API Key。</p>
+    ${ai.prompts.length?`<div class="ctxwrap">${ai.prompts.map(p=>`<label class="ctxitem"><input type="checkbox" data-expai value="${esc(p.id||'')}"><span><em>自定义</em>${esc(p.name||p.id||'')}</span></label>`).join('')}</div>`
+      :'<div class="empty">暂无自定义提示词（内置提示词不会导出）</div>'}
+    <div class="toolbar"><label class="muted"><input type="checkbox" id="ai-exp-std"> 含自定义写作标准</label>
+      <label class="muted"><input type="checkbox" id="ai-exp-chat"> 含历史 AI 对话正文（默认关）</label></div>
+    <div class="notice">AI 对话正文 ${ai.chat} 条、调用日志 ${ai.logs} 条默认都不导出；导出后文件名会标注为「AI资产」。</div>
+    <div class="toolbar"><button data-action="v22-export-ai">导出 AI 资产（仅勾选项）</button></div></div>
+
+    <div class="card"><h3 class="sectiontitle">${I.upload||''} 导入（分类恢复 + 原子保护）</h3>
+    <p class="muted">导入前展示文件内类别与条数；v3 备份按勾选类别恢复，未勾选类别逐集合保持原值；v2.2 旧备份兼容读取但不再无提示全量覆盖。</p>
+    <div class="toolbar"><button class="primary" data-action="v21-full-restore">导入完整/业务/AI 资产备份</button></div>
+    <div class="notice warn">恢复前自动生成「导入前快照」；附件采用先暂存后提交，任一步失败业务数据与附件均保持导入前状态。</div></div>
+
     <div class="card"><h3 class="sectiontitle">${I.search||''} 一致性检查</h3>
     <p class="muted">检查数组完整性、重复ID、关联孤儿与附件本体缺失；只报告，不自动修改。</p>
     <div class="toolbar"><button class="primary" data-action="v21-check">运行检查</button></div></div>
@@ -146,11 +219,12 @@
   });
   RP('history','系统设置 · 历史快照','版本历史与恢复',()=>{
     const d=db();
-    return `${head('版本历史与恢复','V2.2 起产生的快照含完整恢复数据（旧快照仅摘要）')}
+    return `${head('版本历史与恢复','V2.2 起产生的快照含完整恢复数据（旧快照仅摘要）；导入前会自动留一条「全库」快照')}
     <div class="card">${d.snapshots.slice(0,100).map((s,i)=>`<div class="rowitem">
     <div><b>${esc(s.type)} · ${esc(s.action)}</b><div class="muted">${esc(s.date)} · ${esc(s.id||'无ID')} · ${esc(s.summary||'')}</div></div>
-    ${s.after&&s.id?`<button class="small" data-action="v21-restore-snapshot" data-id="${i}">恢复此快照</button>`:badge('仅摘要','warn')}</div>`).join('')||'<div class="empty">暂无历史快照</div>'}</div>
-    <p class="muted">提示：V2.2 之后的编辑（经成果卡等 v22 流程）会产生可恢复快照；V1 时代旧快照只保留摘要，用于追溯。</p>`;
+    ${s.beforeFull&&s.beforeFull.db?`<button class="small" data-action="v22-import-restore" data-id="${esc(s.id)}">回退到导入前</button>`
+      :(s.after&&s.id?`<button class="small" data-action="v21-restore-snapshot" data-id="${i}">恢复此快照</button>`:badge('仅摘要','warn'))}</div>`).join('')||'<div class="empty">暂无历史快照</div>'}</div>
+    <p class="muted">提示：V2.2 之后的编辑（经成果卡等 v22 流程）会产生可恢复快照；V1 时代旧快照只保留摘要，用于追溯。「回退到导入前」只回退业务数据，附件本体若未包含在快照内则保持现状。</p>`;
   });
 
   /* ============================================================
@@ -185,8 +259,28 @@
       /* ---- 备份策略 ---- */
       case 'v22-bk-save':{const v=Math.max(1,Math.min(60,+($('#bk-remind')?.value||7)));
         localStorage.setItem('pmc_v22_backupcfg',JSON.stringify({remind:v}));toast('备份策略已保存');renderApp();return}
-      case 'v22-export-json':{download(JSON.stringify({...db(),backupDate:new Date().toISOString(),version:'2.2'},null,2),'PMC工作台账备份.json','application/json');
-        localStorage.setItem('pmc_v22_lastbackup',new Date().toISOString());toast('业务数据已导出（不含附件本体，附件请用完整备份）');return}
+      case 'v22-export-json':{const S=SVC();
+        if(!S){toast('智能服务层未加载，已取消导出');return}
+        try{
+          const plan=S.backup.exportPlan({scope:'biz',groups:exportSel()});
+          download(JSON.stringify(plan.payload,null,2),plan.fileName,'application/json');
+          localStorage.setItem('pmc_v22_lastbackup',new Date().toISOString());
+          toast('业务数据已导出：'+plan.summary.groups.reduce((a,g)=>a+g.count,0)+' 条（不含附件本体、不含 AI 对话正文/提示词/日志/Key）');
+        }catch(e){toast('导出失败：'+e.message)}
+        return}
+      case 'v22-export-ai':{const S=SVC();
+        if(!S){toast('智能服务层未加载，已取消导出');return}
+        try{
+          const prompts=[...document.querySelectorAll('[data-expai]:checked')].map(x=>x.value);
+          const includeStandards=!!($('#ai-exp-std')&&$('#ai-exp-std').checked);
+          const includeChat=!!($('#ai-exp-chat')&&$('#ai-exp-chat').checked);
+          if(!prompts.length&&!includeStandards&&!includeChat){toast('请至少勾选 1 条自定义提示词（或勾选含标准/含对话）');return}
+          const plan=S.backup.exportPlan({scope:'ai',prompts,includeStandards,includeChat});
+          download(JSON.stringify(plan.payload,null,2),plan.fileName,'application/json');
+          toast('AI 资产已导出：提示词 '+plan.summary.prompts+' 条、标准 '+plan.summary.standards+' 条'+(includeChat?'、对话正文 '+plan.summary.chat+' 条':'、不含对话正文')+'（不含 Key）');
+        }catch(e){toast('导出失败：'+e.message)}
+        return}
+      case 'v22-import-restore':restoreImportSnapshot(idv);return;
       case 'v22-week-draft':{download(C().weekly(),'周报草稿_'+todayStr()+'.md','text/markdown');toast('周报草稿已导出');return}
       case 'v22-checkidb':{openIDB().then(v=>{const r=v.transaction('files','readonly').objectStore('files').getAll();
         r.onsuccess=()=>toast('附件库 IndexedDB：'+r.result.length+' 个文件本体');r.onerror=()=>toast('读取附件库失败')}).catch(()=>toast('IndexedDB不可用'));return}
