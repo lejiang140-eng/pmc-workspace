@@ -110,7 +110,8 @@
     <div class="reportgrid">
       <div class="card"><h3 class="sectiontitle">① 日期与素材检查</h3>
         <div class="field"><label>日报日期</label><input type="date" id="dr-date" value="${esc(date)}"></div>
-        <div class="toolbar"><button class="primary" data-action="v22-p2-daily-check">检查当天素材</button><button data-action="v22-p2-daily-gen">${I.robot||''} 生成日报</button><button data-action="v22-p2-daily-fill">补全空白段落</button></div>
+        <div class="toolbar wrap"><button class="primary" data-action="v22-p2-daily-check">检查当天素材</button><button data-action="v22-p2-daily-gen">${I.robot||''} 生成日报</button><button data-action="v22-p2-daily-ai" title="只把当天真实素材整理成三段文字，先预览确认再填入编辑框；不配置 AI 时用左侧本地生成">${I.robot||''} AI 组织文字</button><button data-action="v22-p2-daily-fill">补全空白段落</button></div>
+        ${draftBanner('daily',date)}
         ${autoFilled.length?`<div class="notice">✍️ 已保存版本中第 ${autoFilled.map(k=>k.slice(1)).join('、')} 部分为空，已按当天记录自动补草稿（灰色提示，可直接改，保存后生效）。</div>`:''}
         <div class="srclist">
           <div><b>工作记录</b>：${src.recs.length} 条 ${src.recs.length?'· '+src.recs.map(r=>esc(r.title||'')).join('、').slice(0,80):''}</div>
@@ -172,6 +173,7 @@
     const g=saved||genWeekly(ws,we);
     const dateList=Array.from({length:7},(_,i)=>D().addDays(ws,i));
     return `${head('周报生成',`${D().weekLabel(ws)} · 已录入素材 ${days.length}/7 天`)}
+    ${draftBanner('weekly',ws)}
     <div class="card"><div class="weeknav">
       <button data-action="v22-p2-week-prev">← 上一周</button>
       <div class="weekcenter"><b>${esc(ws)}</b> ~ <b>${esc(we)}</b><div class="muted">${D().weekLabel(ws)}</div></div>
@@ -192,7 +194,7 @@
         <div class="toolbar"><button data-action="v22-p2-week-find-issue">${I.search||''} 帮我找问题</button></div>
         <div class="notice">「帮我找成果 / 帮我找问题」从本周真实记录与素材中检索候选并列出，由你勾选补充；未配置大模型时同样可用，不会生成虚构内容。</div>
         <h3 class="sectiontitle" style="margin-top:16px">操作</h3>
-        <div class="toolbar"><button class="primary" data-action="v22-p2-week-gen">${I.robot||''} 生成周报</button><button class="primary" data-action="v22-p2-week-save">${I.hardDrive||''} 保存周报</button><button data-action="v22-p2-week-copy">${I.clipboard||''} 复制</button></div>
+        <div class="toolbar wrap"><button class="primary" data-action="v22-p2-week-gen">${I.robot||''} 生成周报</button><button data-action="v22-p2-week-ai" title="只把本周真实素材整理成三部分文字，先预览确认再填入编辑框；不配置 AI 时用左侧本地生成">${I.robot||''} AI 组织文字</button><button class="primary" data-action="v22-p2-week-save">${I.hardDrive||''} 保存周报</button><button data-action="v22-p2-week-copy">${I.clipboard||''} 复制</button></div>
         <div class="toolbar"><button data-action="v22-p2-week-md">Markdown</button><button data-action="v22-p2-week-word">Word</button><button data-action="v22-p2-week-pdf">PDF</button><button data-action="v22-p2-week-ppt">PPT</button></div>
         ${g.warn?`<div class="notice warn">⚠️ ${esc(g.warn)}</div>`:''}${g.note?`<div class="notice">${esc(g.note)}</div>`:''}
       </div>
@@ -323,6 +325,176 @@
   on('v22-p2-week-find-achv',()=>findCandidates('achv'));
   on('v22-p2-week-find-issue',()=>findCandidates('issue'));
 
+  /* ============================================================
+   * 六、AI 组织日报 / 周报（P4.1.2 · T2.1/T2.2/T2.3）
+   * 铁律：素材与日期由程序决定；AI 只做归类与措辞；结果先预览确认，
+   *       确认后只填入编辑框，保存仍走页面「保存」按钮（写库只此一条）。
+   *       AI 未启用/失败/格式不符 → 一律不写库，本地生成照常可用。
+   * ============================================================ */
+  const AISVC=()=>window.PMCAISVC;
+  const DRAFT_KEY='pmc_p2_ai_draft';
+  function aiReady(){const F=AISVC();try{return !!(F&&F.config&&F.config().enabled)}catch(e){return false}}
+  /* 当段素材（日报=当天；周报=当周），隐私硬排除 + 单条 200 字 / 总量 6000 字预算 */
+  function reportNodes(kind,a,b){
+    const d=db(),items=[];
+    const add=(t,x)=>{const s=String(x||'').replace(/\s+/g,' ').trim();if(s)items.push({t,text:s.length>200?s.slice(0,200)+'…':s})};
+    const recLine=r=>`[工作记录 ${r.date}] ${r.title||''}｜完成：${r.done||r.content||'—'}｜学习：${r.learn||'—'}｜心得：${r.insight||'—'}｜问题：${r.issue||'—'}${r.reason?'｜原因：'+r.reason:''}${r.measure?'｜措施：'+r.measure:''}${r.status?'｜状态：'+r.status:''}${r.project?'｜项目：'+r.project:''}`;
+    const msLine=x=>`[未闭环节点] ${x.title||x.model||''}｜项目：${x.projectName||x.project||''}｜到期：${x.due||'未设'}｜状态：${x.status||'—'}｜缺口：${x.gap||'—'}`;
+    if(kind==='daily'){
+      (d.records||[]).filter(x=>x.date===a).forEach(r=>add('记录',recLine(r)));
+      (d.milestones||[]).filter(x=>x.status!=='已闭环'&&x.due&&x.due<=a).forEach(x=>add('节点',msLine(x)));
+    }else{
+      (d.records||[]).filter(x=>x.date>=a&&x.date<=b).forEach(r=>add('记录',recLine(r)));
+      (d.milestones||[]).filter(x=>x.status!=='已闭环').forEach(x=>add('节点',msLine(x)));
+      (d.achievementCards||[]).filter(c=>(c.date&&c.date>=a&&c.date<=b)||c.weekStart===a).forEach(c=>add('成果卡',`[已有成果卡] ${c.title||''}｜${c.summary||''}`));
+    }
+    (d.plans||[]).filter(x=>x.status!=='完成').forEach(x=>add('计划',`[学习/改进计划] ${x.name||''}｜截止：${x.due||'—'}｜状态：${x.status||'—'}｜${x.content||''}`));
+    const F=AISVC();
+    const f=(F&&F.privacy&&F.privacy.filterContext)?F.privacy.filterContext(items):{allowed:items};
+    let total=0;const lines=[];
+    f.allowed.forEach(it=>{if(total+it.text.length>6000)return;total+=it.text.length;lines.push(it.text)});
+    return {lines,count:lines.length};
+  }
+  function reportMessages(kind,label,lines){
+    const what=kind==='daily'?'日报':'周报';
+    const rules=kind==='daily'
+      ? `【一】今日工作完成情况：逐条写今天做成的事，保留素材里的数字（物料项数、节点日期等）。\n【二】今日问题及处理情况：按「问题→原因→措施→状态」写；素材里没有问题的，只写一句"本期素材未记录明确问题"。\n【三】下一步工作计划：只能取自素材中的计划、未闭环节点，或记录里明确写出的下一步。`
+      : `【一】个人成果：逐条写本周做成的成果，保留数字与口径。\n【二】遇到的问题及改善：按「问题→原因→措施→状态」写；素材里没有问题的，只写一句"本期素材未记录明确问题"。\n【三】可分享的小结：可引用素材中的统计数字（记录条数、覆盖天数），不得自行推算。`;
+    return [
+      {role:'system',content:'你是资深 PMC / 供应链新品计划专家，擅长把零散工作记录写成可以直接提交的'+what+'。铁律：只使用给定素材里的事实、数字、人名与结论，素材没有的一律不写、不推测、不夸大。'},
+      {role:'user',content:`请把下面的真实素材整理成三段式${what}：只做归类、合并与措辞优化，不新增任何事实。\n\n【时间范围】${label}\n\n【输出格式（严格）】只输出三段，段头必须写成全角方括号：\n${rules}\n\n【真实素材（唯一事实来源）】\n${lines.join('\n')}`}
+    ];
+  }
+  /* 三段解析：优先【一】【二】【三】，退路「一、二、三、」；识别不了返回 null（不采用） */
+  function parseThree(text){
+    const raw=String(text||'').replace(/\r\n?/g,'\n').replace(/```[a-zA-Z]*|```/g,'').trim();
+    if(!raw)return null;
+    const re=/【\s*([一二三123])\s*[、.．]?\s*】/g,mk=[];let m;
+    while((m=re.exec(raw)))mk.push({i:m.index,end:re.lastIndex});
+    if(mk.length>=3){
+      const seg=[];
+      for(let k=0;k<3;k++){const nx=mk[k+1]?mk[k+1].i:raw.length;seg.push(raw.slice(mk[k].end,nx).replace(/^\s*[、.．:：]\s*/,'').trim())}
+      const r={p1:seg[0],p2:seg[1],p3:seg[2]};
+      if(r.p1||r.p2||r.p3)return r;
+    }
+    const lines=raw.split('\n'),idx=[];
+    lines.forEach((l,i)=>{if(/^\s*(?:\*\*)?\s*[一二三][、.．]\s*/.test(l))idx.push(i)});
+    if(idx.length>=3){
+      const seg=[];
+      for(let k=0;k<3;k++){
+        const st=idx[k],en=idx[k+1]!==undefined?idx[k+1]:lines.length;
+        seg.push(lines.slice(st,en).map((l,j)=>j===0?l.replace(/^\s*(?:\*\*)?\s*[一二三][、.．]\s*/,''):l).join('\n').trim());
+      }
+      return {p1:seg[0],p2:seg[1],p3:seg[2]};
+    }
+    return null;
+  }
+  /* 数字守卫：AI 正文里出现、但素材里找不到的数字，提示人工核对（不自动改） */
+  function numGuard(draft,src){
+    const nums=t=>new Set(String(t||'').match(/\d+(?:\.\d+)?/g)||[]);
+    const srcN=nums(src),out=[];
+    ['p1','p2','p3'].forEach(k=>nums(draft[k]).forEach(n=>{
+      if(/^(19|20)\d{2}$/.test(n))return;                     /* 年份不算业务事实 */
+      if(!srcN.has(n)&&out.indexOf(n)<0)out.push(n);
+    }));
+    return out.slice(0,8);
+  }
+  /* 预览确认弹层：确认前不写库；采用只填编辑框 */
+  function draftPreview(o){
+    const m=C().modal({title:o.title,html:`<div class="notice info">AI 结果只在内存中预览：点「丢弃」不会写入任何数据；点「采用」只填入编辑框，仍需点「保存」才会落库。</div>
+      ${o.note?`<div class="notice warn">${esc(o.note)}</div>`:''}
+      <div class="field"><label>第一段（可微调）</label><textarea id="pv-d1" rows="6">${esc(o.draft.p1)}</textarea></div>
+      <div class="field"><label>第二段（可微调）</label><textarea id="pv-d2" rows="6">${esc(o.draft.p2)}</textarea></div>
+      <div class="field"><label>第三段（可微调）</label><textarea id="pv-d3" rows="5">${esc(o.draft.p3)}</textarea></div>
+      <div class="toolbar"><button class="primary" id="pv-take">采用到编辑框</button><button id="pv-drop">丢弃（不写入）</button></div>`});
+    const g=id=>{const e=m.querySelector(id);return e?e.value:''};
+    m.querySelector('#pv-drop').onclick=()=>{m.remove();toast('已丢弃 AI 结果，未写入任何数据')};
+    m.querySelector('#pv-take').onclick=()=>{
+      const d={p1:g('#pv-d1'),p2:g('#pv-d2'),p3:g('#pv-d3')};
+      m.remove();o.apply(d);
+      const F=AISVC();if(F&&F.usage&&F.usage.confirmed&&o.logId)F.usage.confirmed(o.logId);
+      toast('已填入编辑框，请核对后点「保存」');
+    };
+    return m;
+  }
+  on('v22-p2-daily-ai',async()=>{
+    const F=AISVC();
+    if(!F||!F.invoke){toast('AI 服务层未加载：请用「生成日报」本地生成');return}
+    if(!aiReady()){toast('AI 增强未启用：未发送任何请求，请用「生成日报」本地生成（基础功能不受影响）');return}
+    const date=val('#dr-date')||state.dailyDate;
+    const g=genDaily(date);
+    if(g.warn){toast(g.warn);return}
+    const pkg=reportNodes('daily',date,date);
+    if(!pkg.count){toast('当天没有可用素材，AI 不生成（避免编造）');return}
+    const btn=$('[data-action="v22-p2-daily-ai"]'),old=btn?btn.innerHTML:'';
+    if(btn){btn.disabled=true;btn.innerHTML='AI 组织文字中…'}
+    try{
+      const r=await F.invoke(reportMessages('daily',date,pkg.lines),{scene:'report-daily',temperature:0.4});
+      if(!r.ok){toast('AI 调用失败：'+((r.error&&r.error.message)||'未知原因')+'（未写入任何数据，可继续用本地生成）');return}
+      const d3=parseThree(r.text);
+      if(!d3){toast('AI 输出未按三段格式返回，已拒绝采用（未写入任何数据）');return}
+      const bad=numGuard(d3,pkg.lines.join('\n'));
+      draftPreview({title:'预览：AI 组织日报 '+date,draft:d3,logId:r.trace&&r.trace.logId,
+        note:bad.length?'以下数字不在素材中，请核对后再用：'+bad.join('、'):'',
+        apply:v=>{['#dr-p1','#dr-p2','#dr-p3'].forEach((id,i)=>{const el=$(id);if(el)el.value=[v.p1,v.p2,v.p3][i]})}});
+    }catch(e){toast('AI 调用异常：'+e.message+'（未写入任何数据）')}
+    finally{if(btn){btn.disabled=false;btn.innerHTML=old}}
+  });
+  on('v22-p2-week-ai',async()=>{
+    const F=AISVC();
+    if(!F||!F.invoke){toast('AI 服务层未加载：请用「生成周报」本地生成');return}
+    if(!aiReady()){toast('AI 增强未启用：未发送任何请求，请用「生成周报」本地生成（基础功能不受影响）');return}
+    const ws=state.weeklyWs,we=D().weekEnd(ws);
+    const g=genWeekly(ws,we);
+    if(g.warn){toast(g.warn);return}
+    const pkg=reportNodes('weekly',ws,we);
+    if(!pkg.count){toast('本周没有可用素材，AI 不生成（避免编造）');return}
+    const btn=$('[data-action="v22-p2-week-ai"]'),old=btn?btn.innerHTML:'';
+    if(btn){btn.disabled=true;btn.innerHTML='AI 组织文字中…'}
+    try{
+      const r=await F.invoke(reportMessages('weekly',`${ws} ~ ${we}`,pkg.lines),{scene:'report-weekly',temperature:0.4});
+      if(!r.ok){toast('AI 调用失败：'+((r.error&&r.error.message)||'未知原因')+'（未写入任何数据，可继续用本地生成）');return}
+      const d3=parseThree(r.text);
+      if(!d3){toast('AI 输出未按三段格式返回，已拒绝采用（未写入任何数据）');return}
+      const bad=numGuard(d3,pkg.lines.join('\n'));
+      draftPreview({title:'预览：AI 组织周报 '+ws+' ~ '+we,draft:d3,logId:r.trace&&r.trace.logId,
+        note:bad.length?'以下数字不在素材中，请核对后再用：'+bad.join('、'):'',
+        apply:v=>{['#wr-p1','#wr-p2','#wr-p3'].forEach((id,i)=>{const el=$(id);if(el)el.value=[v.p1,v.p2,v.p3][i]})}});
+    }catch(e){toast('AI 调用异常：'+e.message+'（未写入任何数据）')}
+    finally{if(btn){btn.disabled=false;btn.innerHTML=old}}
+  });
+  /* 台架 → 页面草稿带入（方案A：单一写入口在日报/周报页） */
+  function readDraft(kind,key){
+    try{
+      const o=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');
+      if(!o||o.kind!==kind||o.key!==key)return null;
+      if(Date.now()-Date.parse(o.at||0)>86400000){localStorage.removeItem(DRAFT_KEY);return null}
+      return o;
+    }catch(e){return null}
+  }
+  function draftBanner(kind,key){
+    const o=readDraft(kind,key);if(!o)return '';
+    const d=o.draft||{};
+    return `<div class="notice info" id="p2-draft-banner">📥 已从「AI 智能助手」带入一份草稿（${esc(String(o.at||'').slice(5,16).replace('T',' '))}，未写入任何数据）
+      <div class="muted">三段字数：${String(d.p1||'').length} / ${String(d.p2||'').length} / ${String(d.p3||'').length}</div>
+      <div class="toolbar"><button class="primary" data-action="v22-p2-draft-take" data-id="${kind}">采用到编辑框</button><button data-action="v22-p2-draft-drop" data-id="${kind}">丢弃草稿</button></div></div>`;
+  }
+  on('v22-p2-draft-take',kind=>{
+    const key=kind==='daily'?(val('#dr-date')||state.dailyDate):state.weeklyWs;
+    const o=readDraft(kind,key);if(!o){toast('草稿已过期，请重新生成');return}
+    const d=o.draft||{};
+    const ids=kind==='daily'?['#dr-p1','#dr-p2','#dr-p3']:['#wr-p1','#wr-p2','#wr-p3'];
+    ids.forEach((id,i)=>{const el=$(id);if(el)el.value=[d.p1,d.p2,d.p3][i]||''});
+    localStorage.removeItem(DRAFT_KEY);
+    const b=$('#p2-draft-banner');if(b)b.innerHTML='✅ 已采用到编辑框，请核对后点「保存」。';
+    toast('已采用草稿，请核对后点「保存」');
+  });
+  on('v22-p2-draft-drop',()=>{
+    localStorage.removeItem(DRAFT_KEY);
+    const b=$('#p2-draft-banner');if(b)b.remove();
+    toast('已丢弃草稿，未写入任何数据');
+  });
+
   /* --- 回收站 / 撤销 --- */
   on('v22-p2-rb-restore',id=>{const r=S().restoreBin(id);toast(r.msg);refresh()});
   on('v22-p2-rb-purge',id=>{if(!confirm('永久删除后无法恢复，确定继续？'))return;const r=S().purgeBin(id);toast(r.msg);refresh()});
@@ -330,7 +502,14 @@
   on('v22-p2-undo-one',id=>{const r=S().undoById(id);toast(r.msg);N().renderApp()});
 
   /* 供阶段3/4调用的真实业务能力（不经过 AI 猜测） */
-  window.PMCP2={genDaily,genWeekly,dailySource,weeklySource,copyText,
+  window.PMCP2={genDaily,genWeekly,dailySource,weeklySource,copyText,parseThree,numGuard,
+    /* 台架 → 页面草稿带入：只写会话草稿，不写业务数据 */
+    setReportDraft:(kind,key,text)=>{
+      const d3=parseThree(text)||{p1:String(text||''),p2:'',p3:''};
+      try{localStorage.setItem(DRAFT_KEY,JSON.stringify({kind,key,at:new Date().toISOString(),draft:d3}))}catch(e){}
+      if(kind==='daily')setS('dailyDate',key);else setS('weeklyWs',key);
+      return d3;
+    },
     createMaterial:o=>{const d=db(),now=new Date().toISOString(),
       firstLine=String(o.work||o.learn||o.insight||'').split(/[\n。；;]/)[0].trim(),
       title=firstLine.slice(0,40)||`${o.project||'未关联项目'} · ${o.date||TODAY()} 记录`,

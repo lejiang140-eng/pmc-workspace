@@ -608,3 +608,7 @@ body.search-open .v22-topbar{transform:none!important;filter:none!important;back
   .toolbar .batch-toggle{display:inline-flex!important;align-items:center}
   .toolbar.batch-collapsed:not(.batch-open)>*:not(.batch-toggle){display:none!important}
 }
+
+/* P2（V3.5.25）：日报/周报工具栏按钮较多，手机端改为换行显示，避免新增按钮被横向滚动遮住 */
+.toolbar.wrap{flex-wrap:wrap;overflow:visible;max-width:100%;min-width:0}
+.toolbar.wrap button{flex:0 0 auto}
