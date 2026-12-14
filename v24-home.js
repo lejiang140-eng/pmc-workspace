@@ -9,7 +9,10 @@
   const N=window.PMCV22, C=()=>window.PMC_CORE;
   if(!N||!C())return;
 
-  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  /* 数据兜底：非数组（例如历史遗留的对象容器）也按列表处理；取名称时避免拼出 [object Object] */
+  const asArr=v=>Array.isArray(v)?v.filter(Boolean):(v&&typeof v==='object'?Object.values(v).filter(Boolean):[]);
+  const T=v=>typeof v==='string'?v:(v&&typeof v==='object'?(typeof v.name==='string'?v.name:(typeof v.title==='string'?v.title:(typeof v.label==='string'?v.label:''))):(v==null?'':String(v)));
+  const esc=s=>String((s&&typeof s==='object'?T(s):s)??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   /* 线性图标（Lucide 风格，stroke=currentColor） */
   const S=(p)=>`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
   const IC={
@@ -34,6 +37,15 @@
   const inR=(s,a,b)=>String(s||'')>=a&&String(s||'')<=b;
   const fmt=s=>String(s||'').slice(5,10).replace('-','/');
   const wd=['周日','周一','周二','周三','周四','周五','周六'][new Date().getDay()];
+  /* 周目标：允许数字或 {goal:12} 这类旧写法，异常一律回到 12 */
+  function weekGoal(){
+    let n=NaN;
+    try{const raw=localStorage.getItem('pmc_v23_week_goal');n=Number(raw);
+      if(!isFinite(n)||n<=0){const o=JSON.parse(raw||'null');if(o&&typeof o==='object')n=Number(o.goal??o.value??o.n)}}
+    catch(e){}
+    if(!isFinite(n)||n<=0)n=12;
+    return Math.min(200,Math.round(n));
+  }
 
   /* 布局偏好：沿用 pmc_v22_home；旧键默认可见，新增键缺省可见 */
   const homePref=()=>{try{return JSON.parse(localStorage.getItem('pmc_v22_home')||'{}')}catch{return{}}};
@@ -43,6 +55,8 @@
 
   function data(){
     const d=C().db(),t=today(),ws=weekStart();
+    /* 异常数据兜底：数组里的空元素先剔掉；非数组容器按值列表处理，避免首页任一卡片取值报错 */
+    ['records','projects','milestones','plans','vocab','demands','materialReady','chatJudgments','achievementCards','changes','interviews','attachments'].forEach(k=>{d[k]=asArr(d[k])});
     const days=Array.from({length:7},(_,i)=>addD(ws,i));
     const todayR=d.records.filter(x=>x.date===t);
     const weekR=d.records.filter(x=>inR(x.date,ws,days[6]));
@@ -76,8 +90,8 @@
     });
     const demandDue7=(d.demands||[]).filter(x=>x.due&&x.due>=t&&x.due<=addD(t,7)&&x.status!=='已交付');
 
-    const allMs=d.milestones||[];
-    const closedMs=allMs.filter(x=>x.status==='已闭环').length;
+    const allMs=asArr(d.milestones);
+    const closedMs=allMs.filter(x=>x&&x.status==='已闭环').length;
 
     /* —— 近期动态混合时间线 —— */
     const feed=[];
@@ -176,8 +190,8 @@
 
   function achvBlock(s){
     const list=s.pendingAchv.slice(0,3);
-    const rows=list.map(x=>`<div class="v24-mini"><span class="tagx ai">待整理</span><b>${esc((x.title||'工作记录').slice(0,24))}</b><span class="muted">${esc(x.date||'')}</span></div>`).join('');
-    const q=s.needQuant.slice(0,3).map(x=>`<div class="v24-mini"><span class="tagx warn">待补量化</span><b>${esc((x.title||'成果卡').slice(0,24))}</b><span class="muted">结果/量化待补充</span></div>`).join('');
+    const rows=list.map(x=>`<div class="v24-mini"><span class="tagx ai">待整理</span><b>${esc(T(x.title||'工作记录').slice(0,24))}</b><span class="muted">${esc(x.date||'')}</span></div>`).join('');
+    const q=s.needQuant.slice(0,3).map(x=>`<div class="v24-mini"><span class="tagx warn">待补量化</span><b>${esc(T(x.title||'成果卡').slice(0,24))}</b><span class="muted">结果/量化待补充</span></div>`).join('');
     return `${rows||`<div class="v24-empty">${s.cards.length?'已有成果卡 '+s.cards.length+' 张，简历素材来自这里':'还没有待整理成果。记录里填了「完成情况」后，这里会自动出现候选'}</div>`}
       ${q}
       <div class="v24-mini" style="border:none;padding-top:4px"><span class="tagx ok">简历</span><b>${esc(s.cards.filter(x=>x.public).length)} 张公开成果卡</b><span class="muted">会被简历页直接引用</span></div>`;
@@ -212,7 +226,7 @@
     const dayR=(s.d.records||[]).filter(x=>x.date===cal.sel);
     return `<div class="hc-head"><button type="button" data-action="home-cal-prev" class="hc-nav" aria-label="上一月">‹</button><b>${cal.y}年${cal.m}月</b><button type="button" data-action="home-cal-next" class="hc-nav" aria-label="下一月">›</button></div>
     <div class="hc-grid">${['一','二','三','四','五','六','日'].map(w=>`<span class="hc-wd">${w}</span>`).join('')}${cells.join('')}</div>
-    <div class="hc-daylist">${dayR.length?dayR.slice(0,6).map(x=>`<div class="v24-mini"><b>${esc((x.title||'工作记录').slice(0,22))}</b><span class="muted">${esc(x.project||'')}</span></div>`).join(''):'<div class="v24-empty">当天暂无工作记录</div>'}</div>`;
+    <div class="hc-daylist">${dayR.length?dayR.slice(0,6).map(x=>`<div class="v24-mini"><b>${esc(T(x.title||'工作记录').slice(0,22))}</b><span class="muted">${esc(x.project||'')}</span></div>`).join(''):'<div class="v24-empty">当天暂无工作记录</div>'}</div>`;
   }
 
   /* 项目进度行（只读聚合：节点闭环率 + 最近未闭环节点） */
@@ -225,16 +239,28 @@
       <div class="pr-meta">${meta}${next}</div></div>`;
   }
 
+  /* 本周节奏里的“事项名称”：优先报最近未闭环节点，全部闭环时明确说明 */
+  function msNext(s){
+    const open=s.allMs.filter(x=>x&&x.status!=='已闭环');
+    if(!open.length)return ' · 节点已全部闭环';
+    const nx=open.slice().sort((a,b)=>String(a.due||'~').localeCompare(String(b.due||'~')))[0];
+    const name=T(nx.title)||T(nx.model)||T(nx.name)||'未命名节点';
+    const when=nx.due?'（'+fmt(nx.due)+'）':'';
+    return ` · 最近未闭环：${esc(name)}${when}`;
+  }
+
   function render(){
     const s=data(),d=s.d,t=s.t;
     const {work:rows, study:studyRows}=focusRows(s);
     const risk=riskRows(s);
     const due=dueRows(s);
     const maxBar=Math.max(1,...s.byDay);
-    const pct=Math.min(100,Math.round(s.weekR.length/Math.max(1,Number(localStorage.getItem('pmc_v23_week_goal')||12))*100));
+    const pct=Math.min(100,Math.round(s.weekR.length/Math.max(1,weekGoal())*100));
+    const goal=weekGoal();
     const hour=new Date().getHours();
     const hello=hour<6?'夜深了':hour<11?'早上好':hour<14?'中午好':hour<18?'下午好':'晚上';
     const riskRate=s.allMs.length?Math.round(s.closedMs/s.allMs.length*100):0;
+    const msStat=s.allMs.length?`节点闭环率 ${riskRate}%（${s.closedMs}/${s.allMs.length}）${msNext(s)}`:'节点闭环率 — · 本周还没有跟踪节点，添加节点后自动统计';
 
     return `<div class="v24-home">
       <!-- 第一层：页面标题 -->
@@ -323,7 +349,7 @@
       <div class="v24-grid">
         ${show('recent')?`<div class="v24-card v24-card-recent">
           <div class="ch"><h3>近期工作动态</h3><button class="link" data-nav="v22-week">全部记录 →</button></div>
-          ${s.recentFeed.map(x=>`<div class="v24-mini"><span class="tagx">${esc(x.type)}</span><b>${esc((x.title||'').slice(0,24))}</b><span class="muted">${esc(x.meta||'')}${x.date?' · '+fmt(x.date):''}</span></div>`).join('')
+          ${s.recentFeed.map(x=>`<div class="v24-mini"><span class="tagx">${esc(x.type)}</span><b>${esc(T(x.title||'').slice(0,24))}</b><span class="muted">${esc(x.meta||'')}${x.date?' · '+fmt(x.date):''}</span></div>`).join('')
           ||'<div class="v24-empty">还没有动态，从右侧快速入口开始第一条</div>'}
           <div class="v24-mini" style="border:none"><span class="tagx ok">闭环</span><b>记录 → 成果卡 → 简历</b><span class="muted">素材 ${d.records.filter(x=>x.done||x.learn||x.issue).length} · 附件 ${(d.attachments||[]).length}</span></div>
         </div>`:''}
@@ -362,14 +388,13 @@
         </div>`:''}
 
         ${show('week')?`<div class="v24-card">
-          <div class="ch"><h3>本周节奏与趋势</h3><span class="muted" style="font-size:12px">${s.weekR.length} / ${Number(localStorage.getItem('pmc_v23_week_goal')||12)} 条</span></div>
+          <div class="ch"><h3>本周节奏与趋势</h3><span class="muted" style="font-size:12px">${s.weekR.length} / ${goal} 条 · 目标完成 ${pct}%</span></div>
           <div class="v24-bars">
             ${s.byDay.every(n=>!n)?`<div class="v24-empty" style="flex:1;align-self:center">本周还没有记录，记一条这里就长出柱子</div>`
             :s.days.map((dt,i)=>`<div class="b ${s.byDay[i]?'on':''}" style="height:${Math.max(6,Math.round(s.byDay[i]/maxBar*56))}px" title="${dt}：${s.byDay[i]} 条"><span>${['一','二','三','四','五','六','日'][i]}</span></div>`).join('')}
           </div>
           <div style="height:16px"></div>
-          <div class="muted" style="font-size:12px">节点闭环率 ${riskRate}%（${s.closedMs}/${s.allMs}）· 问题记录 ${s.issueRecs.length} 条 · 含完成情况 ${s.weekR.filter(x=>x.done).length} 条</div>
-          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <div class="muted" style="font-size:12px">${msStat} · 问题记录 ${s.issueRecs.length} 条 · 含完成情况 ${s.weekR.filter(x=>x&&x.done).length} 条</div>          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
             <button class="small" data-nav="v22-week">本周明细</button>
             <button class="small" data-v24ask="把这周的工作记录整理成周报，按成果/问题/小结三段">${IC.sparkles} 生成周报</button>
           </div>
@@ -390,7 +415,13 @@
     </div>`;
   }
 
-  N.registerPage('v22-home',{group:'今天',title:'工作台首页',render});
+  N.registerPage('v22-home',{group:'今天',title:'工作台首页',render:()=>{
+    try{return render()}catch(e){
+      try{console.error('[v24-home] render failed',e)}catch(_){}
+      return `<div class="v24-home"><div class="notice warn">首页数据异常，已降级显示：${esc(String(e&&e.message||e))}。<br>可在「数据备份」导出后做一致性检查，或刷新重试。</div>
+        <div style="margin-top:12px"><button class="small" data-nav="v21backup">打开数据备份与检查</button></div></div>`;
+    }
+  }});
 
   /* ---------- T1.9 智能概览动作：服务层生成 → 内存预览 → 采纳/丢弃 ---------- */
   const onA=(a,fn)=>{try{window.PMCSTORE&&PMCSTORE.on(a,fn)}catch(e){}};
@@ -439,3 +470,4 @@
     try{N().toast('已丢弃预览，未产生任何写入')}catch(e){}
   });
 })();
+
