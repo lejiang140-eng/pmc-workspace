@@ -382,6 +382,8 @@ button.shake{animation:nlshake .4s}
   .formgrid{grid-template-columns:1fr}
   .toolbar{overflow:auto;flex-wrap:nowrap;padding-bottom:4px}
   .toolbar button{white-space:nowrap}
+  .pagehead{width:100%;min-width:0}
+  .pagehead .toolbar{flex-wrap:wrap;overflow:visible;max-width:100%;min-width:0}
   .tablewrap table,.tablewrap thead{display:none}
   .mobilecards{display:grid;gap:10px}
 }
