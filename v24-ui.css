@@ -149,8 +149,7 @@ label{color:var(--muted);font-size:12px}
 /* 「今天先做」优先级序号 */
 .v24-ord{flex:0 0 auto;width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
   font-size:11px;font-weight:700;line-height:1;color:var(--primary);background:var(--primary-weak-2)}
-/* P1-2 快捷录入：一句话 → 预览 → 保存/撤销 */
-.v24-capture{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:12px 14px;margin-bottom:14px;box-shadow:var(--sh-1)}
+/* P1-2 快捷录入：一句话 → 预览 → 保存/撤销 */.v24-capture{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:12px 14px;margin-bottom:14px;box-shadow:var(--sh-1)}
 .v24-capture .cap-row{display:flex;gap:8px;align-items:center}
 .v24-capture .cap-ico{flex:0 0 auto;display:inline-flex;color:var(--muted)}
 .v24-capture #v24CapInput{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px;line-height:1.4;
@@ -305,13 +304,22 @@ label{color:var(--muted);font-size:12px}
 @media(max-width:560px){
   .v22-topbar{padding:0 12px!important;gap:6px}
   /* 手机顶栏仅保留：菜单(更多) / 品牌 / AI 轻量入口；其余低频按钮收纳进侧栏与设置（不删除） */
-  .v22-topactions .tbtn:not(.ai){display:none!important}
+  .v22-topactions .tbtn:not(.ai):not(.searchbtnonly){display:none!important}
   .v24-theme{display:none!important}
   .v22-topactions .tbtn.ai{padding:0 10px!important}
   /* 手机端品牌保留短名，不留一块空位 */
   .v22-brand .btext .bt{display:inline-block;font-size:0!important;letter-spacing:0}
   .v22-brand .btext .bt::after{content:"PMC 工作台";font-size:13px;font-weight:600;color:var(--text-strong)}
   .v22-search{display:none}
+  /* P1-3 手机端搜索：顶栏放大镜按钮 → 全屏搜索面板（可搜全部数据） */
+  .searchbtnonly{display:inline-flex!important;align-items:center;justify-content:center}
+  
+  body.search-open .v22-search{display:block!important;position:fixed;left:0;right:0;top:0;bottom:0;z-index:120;
+    padding:12px;background:var(--bg);overflow:auto}
+  body.search-open .v22-search input{display:inline-block;width:calc(100% - 60px);max-width:calc(100% - 60px);vertical-align:middle}
+  body.search-open .v22-searchclose{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;
+    padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font-size:13px}
+  body.search-open .v22-search-res{position:static;margin-top:10px;max-height:none;overflow:visible;width:auto}
   .v24-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .v24-kpi .v{font-size:22px}
   .pmc-composer{padding:12px;border-radius:var(--r-lg)}
@@ -556,3 +564,14 @@ body.composer-open .pmc-composer .cc-result{display:block}
 .tbtn svg{flex-shrink:0;display:block}
 .v22-icobtn{display:inline-flex;align-items:center;justify-content:center}
 .v22-icobtn svg{display:block}
+
+/* ---------------- P1-3 全局搜索 ---------------- */
+/* 桌面（>560px）不显示手机放大镜入口 */
+@media(min-width:561px){.searchbtnonly{display:none!important}}
+/* 键盘选中的结果行 */
+#v22SearchResults .gs-row.gs-sel{background:var(--primary-weak);color:var(--text-strong)}
+#v22SearchResults .gs-row{cursor:pointer}
+/* 桌面不显示手机搜索面板的「取消」按钮 */
+@media(min-width:561px){.v22-searchclose{display:none!important}}
+/* 打开手机搜索时让顶栏不再作为 fixed 包含块，搜索面板才能铺满视口 */
+body.search-open .v22-topbar{transform:none!important;filter:none!important;backdrop-filter:none!important;overflow:visible!important}
