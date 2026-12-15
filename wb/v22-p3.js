@@ -211,5 +211,28 @@
     toast(`已跳到来源页：${type} ${id}`);
   });
 
-  window.PMC_P3 = { collect, panel, norm, priority, jumpMap: true };
+  /* 外部入口：把单条事项送入候选区（P4.1.4 异常跟进用），仍需用户确认才写库 */
+  function stage(item) {
+    if (!item || !item.title) return false;
+    const d = S().ensure ? S().ensure() : db();
+    const now = Date.now();
+    const c = Object.assign({}, item);
+    c.title = String(c.title).replace(/\s+/g, ' ').trim().slice(0, 44);
+    c.normKey = norm(c.title);
+    c.key = c.normKey + '|' + norm(c.projectName || '');
+    c.pr = priority(c.due);
+    const live = (d.milestones || []).filter(x => x.status !== '已闭环');
+    const keys = {};
+    live.forEach(x => { keys[norm(x.title || '') + '|' + norm(x.projectName || '')] = 1; });
+    c.dup = !!keys[c.key];
+    const st = state || { items: [], scannedAt: now };
+    if (st.items.some(x => x.key === c.key)) { toast('该事项已在候选列表里'); return false; }
+    st.items.unshift(c);
+    st.scannedAt = now;
+    state = st;
+    persist();
+    return true;
+  }
+
+  window.PMC_P3 = { collect, panel, norm, priority, stage, jumpMap: true };
 })();

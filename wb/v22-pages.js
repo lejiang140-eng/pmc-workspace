@@ -71,7 +71,7 @@
 
   R('v22-projalert','工作台','项目进度提醒',()=>{
     const t=today(),ms=db().milestones.filter(x=>x.status!=='已闭环').sort((a,b)=>String(a.due||'~').localeCompare(String(b.due||'~')));
-    const row=x=>`<div class="rowitem"><b>${esc(x.title||x.model)}</b><span>${esc(x.projectName||'')} ${x.due?(x.due<t?badge('逾期 '+fmt(x.due),'bad'):x.due<=new Date(Date.now()+7*864e5).toISOString().slice(0,10)?badge(fmt(x.due),'warn'):badge(fmt(x.due))):badge('未设日期')} <button class="small" data-action="close-milestone" data-id="${x.id}">闭环</button></span></div>`;
+    const row=x=>`<div class="rowitem"><b>${esc(x.title||x.model)}</b><span>${esc(x.projectName||'')} ${x.due?(x.due<t?badge('逾期 '+fmt(x.due),'bad'):x.due<=new Date(Date.now()+7*864e5).toISOString().slice(0,10)?badge(fmt(x.due),'warn'):badge(fmt(x.due))):badge('未设日期')} ${(window.PMC_P4?PMC_P4.nodeBadge(x):'')} <button class="small" data-action="close-milestone" data-id="${x.id}">闭环</button></span>${(window.PMC_P4&&PMC_P4.reasonOf(x))?`<div class="muted" style="font-size:12px">${PMC_P4.reasonOf(x)}</div>`:''}</div>`;
     return `${C().head('项目进度提醒','未闭环节点按到期日排序，逾期优先处理')}
     <div class="card"><h3 class="sectiontitle">🔴 已逾期</h3>${ms.filter(x=>x.due&&x.due<t).map(row).join('')||empty('无逾期节点')}</div>
     <div class="card"><h3 class="sectiontitle">🟠 7 天内到期</h3>${ms.filter(x=>x.due&&x.due>=t&&x.due<=new Date(Date.now()+7*864e5).toISOString().slice(0,10)).map(row).join('')||empty('近期无到期')}</div>
@@ -94,11 +94,8 @@ const recList=(title,list,field)=>`<div class="card"><h3 class="sectiontitle">${
 
   /* ==================== 03 项目管理 ==================== */
   R('v22-exception','项目管理','项目异常管理',()=>{
-    const d=db();
-    const ms=d.milestones.filter(x=>x.gap&&x.status!=='已闭环'),rs=d.records.filter(x=>x.issue);
-    return `${C().head('项目异常管理','未闭环缺口节点 + 含问题的记录（问题→措施→状态）')}
-    <div class="card"><h3 class="sectiontitle">⚠️ 缺口未闭环节点</h3>${ms.map(x=>`<div class="rowitem"><b>${esc(x.title||x.model)}</b><span>${esc(x.projectName||'')} ${badge('缺口','warn')}</span></div><p class="snippet">缺口：${esc(x.gap)}${x.action?' → 措施：'+esc(x.action):''}</p>`).join('')||empty('暂无缺口节点')}</div>
-    <div class="card"><h3 class="sectiontitle">${I.clipboard||''} 问题记录</h3>${rs.map(x=>`<div class="rowitem"><b>${fmt(x.date)} ${esc(x.title)}</b><span class="muted">${esc(x.project||'')}</span></div><p class="snippet">${esc(x.issue)}</p>`).join('')||empty('暂无问题记录')}</div>`;
+    return `${C().head('项目异常管理','四层结构：事实 / 用户原因 / 措施 / 待验证；关闭条件逐项检查，分析只读')}
+    ${(window.PMC_P4&&PMC_P4.exceptionHTML)?PMC_P4.exceptionHTML():''}`;
   });
 
   /* ==================== 04 成果与能力 ==================== */
