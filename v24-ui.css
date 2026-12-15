@@ -58,7 +58,10 @@ body.sbcollapsed .v22-body{grid-template-columns:var(--side-w-collapsed) minmax(
 .v22-favbox{background:var(--bg-soft)!important;border:1px solid var(--line)!important}
 .v22-favbox .favtitle{color:var(--muted)!important}
 .navcmpbtn{background:var(--bg-soft)!important;border:1px solid var(--line)!important;color:var(--muted)!important;
-  border-radius:var(--r-sm)!important;transition:all var(--dur) var(--ease)}
+  border-radius:var(--r-sm)!important;transition:all var(--dur) var(--ease);
+  flex:0 0 32px;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;padding:0!important;line-height:1}
+.navcmpbtn svg{display:block;width:16px;height:16px;flex:0 0 16px}
+.navcmpbtn:hover{color:var(--text)!important;border-color:var(--line-strong)!important}
 .navcmpbtn.on{color:var(--primary)!important;border-color:var(--primary)!important;background:var(--primary-weak)!important}
 #v22Nav{gap:2px;display:flex;flex-direction:column}
 .navgroup{margin-bottom:2px}

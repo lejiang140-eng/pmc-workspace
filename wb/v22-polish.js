@@ -78,11 +78,7 @@
   /* ---------- 侧栏搜索行：搜索框 + 精简开关 ---------- */
   .v22-navsearch{display:flex;align-items:center;gap:6px}
   .v22-navsearch input{flex:1;min-width:0}
-  .navcmpbtn{flex:none;width:30px;height:30px;border-radius:8px;border:1px solid var(--border);
-    background:transparent;color:var(--muted);cursor:pointer;font-size:13px;line-height:1}
-  .navcmpbtn:hover{color:var(--primary);border-color:color-mix(in srgb,var(--primary) 40%,var(--border))}
-  .navcmpbtn.on{background:color-mix(in srgb,var(--primary) 14%,transparent);color:var(--primary);
-    border-color:color-mix(in srgb,var(--primary) 45%,var(--border))}
+  /* .navcmpbtn 的尺寸与配色统一由 v24-ui.css 定义，这里不再重复，避免内联样式覆盖 */
 
   /* ---------- 尊重系统"减少动效" ---------- */
   @media (prefers-reduced-motion: reduce){

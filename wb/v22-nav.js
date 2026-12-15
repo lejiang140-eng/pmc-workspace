@@ -106,7 +106,7 @@ window.PMCV22=(()=>{
     return `<div class="v22-shell">
     <header class="v22-topbar">
       <button class="v22-icobtn" id="v22MenuBtn" title="菜单">${TIC.menu}</button>
-      <div class="v22-brand"><span class="logo">💎</span><span class="btext"><span class="bt">PMC工作台 · 免费公开版</span><small class="brand-sub">PERSONAL WORKSPACE · CHATGPT EDITION</small></span><span class="ver">V3.5.28</span></div>
+      <div class="v22-brand"><span class="logo">💎</span><span class="btext"><span class="bt">PMC工作台 · 免费公开版</span><small class="brand-sub">PERSONAL WORKSPACE · CHATGPT EDITION</small></span><span class="ver">V3.5.29</span></div>
       <div class="v22-search"><input id="v22Search" placeholder="搜索记录、项目、节点、词汇、面试…" value="${esc(C().searchTerm)}" autocomplete="off"><button type="button" class="v22-searchclose" id="v22SearchClose">取消</button><div id="v22SearchResults" class="v22-search-res"></div></div>
       <div class="v22-topactions">
         <button class="tbtn searchbtnonly" id="v22SearchBtn" title="搜索">${TIC.search||'🔍'}</button>
@@ -127,7 +127,7 @@ window.PMCV22=(()=>{
     </div>
     <div class="v22-body">
       <aside class="v22-sidebar" id="v22Sidebar">
-        <div class="v22-navsearch"><input id="v22MenuSearch" placeholder="搜索菜单…"><button class="navcmpbtn ${ui.compact?'on':''}" id="v22CompactNav" title="精简导航：隐藏 P3 及以后的规划页">⇕</button></div>
+        <div class="v22-navsearch"><input id="v22MenuSearch" placeholder="搜索菜单…"><button class="navcmpbtn ${ui.compact?'on':''}" id="v22CompactNav" aria-pressed="${ui.compact?'true':'false'}" title="${ui.compact?'已精简：隐藏 P3+ 规划页，再点显示全部':'精简导航：隐藏 P3+ 规划页'}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 9.5 12 5l4.5 4.5"/><path d="M7.5 14.5 12 19l4.5-4.5"/></svg></button></div>
         <div id="v22Fav"></div>
         <nav id="v22Nav">${navHTML()}</nav>
         <div class="v22-side-note">本地体验版 · 数据保存在当前浏览器，更换设备请先导出 JSON 备份。</div>
@@ -333,14 +333,16 @@ window.PMCV22=(()=>{
   /* ---------- 外壳事件 ---------- */
   function bindChrome(){
     const c=C(), $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
-    $$('#v22Nav .navgroup-head').forEach(h=>h.onclick=()=>{const g=h.dataset.gtoggle;
+    const bindGroups=()=>{ $$('#v22Nav .navgroup-head').forEach(h=>h.onclick=()=>{const g=h.dataset.gtoggle;
       ui.closed=ui.closed.includes(g)?ui.closed.filter(x=>x!==g):[...ui.closed,g];
-      h.parentElement.classList.toggle('closed');persistUI()});
+      h.parentElement.classList.toggle('closed');persistUI()}) };
+    bindGroups();
     $$('#v22Fav .navitem').forEach(n=>n.onclick=()=>navigate(n.dataset.nav));
     $$('[data-fav]').forEach(b=>b.onclick=e=>{e.stopPropagation();const id=b.dataset.fav;
       ui.fav=ui.fav.includes(id)?ui.fav.filter(x=>x!==id):[...ui.fav,id];
       $('#v22Fav').innerHTML=favHTML();$$('#v22Fav .navitem').forEach(n=>n.onclick=()=>navigate(n.dataset.nav));persistUI()});
-    const rebindNav=()=>{ $$('#v22Nav .navitem').forEach(n=>n.onclick=ev=>{if(ev.target.dataset.fav)return;navigate(n.dataset.nav)});
+    const rebindNav=()=>{ bindGroups();
+      $$('#v22Nav .navitem').forEach(n=>n.onclick=ev=>{if(ev.target.dataset.fav)return;navigate(n.dataset.nav)});
       $$('#v22Nav [data-fav]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const id=b.dataset.fav;
         ui.fav=ui.fav.includes(id)?ui.fav.filter(x=>x!==id):[...ui.fav,id];
         $('#v22Fav').innerHTML=favHTML();$$('#v22Fav .navitem').forEach(n=>n.onclick=()=>navigate(n.dataset.nav));persistUI()}) };
@@ -352,6 +354,8 @@ window.PMCV22=(()=>{
     /* 精简导航：隐藏 P3+ 规划页，减少 106 项平铺的压迫感 */
     const cmpBtn=$('#v22CompactNav');
     if(cmpBtn)cmpBtn.onclick=()=>{ui.compact=!ui.compact;cmpBtn.classList.toggle('on',ui.compact);
+      cmpBtn.setAttribute('aria-pressed',ui.compact?'true':'false');
+      cmpBtn.title=ui.compact?'已精简：隐藏 P3+ 规划页，再点显示全部':'精简导航：隐藏 P3+ 规划页';
       $('#v22Nav').innerHTML=navHTML();rebindNav();persistUI();
       if(c.toast)c.toast(ui.compact?'精简导航：已隐藏 P3+ 规划页':'已显示全部导航项')};
     $('#v22MenuBtn').onclick=()=>{if(matchMedia('(max-width:900px)').matches)document.body.classList.toggle('nav-open');
@@ -376,9 +380,8 @@ window.PMCV22=(()=>{
       if(on){try{searchBox.focus()}catch{}}else{resBox.innerHTML=''}};
     const mobClose=$('#v22SearchClose');
     if(mobClose)mobClose.onclick=()=>{document.body.classList.remove('search-open');resBox.innerHTML=''};;
-    $('#v22MenuSearch').oninput=e=>{$('#v22Nav').innerHTML=navHTML(e.target.value.trim().toLowerCase());
-      $$('#v22Nav .navitem').forEach(n=>n.onclick=ev=>{if(ev.target.dataset.fav!==undefined)return;navigate(n.dataset.nav)});
-      $$('#v22Nav .navgroup-head').forEach(h=>h.onclick=()=>{});};
+    /* 侧栏菜单搜索的重渲染统一走 bindChrome 里的 rebindNav（含分组头）；旧实现在这里把
+       .navgroup-head 的 onclick 置空，导致搜索一次后分组点不动 */
     $('#v22ModeBtn').onclick=()=>{c.publicMode=!c.publicMode;c.page=c.publicMode?'resume':'v22-home';renderApp()};
     $('#v22ThemeBtn').onclick=()=>navigate('v22-theme');
     $('#v22BackupBtn').onclick=()=>navigate('v21backup');
@@ -412,3 +415,4 @@ window.PMCV22=(()=>{
   return {renderApp,renderMain,navigate,registerPage,PAGES,NAVTREE,V1PAGES,init,ui,persistUI,
     get current(){return C().page},labelOf,groupOf};
 })();
+
