@@ -112,6 +112,10 @@
     return items.map(x => `<div class="muted" style="font-size:12px">${x.ok ? '✅' : '❌'} ${esc(x.k)}${x.ok ? '' : ' — <b style="color:var(--warn)">缺 ' + esc(x.k) + '</b>'}</div>`).join('');
   }
 
+  /* P3「待办提取」写入的节点把优先级放在 gap 里，此时事实层改用标题，优先级单独作徽标 */
+  const prioOnly = g => /^优先级\s*P[0-2]\s*$/i.test(String(g || '').trim());
+  const cleanTitle = t => String(t || '').replace(/^补齐/, '').replace(/^[「"]/, '').replace(/[」"]$/, '');
+
   function exceptionHTML() {
     const d = db(), t = TODAY();
     const openMs = (d.milestones || []).filter(m => m.status !== '已闭环' && String(m.gap || '').trim());
@@ -128,8 +132,8 @@
       ];
       const miss = checks.filter(c => !c.ok).map(c => c.k);
       cards.push(`<div class="card p4-ex" data-ex="ms:${esc(m.id)}">
-        <div class="rowitem"><div><b>${esc(m.title || m.model || '')}</b><div class="muted" style="font-size:12px">${esc(m.projectName || '')} · ${esc(m.status || '')} · 截止 ${esc(m.due || '未设')}</div></div>${nodeBadge(m)}</div>
-        ${layer('事实', 'info', String(m.gap || ''), '缺口未填')}
+        <div class="rowitem"><div><b>${esc(m.title || m.model || '')}</b><div class="muted" style="font-size:12px">${esc(m.projectName || '')} · ${esc(m.status || '')} · 截止 ${esc(m.due || '未设')}</div></div>${prioOnly(m.gap) ? `<span class="badge">${esc(String(m.gap).trim())}</span>` : ''} ${nodeBadge(m)}</div>
+        ${layer('事实', 'info', prioOnly(m.gap) ? cleanTitle(m.title) : String(m.gap || ''), '缺口未填')}
         ${layer('用户原因', 'warn', '', '暂无记录原因')}
         ${layer('措施', 'public', String(m.action || ''), '尚未写措施')}
         ${layer('待验证', '', miss.length ? '关闭前还缺：' + miss.join('、') : '四项齐全，可核对后关闭', '')}
@@ -199,9 +203,11 @@
     const d = db();
     const obj = kind === 'ms' ? (d.milestones || []).find(x => x.id === id) : (d.records || []).find(x => x.id === id);
     if (!obj) { toast('未找到来源条目'); return; }
+    const srcText = kind === 'ms' && prioOnly(obj.gap) ? cleanTitle(obj.title) : (kind === 'ms' ? obj.gap : obj.issue);
+    const raw = String(srcText || obj.title || '').slice(0, 30);
     const title = kind === 'ms'
-      ? `补齐「${(obj.gap || obj.title || '').slice(0, 30)}」`
-      : `处理「${(obj.issue || obj.title || '').slice(0, 30)}」`;
+      ? (/^补齐|^补全|^推动/.test(raw) ? raw : `补齐「${raw}」`)
+      : (/^处理|^跟进/.test(raw) ? raw : `处理「${raw}」`);
     const item = {
       title, projectName: (kind === 'ms' ? obj.projectName : obj.project) || '',
       due: (kind === 'ms' ? obj.due : '') || '',
