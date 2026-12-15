@@ -39,6 +39,13 @@
     (Array.isArray(p.order)?p.order:[]).forEach(k=>{if(HOME_KEYS.indexOf(k)>=0&&out.indexOf(k)<0)out.push(k)});
     HOME_KEYS.forEach(k=>{if(out.indexOf(k)<0)out.push(k)});return out};
   const HOMEPREF=()=>{const p=homePrefRaw();const o={};HOME_KEYS.forEach(k=>{o[k]=p[k]===undefined?1:(p[k]?1:0)});o.order=homeOrderNow();return o};
+  /* 周记录目标：与 v24-home.js weekGoal() 同一读取口径（数字或 {goal:n} 旧写法，脏值回落 12） */
+  const weekGoalNow=()=>{let n=NaN;
+    try{const raw=localStorage.getItem('pmc_v23_week_goal');n=Number(raw);
+      if(!isFinite(n)||n<=0){const o=JSON.parse(raw||'null');if(o&&typeof o==='object')n=Number(o.goal??o.value??o.n)}}catch(e){}
+    if(!isFinite(n)||n<=0)n=12;return Math.min(200,Math.round(n))};
+  /* 称呼：空值不显示，只在问候语后追加 */
+  const homeCall=()=>{const p=homePrefRaw();return String(p.call||'').trim().slice(0,12)};
 
   R('v22-today-todo','工作台','今日待办',()=>{
     const d=db(),t=today();
@@ -83,9 +90,9 @@
     const qeRecs=(ds.records||[]).slice(0,3);
     return `${C().head('快捷操作','高频动作直达，全部调用真实业务功能')}
     <div class="card" id="v22QuickEntry"><h3 class="sectiontitle">${I.zap||''} 随手记一条（不弹窗）</h3>
-      <p class="muted">写一句话点「记下」即入库：日期默认今天，标题必填；完成情况、心得等可之后到「工作记录」补充。</p>
+      <p class="muted">写一句话点「记下」即入库：日期默认今天，标题必填；例「T5 挂柜样机节点确认」。完成情况、心得等可之后到「工作记录」补充。</p>
       <div class="qe-row">
-        <input id="qeTitle" maxlength="80" autocomplete="off" placeholder="一句话：今天推进了什么？例：T5 挂柜样机节点确认">
+        <input id="qeTitle" maxlength="80" autocomplete="off" placeholder="一句话：今天推进了什么？">
         <input id="qeProject" list="qeProjList" autocomplete="off" placeholder="关联项目（可留空）">
         <input id="qeTags" autocomplete="off" placeholder="标签，逗号分隔（可留空）">
         <button class="primary" data-action="v22-qe-save">记下 ↵</button>
@@ -254,6 +261,16 @@ AIRM('v22-ai-daily','AI日报生成',3,['基于当日真实素材生成三段式
   R('v22-homelayout','系统设置','首页布局设置',()=>{
     const pref=HOMEPREF(),order=pref.order,label={};HOME_BLOCKS.forEach(([k,t])=>label[k]=t);
     return `${C().head('首页布局设置','勾选要显示的板块，用 ↑↓ 调整先后顺序；保存后首页立即生效')}
+    <div class="card">
+      <h3 class="sectiontitle">个性化</h3>
+      <div class="field" style="margin:0 0 16px"><label for="homeWeekGoal">本周记录目标（条）</label>
+        <input id="homeWeekGoal" type="number" min="1" max="200" step="1" value="${weekGoalNow()}">
+        <p class="muted" style="margin:6px 0 0">首页「本周节奏与趋势」的分母用它，默认 12；范围 1–200。</p></div>
+      <div class="field" style="margin:0 0 14px"><label for="homeCall">问候称呼（可留空）</label>
+        <input id="homeCall" type="text" maxlength="12" value="${esc(homeCall())}" placeholder="例：小江（留空则只显示早上好）">
+        <p class="muted" style="margin:6px 0 0">最多 12 字，只影响首页问候语，不进导出备份。</p></div>
+      <p class="muted" style="margin:0">上面两项与下面的板块开关一并由「保存布局」提交。</p>
+    </div>
     <div class="card">
       ${order.map((k,i)=>`<div data-homeord="${k}" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line)">
         <div style="display:inline-flex;gap:6px;align-items:center">

@@ -269,7 +269,13 @@
       case 'v22-home-save':{const p={};document.querySelectorAll('[data-homeset]').forEach(el=>p[el.dataset.homeset]=el.checked?1:0);
         const ord=[...document.querySelectorAll('[data-homeord]')].map(el=>el.dataset.homeord).filter(Boolean);
         if(ord.length)p.order=ord;
-        localStorage.setItem('pmc_v22_home',JSON.stringify(p));renderApp();toast('首页布局已保存');return}
+        /* 个性化：称呼存进同一份偏好；周目标沿用 pmc_v23_week_goal（写数字，兼容旧 {goal:n} 读取） */
+        const callEl=$('#homeCall'),goalEl=$('#homeWeekGoal');
+        if(callEl)p.call=String(callEl.value||'').trim().slice(0,12);
+        let goalMsg='';
+        if(goalEl){const g=Math.max(1,Math.min(200,Math.round(Number(goalEl.value)||12)));
+          localStorage.setItem('pmc_v23_week_goal',String(g));goalMsg='，周目标 '+g+' 条'}
+        localStorage.setItem('pmc_v22_home',JSON.stringify(p));renderApp();toast('首页布局已保存'+goalMsg);return}
       case 'v22-home-move':{const raw=String(idv||''),bar=raw.lastIndexOf('|'),k=raw.slice(0,bar),dir=+(raw.slice(bar+1)||0);
         if(!k||!dir)return;
         const base=(window.PMC_HOME_ORDER||[]).slice();
