@@ -123,7 +123,7 @@
     'wb/config.js', 'wb/app.js', 'wb/v22-theme.js', 'wb/v22-nav.js', 'wb/v22-store.js',
     'wb/v22-pages.js', 'wb/v22-p2.js', 'wb/v22-p3.js', 'wb/v22-p4.js', 'wb/v22-timeline.js', 'wb/v22-chat.js', 'wb/v22-nl.js', 'wb/v22-ai.js', 'wb/v22-ai-service.js', 'wb/v22-p5.js', 'wb/v22-calendar.js',
     'wb/v22-eng.js', 'wb/v22-polish.js', 'wb/v22-palette.js',
-    'v24-nav.js', 'v24-home.js', 'wb/v22-core.js', 'v24-composer.js', 'v24-vision.js', 'v24-fx.js'
+    'v24-nav.js', 'v24-home.js', 'wb/v22-core.js', 'wb/v22-quickentry.js', 'v24-composer.js', 'v24-vision.js', 'v24-fx.js'
   ];
   function loadScript(src) {
     return new Promise(function (res, rej) {

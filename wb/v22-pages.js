@@ -78,7 +78,21 @@
     <div class="card"><h3 class="sectiontitle">${I.clipboard||''} 其余未闭环</h3>${ms.filter(x=>!x.due||x.due>new Date(Date.now()+7*864e5).toISOString().slice(0,10)).map(row).join('')||empty('全部闭环 🎉')}</div>`;
   });
 
-  R('v22-quick','工作台','快捷操作',()=>`${C().head('快捷操作','高频动作直达，全部调用真实业务功能')}
+  R('v22-quick','工作台','快捷操作',()=>{const ds=db();
+    const qeProjs=[...new Set((ds.projects||[]).map(p=>String(p.name||'').trim()).filter(Boolean))].slice(0,60);
+    const qeRecs=(ds.records||[]).slice(0,3);
+    return `${C().head('快捷操作','高频动作直达，全部调用真实业务功能')}
+    <div class="card" id="v22QuickEntry"><h3 class="sectiontitle">${I.zap||''} 随手记一条（不弹窗）</h3>
+      <p class="muted">写一句话点「记下」即入库：日期默认今天，标题必填；完成情况、心得等可之后到「工作记录」补充。</p>
+      <div class="qe-row">
+        <input id="qeTitle" maxlength="80" autocomplete="off" placeholder="一句话：今天推进了什么？例：T5 挂柜样机节点确认">
+        <input id="qeProject" list="qeProjList" autocomplete="off" placeholder="关联项目（可留空）">
+        <input id="qeTags" autocomplete="off" placeholder="标签，逗号分隔（可留空）">
+        <button class="primary" data-action="v22-qe-save">记下 ↵</button>
+      </div>
+      <datalist id="qeProjList">${qeProjs.map(p=>`<option value="${esc(p)}"></option>`).join('')}</datalist>
+      <div class="qe-recent" id="qeRecent">${qeRecs.length?`<div class="muted">最近记下</div>`+qeRecs.map(r=>`<div class="qe-item"><b>${esc(fmt(r.date))} ${esc(r.title)}</b>${r.project?` <span class="muted">· ${esc(r.project)}</span>`:''}<button class="small" data-action="view-record" data-id="${esc(r.id)}">打开</button></div>`).join(''):`<div class="muted">还没有记录，写下第一条吧。</div>`}</div>
+    </div>
     <div class="card"><h3 class="sectiontitle">${I.note||''} 录入</h3><div class="toolbar">
       <button class="primary" data-action="new-record">＋ 工作记录</button><button data-action="new-project">＋ 项目</button>
       <button data-action="new-milestone">＋ 节点</button><button data-action="new-change">＋ 变更</button>
@@ -87,7 +101,7 @@
       <button data-action="new-app">＋ 投递</button><button data-action="new-interview">＋ 面试</button>
       <button data-action="new-question">＋ 面试题</button><button data-action="new-review">＋ 复盘</button></div></div>
     <div class="card"><h3 class="sectiontitle">${I.target||''} 常用页面</h3><div class="toolbar">
-      ${['records','projects','v22-daily','v22-weekly','v21backup','v22-theme','v22-navsettings','v22-sysinfo'].map(id=>`<button data-nav="${id}">${esc(N().labelOf(id))}</button>`).join('')}</div></div>`);
+      ${['records','projects','v22-daily','v22-weekly','v21backup','v22-theme','v22-navsettings','v22-sysinfo'].map(id=>`<button data-nav="${id}">${esc(N().labelOf(id))}</button>`).join('')}</div></div>`});
 
   /* ==================== 02 工作素材管理 ==================== */
 const recList=(title,list,field)=>`<div class="card"><h3 class="sectiontitle">${title}</h3>${list.map(x=>`<div class="rowitem"><b>${fmt(x.date)} ${esc(x.title)}</b><span class="muted">${esc(x.project||'')}</span></div>${x[field]?`<p class="snippet">${esc(x[field])}</p>`:''}`).join('')||empty('暂无内容')}</div>`;
