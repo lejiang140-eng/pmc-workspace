@@ -106,8 +106,8 @@ window.PMCV22=(()=>{
     return `<div class="v22-shell">
     <header class="v22-topbar">
       <button class="v22-icobtn" id="v22MenuBtn" title="菜单">${TIC.menu}</button>
-      <div class="v22-brand"><span class="logo">💎</span><span class="btext"><span class="bt">PMC工作台 · 免费公开版</span><small class="brand-sub">PERSONAL WORKSPACE · CHATGPT EDITION</small></span><span class="ver">V3.5.29</span></div>
-      <div class="v22-search"><input id="v22Search" placeholder="搜索记录、项目、节点、词汇、面试…" value="${esc(C().searchTerm)}" autocomplete="off"><button type="button" class="v22-searchclose" id="v22SearchClose">取消</button><div id="v22SearchResults" class="v22-search-res"></div></div>
+      <div class="v22-brand"><span class="logo">💎</span><span class="btext"><span class="bt">PMC工作台 · 免费公开版</span><small class="brand-sub">PERSONAL WORKSPACE · CHATGPT EDITION</small></span><span class="ver">V3.5.30</span></div>
+      <div class="v22-search"><input id="v22Search" placeholder="搜索页面、记录、项目、节点、词汇、面试…" value="${esc(C().searchTerm)}" autocomplete="off"><button type="button" class="v22-searchclose" id="v22SearchClose">取消</button><div id="v22SearchResults" class="v22-search-res"></div></div>
       <div class="v22-topactions">
         <button class="tbtn searchbtnonly" id="v22SearchBtn" title="搜索">${TIC.search||'🔍'}</button>
         <button class="tbtn v22-cmdbtn" id="v22CmdBtn" title="全局命令面板（⌘K / Ctrl+K）">⌘ <span class="k">K</span></button>
@@ -271,6 +271,15 @@ window.PMCV22=(()=>{
     const pl=(d.plans||[]).filter(hit).map(x=>({title:x.title||x.name||x.id,sub:[x.date||x.due,x.status].filter(Boolean).join(' · '),page:'plans'}));
     const tg=(d.tags||[]).filter(hit).map(x=>({title:'#'+(x.name||x.id),sub:'素材标签',page:'tags'}));
     const tp=(Array.isArray(d.templates)?d.templates:[]).filter(hit).map(x=>({title:x.name||x.title||'模板',sub:String(x.text||x.content||'').slice(0,40),page:'records'}));
+    /* P1-3：顶栏搜索同时命中「页面与功能」，与 ⌘K 面板口径合并（只读，点击即跳转） */
+    const pgItems=[];
+    (NAVTREE||[]).forEach(g=>{(g.items||[]).forEach(it=>{
+      const lab=String(it.t||it.label||labelOf(it.id)||'');
+      if(!lab||!lab.toLowerCase().includes(ql))return;
+      if(pgItems.some(x=>x.page===it.id))return;
+      pgItems.push({title:lab,sub:'页面 · '+String(g.label||''),page:it.id});
+    })});
+    push('页面与功能',pgItems);
     push('工作记录',recs);push('项目',projs);push('跟踪节点',ms);push('需求变更',ch);
     push('群消息',[...cb,...cm]);push('日报',dr);push('周报',wr);push('需求与订单',dm);push('SOP',so);push('复盘',rt);
     push('心得与分析',ins);push('试产事项',pi);push('物料齐套',mr);push('学习任务',pl);push('词汇',vc);
@@ -306,7 +315,7 @@ window.PMCV22=(()=>{
     const box=$('#v22SearchResults');if(!box)return;
     if(!q){box.innerHTML='';return}
     const groups=globalResults(q);
-    if(!groups.length){box.innerHTML='<div class="gs-row muted">没有匹配的记录、项目、节点或素材</div>';return}
+    if(!groups.length){box.innerHTML='<div class="gs-row muted">没有匹配的页面、记录、项目、节点或素材</div>';return}
     const total=groups.reduce((n,g)=>n+g.items.length,0);
     box.innerHTML=`<div class="gs-count muted">命中 ${total} 项 · ↑↓ 选择 · Enter 打开 · Esc 关闭</div>`+groups.map(g=>
       `<div class="gs-group"><div class="gs-gtitle">${esc(g.group)}</div>`+g.items.map(it=>
