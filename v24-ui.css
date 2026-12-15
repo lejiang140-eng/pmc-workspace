@@ -647,3 +647,13 @@ body.v25-aibar .toast{bottom:calc(70px + env(safe-area-inset-bottom,0px))!import
 .mobilecards .rec-more{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%;margin-top:6px}
 .mobilecards .rec-more[hidden]{display:none}
 .mobilecards .recordcard .toolbar{align-items:center}
+
+/* V3.5.33（列表页操作区统一收敛）：窄屏工具条统一换行，动作不再被横向滚动藏住；卡片动作收进「更多 ⋯」 */
+@media(max-width:650px){
+  #main .toolbar{flex-wrap:wrap;overflow:visible;max-width:100%;min-width:0}
+  #main .toolbar>button,#main .toolbar>.btn{flex:0 1 auto;max-width:100%;white-space:normal}
+  #main .toolbar select,#main .toolbar input{max-width:100%;min-width:0}
+  #main .recordcard .op-more{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%;margin-top:6px}
+  #main .recordcard .op-more[hidden]{display:none}
+  #main .recordcard .toolbar{align-items:center}
+}
