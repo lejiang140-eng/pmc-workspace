@@ -603,7 +603,9 @@ body.search-open .v22-topbar{transform:none!important;filter:none!important;back
   .modalbox .toolbar button{flex:0 0 auto;min-height:44px}
   .modalbox .toolbar>span{flex:1 1 100%;min-width:0}
   /* V3.5.32（P1-6）：保存行真正吸底。原规则命中的是最末子元素（附件区），保存按钮被顶到视线外 */
-  .modalbox .form-actions{position:sticky;bottom:0;z-index:4;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -8px 16px rgba(23,35,56,.06);padding:6px 0 2px;margin:6px 0 0;display:flex;flex-direction:row;align-items:center;justify-content:center}
+  /* V3.5.34：带保存行的弹窗去掉底部 12px 内边距，避免吸底条下方透出滚动内容 */
+  .modalbox.has-actions{padding-bottom:0}
+  .modalbox .form-actions{position:sticky;bottom:0;z-index:4;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -8px 16px rgba(23,35,56,.06);padding:6px 0 12px;margin:6px 0 0;display:flex;flex-direction:row;align-items:center;justify-content:center}
   /* V3.5.34：保存按钮原为整行 347×44 的巨块，改为右侧紧凑按钮（38 高、14 号字），把空间还给表单 */
   .modalbox .form-actions button{width:auto;min-width:104px;min-height:38px;padding:7px 22px;font-size:14px;line-height:1.2}
   /* 触控尺寸：可点元素至少 40px */
