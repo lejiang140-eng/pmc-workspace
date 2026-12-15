@@ -245,8 +245,7 @@ function recordForm(x){
     <textarea id="recIdea" rows="2" placeholder="例：改成纯静态版本部署到 GitHub Pages，公开免注册访问，做了全量验收"></textarea>
     <div class="toolbar" style="margin-top:8px"><button type="button" class="primary" id="recIdeaGo">优化文案</button><button type="button" id="recFillBlank">本地补全空白项</button><button type="button" id="recAiFill">AI 润色补全</button><span class="muted">只基于你写的内容整理，不编数据；需确认后才写入</span></div>
     <div id="recIdeaOut"></div>
-    <div id="recAiPreview"></div>
-  </div>`);
+  </div><div id="recAiPreview"></div>`);
   const attIds=[...((x&&x.attachmentIds)||[])];
   const visionFiles=[];   // 截图识别选中的本地 File，保存时并入附件上传
   const renderAttList=()=>{
@@ -334,10 +333,12 @@ function recordForm(x){
     const skipped=cands.filter(c=>c.filled).length;
     aiPrev.innerHTML=`<div class="card" style="margin-top:10px;padding:10px;background:#fbfdff">
       <div class="muted">AI 候选（确认前不写入表单，刷新或取消即丢弃）${skipped?'；已填字段 '+skipped+' 项默认跳过':''}</div>
-      ${cands.map(c=>`<label style="display:block;margin:6px 0;line-height:1.6">
-        <input type="checkbox" data-ai-f="${esc(c.field)}" ${c.filled?'disabled':'checked'}>
-        <b>${esc(c.label)}</b>${c.filled?' <span class="muted">（已有内容，跳过）</span>':''}
-        <div class="muted" style="margin-left:22px;white-space:pre-wrap">${esc(c.value)}</div></label>`).join('')}
+      ${cands.map(c=>`<div style="margin:8px 0">
+        <label style="display:flex;align-items:center;gap:8px">
+          <input type="checkbox" data-ai-f="${esc(c.field)}" ${c.filled?'disabled':'checked'} style="flex:0 0 auto;width:18px;height:18px;margin:0">
+          <b>${esc(c.label)}</b>${c.filled?' <span class="muted">（已有内容，跳过）</span>':''}
+        </label>
+        <div class="muted" style="margin-left:26px;white-space:pre-wrap">${esc(c.value)}</div></div>`).join('')}
       <div class="toolbar" style="margin-top:8px"><button type="button" class="primary" id="recAiApply">采用选中</button><button type="button" id="recAiDrop">取消</button></div>
       <div class="muted">候选会在「保存」时随记录一起入库；未勾选的不写入。</div></div>`;
     aiPrev.querySelector('#recAiApply').onclick=()=>{
