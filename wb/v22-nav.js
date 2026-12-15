@@ -106,7 +106,7 @@ window.PMCV22=(()=>{
     return `<div class="v22-shell">
     <header class="v22-topbar">
       <button class="v22-icobtn" id="v22MenuBtn" title="菜单">${TIC.menu}</button>
-      <div class="v22-brand"><span class="logo">💎</span><span class="btext"><span class="bt">PMC工作台 · 免费公开版</span><small class="brand-sub">PERSONAL WORKSPACE · CHATGPT EDITION</small></span><span class="ver">V3.5.32</span></div>
+      <div class="v22-brand"><span class="logo">💎</span><span class="btext"><span class="bt">PMC工作台 · 免费公开版</span><small class="brand-sub">PERSONAL WORKSPACE · CHATGPT EDITION</small></span><span class="ver">V3.5.33</span></div>
       <div class="v22-search"><input id="v22Search" placeholder="搜索页面、记录、项目、节点、词汇、面试…" value="${esc(C().searchTerm)}" autocomplete="off"><button type="button" class="v22-searchclose" id="v22SearchClose">取消</button><div id="v22SearchResults" class="v22-search-res"></div></div>
       <div class="v22-topactions">
         <button class="tbtn searchbtnonly" id="v22SearchBtn" title="搜索">${TIC.search||'🔍'}</button>
@@ -195,6 +195,8 @@ window.PMCV22=(()=>{
     const html=meta?meta.render():c.pageView();
     $('#main').innerHTML=html;
     try{c.bindMain()}catch{}
+    /* V3.5.33：V1 页没有 c.bindMain，统一在此再跑一次卡片操作收敛 */
+    if(c.compactCardActions){try{c.compactCardActions()}catch{}}
     /* v22/v21/v24 动作交由 V22ACTION 分发（V1 bindMain 不认识这些代码，会给它们绑上无效 onclick） */
     document.querySelectorAll('[data-action]').forEach(el=>{const a=el.dataset.action;
       if(a&&(a.startsWith('v22-')||a.startsWith('v21-')||a.startsWith('v24-')))el.onclick=null});
