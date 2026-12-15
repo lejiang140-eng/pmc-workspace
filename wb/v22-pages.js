@@ -47,6 +47,7 @@
     const pl=d.plans.filter(x=>x.status!=='完成'&&(!x.due||x.due<=t)).map(x=>`<div class="rowitem"><b>${esc(x.name)}</b><span><button class="small" data-action="plan-done" data-id="${x.id}">完成</button></span></div>`).join('');
     const vw=d.vocab.filter(x=>x.next&&x.next<=t).slice(0,20).map(x=>`<div class="rowitem"><b>${esc(x.word)}</b><span><button class="small" data-action="word-review" data-id="${x.id}">复习</button></span></div>`).join('');
     return `${C().head('今日待办','到期与逾期的节点、学习计划、词汇复习')}
+    ${(window.PMC_P3&&PMC_P3.panel)?PMC_P3.panel():''}
     <div class="card"><h3 class="sectiontitle">${I.folder||''} 节点待办</h3>${ms||empty('暂无到期节点')}</div>
     <div class="card"><h3 class="sectiontitle">${I.books||''} 学习计划</h3>${pl||empty('暂无到期计划')}</div>
     <div class="card"><h3 class="sectiontitle">${I.globe||''} 词汇复习</h3>${vw||empty('暂无到期词汇')}<div class="toolbar"><button data-nav="v22-flash">进入闪卡</button></div></div>`;
