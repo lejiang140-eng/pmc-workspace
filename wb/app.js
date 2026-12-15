@@ -243,8 +243,9 @@ function recordForm(x){
   form.insertAdjacentHTML('afterbegin',`<div class="field full" style="background:#f8faff;border:1px solid #e3e9ff;border-radius:12px;padding:12px">
     <label>${I.sparkles||''} 一句话事项（自动优化成摘要 + 完成工作，可再改）</label>
     <textarea id="recIdea" rows="2" placeholder="例：改成纯静态版本部署到 GitHub Pages，公开免注册访问，做了全量验收"></textarea>
-    <div class="toolbar" style="margin-top:8px"><button type="button" class="primary" id="recIdeaGo">优化文案</button><button type="button" id="recFillBlank">本地补全空白项</button><button type="button" id="recAiFill">AI 润色补全</button><span class="muted">只基于你写的内容整理，不编数据</span></div>
+    <div class="toolbar" style="margin-top:8px"><button type="button" class="primary" id="recIdeaGo">优化文案</button><button type="button" id="recFillBlank">本地补全空白项</button><button type="button" id="recAiFill">AI 润色补全</button><span class="muted">只基于你写的内容整理，不编数据；需确认后才写入</span></div>
     <div id="recIdeaOut"></div>
+    <div id="recAiPreview"></div>
   </div>`);
   const attIds=[...((x&&x.attachmentIds)||[])];
   const visionFiles=[];   // 截图识别选中的本地 File，保存时并入附件上传
@@ -323,21 +324,76 @@ function recordForm(x){
     }
   };
   const aiFillBtn=form.querySelector('#recAiFill');
+  const aiPrev=form.querySelector('#recAiPreview');
+  /* P2/P4.1.5 T5.1（修 X6）：AI 结果先入内存预览，逐项勾选确认后才写表单；已填字段默认跳过、不覆盖 */
+  const AI_FIELDS=[['title','摘要标题'],['tags','标签'],['learn','学习沉淀'],['insight','心得小结'],['issue','问题卡点']];
+  const aiPrevClear=()=>{if(aiPrev)aiPrev.innerHTML=''};
+  const aiRenderCands=(id,cands)=>{
+    if(!aiPrev)return;
+    if(!cands.length){aiPrev.innerHTML='<div class="muted" style="margin-top:8px">AI 没有可补充的空白项（已有内容的字段一律不改写）。</div>';return}
+    const skipped=cands.filter(c=>c.filled).length;
+    aiPrev.innerHTML=`<div class="card" style="margin-top:10px;padding:10px;background:#fbfdff">
+      <div class="muted">AI 候选（确认前不写入表单，刷新或取消即丢弃）${skipped?'；已填字段 '+skipped+' 项默认跳过':''}</div>
+      ${cands.map(c=>`<label style="display:block;margin:6px 0;line-height:1.6">
+        <input type="checkbox" data-ai-f="${esc(c.field)}" ${c.filled?'disabled':'checked'}>
+        <b>${esc(c.label)}</b>${c.filled?' <span class="muted">（已有内容，跳过）</span>':''}
+        <div class="muted" style="margin-left:22px;white-space:pre-wrap">${esc(c.value)}</div></label>`).join('')}
+      <div class="toolbar" style="margin-top:8px"><button type="button" class="primary" id="recAiApply">采用选中</button><button type="button" id="recAiDrop">取消</button></div>
+      <div class="muted">候选会在「保存」时随记录一起入库；未勾选的不写入。</div></div>`;
+    aiPrev.querySelector('#recAiApply').onclick=()=>{
+      const SVC=window.PMCAISVC;
+      const p=SVC&&SVC.preview?SVC.preview.get():null;
+      if(!p){aiPrevClear();toast('候选已失效，请重新生成');return}
+      const r=SVC.preview.confirm(p.id);
+      if(!r||!r.ok){toast((r&&r.message)||'写入失败');return}
+      aiPrevClear();
+      toast('已写入 '+((r.written)||0)+' 项'+(r.skipped?('，跳过已填 '+r.skipped+' 项'):'')+'，可直接修改后保存');
+    };
+    aiPrev.querySelector('#recAiDrop').onclick=()=>{
+      const SVC=window.PMCAISVC;const p=SVC&&SVC.preview?SVC.preview.get():null;
+      if(p)SVC.preview.cancel();
+      aiPrevClear();toast('已取消，表单内容未变');
+    };
+  };
   aiFillBtn.onclick=async()=>{
-    if(!(window.PMCAI&&PMCAI.available&&PMCAI.available())){const n=fillBlank();toast('AI 未启用，已按本地规则补全 '+n+' 项；配置本机 Key 后可 AI 润色');return}
-    aiFillBtn.disabled=true;aiFillBtn.textContent='AI 生成中…';
+    if(!(window.PMCAI&&PMCAI.available&&PMCAI.available())){aiPrevClear();const n=fillBlank();toast('AI 未启用，已按本地规则补全空白 '+n+' 项；配置本机 Key 后可 AI 润色');return}
+    aiFillBtn.disabled=true;aiFillBtn.textContent='AI 生成中…';aiPrevClear();
     const ctx={title:grab('title').value,done:grab('done').value,learn:grab('learn').value,insight:grab('insight').value,issue:grab('issue').value,tags:grab('tags').value,idea:form.querySelector('#recIdea').value};
     try{
-      const msgs=PMCAI.buildMessages('record','基于我写的工作记录，补全并优化摘要标题、标签（逗号分隔）、学习沉淀、心得小结、问题卡点；只整理不编造，我已提供的部分不要改写，未提供的留空。只返回 JSON：{"title":"","tags":"","learn":"","insight":"","issue":""}',[JSON.stringify(ctx)],[]);
-      const text=await PMCAI.call(msgs,{timeout:60});
+      const msgs=PMCAI.buildMessages('record','基于我写的工作记录，补全并优化摘要标题、标签（逗号分隔）、学习沉淀、心得小结、问题卡点；只整理不编造；我已提供内容的字段请一律返回空字符串，不要改写我的内容。只返回 JSON：{"title":"","tags":"","learn":"","insight":"","issue":""}',[JSON.stringify(ctx)],[]);
+      /* 走服务层：统一记调用元数据，失败按错误码回退本地规则 */
+      const SVC=window.PMCAISVC;
+      let text='',trace=null;
+      if(SVC&&SVC.invoke){
+        const r=await SVC.invoke(msgs,{scene:'record',timeout:60});
+        if(!r||!r.ok)throw new Error((r&&r.error&&r.error.message)||'AI 调用失败');
+        text=r.text;trace=r.trace||null;
+      }else{text=await PMCAI.call(msgs,{timeout:60})}
       let j={};const m=String(text||'').match(/\{[\s\S]*\}/);if(m){try{j=JSON.parse(m[0])}catch{}}
-      if(j.title)grab('title').value=String(j.title);
-      if(j.tags)grab('tags').value=String(j.tags);
-      if(j.learn)grab('learn').value=String(j.learn);
-      if(j.insight)grab('insight').value=String(j.insight);
-      if(j.issue)grab('issue').value=String(j.issue);
-      toast('AI 已补全，可直接修改');
-    }catch(err){const n=fillBlank();toast('AI 生成失败，已用本地规则补全 '+n+' 项：'+(err&&err.message||err))}
+      const cands=AI_FIELDS.map(([f,label])=>{
+        const el=grab(f);const cur=el?String(el.value||'').trim():'';
+        const val=String(j[f]==null?'':j[f]).trim();
+        if(!val)return null;
+        return {field:f,label,value:val,filled:!!cur};
+      }).filter(Boolean);
+      if(!cands.length){aiPrevClear();toast('AI 没有返回可补充的内容，未写入任何字段');return}
+      if(!SVC||!SVC.preview){aiPrevClear();toast('预览组件不可用，未写入任何字段');return}
+      SVC.preview.open({scene:'record',candidates:cands,sources:[],summary:'记录润色候选（确认后写入表单）',trace,
+        apply:(list)=>{
+          let written=0,skipped=0;
+          (list||[]).forEach(c=>{
+            const box=aiPrev&&aiPrev.querySelector(`[data-ai-f="${c.field}"]`);
+            const el=grab(c.field);if(!el)return;
+            const cur=String(el.value||'').trim();
+            if(cur){skipped++;return}
+            if(!box||box.disabled||!box.checked)return;
+            el.value=c.value;written++;
+          });
+          return {ok:true,written,skipped};
+        }});
+      aiRenderCands(SVC.preview.get().id,cands);
+      toast('AI 候选已生成：确认后才会写入表单');
+    }catch(err){aiPrevClear();const n=fillBlank();toast('AI 生成失败，已用本地规则补全 '+n+' 项：'+(err&&err.message||err))}
     finally{aiFillBtn.disabled=false;aiFillBtn.textContent='AI 润色补全'}
   };
   form.querySelector('#recIdeaGo').onclick=()=>{

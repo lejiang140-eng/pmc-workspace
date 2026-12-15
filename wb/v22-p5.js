@@ -173,6 +173,7 @@
         <div class="field"><label>R 结果（只写可核实的数据）</label><textarea id="star-r" rows="4">${esc(pre?pre.r:'')}</textarea></div>
         <div class="field"><label>方法/工具（写入成果卡）</label><textarea id="star-method" rows="2">${esc(pre?pre.method:'')}</textarea></div>
         <div class="field"><label>证据（记录日期与标题，写入成果卡）</label><textarea id="star-evidence" rows="2">${esc(pre?pre.evidence:'')}</textarea></div>
+        <div id="star-layers">${starLayersHTML(pre)}</div>
       </div>
       <div class="card"><h3 class="sectiontitle">③ 成果卡预览</h3>
         <div class="field"><label>成果标题</label><input id="star-title" value="${esc(pre?pre.title:'')}" placeholder="例如：PMC个人智能工作台｜搭建、上线"></div>
@@ -180,7 +181,8 @@
         <div class="field"><label>简历模板场景</label><select id="star-scenario">${['项目管理','PMC新品计划','供应链分析','销售支持'].map(o=>`<option ${pre&&pre.scenario===o?'selected':''}>${o}</option>`).join('')}</select></div>
         <div class="field"><label>归属项目</label><select id="star-proj-save"><option value="">不关联</option>${projs.map(p=>`<option value="${esc(p.name)}" ${starSameProj(p.name,cur)?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>
         <pre id="star-preview" class="promptpre">${esc(pre?starText(pre):'（点「智能聚合」后在此预览）')}</pre>
-        <div class="toolbar"><button class="primary" data-action="v22-p5-star-save">${I.hardDrive||''} 保存为成果卡（私密）</button><button data-action="v22-p5-star-preview">刷新预览</button></div>
+        <div class="toolbar"><button class="primary" data-action="v22-p5-star-save">${I.hardDrive||''} 保存为成果卡（私密）</button><button data-action="v22-p5-star-preview">刷新预览</button><button data-action="v22-p5-star-resume">简历要点建议</button></div>
+        <div id="star-resume"></div>
         <div class="muted">保存后自动带入项目、行动、方法、结果、证据，不再出现「未关联 / 空字段」。</div>
       </div>
     </div>`;
@@ -226,11 +228,64 @@
     const method=tools.length?`技术/工具：${tools.slice(0,6).join('、')}`:(bullets.find(x=>/^(采用|使用|通过|基于)/.test(x))||'');
     const evidence=recs.slice(0,6).map(r=>`${r.date||''} ${starClamp(r.title||'',24)}`).join('；')+(recs.length>6?` 等 ${recs.length} 条`:'');
     const scenario=/销售/.test(allText)?'销售支持':(/供应链|物料|齐套|BOM/.test(allText)?'供应链分析':(/Web|前端|网站|工具|小程序|IndexedDB|GitHub/i.test(allText)?'项目管理':'PMC新品计划'));
-    return {s,t,a,r,title,tags,method,evidence,scenario,ids:recs.map(r=>r.id),total,span};
+    /* P2/P4.1.5 T5.2：三态分层 —— 事实层取记录原文；AI 表达层是规则改写；待确认层只放无记录依据的断言 */
+    const facts=starFacts(recs);
+    const ground=[...facts.map(f=>f.text),`${total} 条记录`,`${ms.length} 个节点`,`${closed} 个节点`,`${recs.length} 条`].join(' ');
+    const pending=starPending({s,t,a,r},ground,facts);
+    return {s,t,a,r,title,tags,method,evidence,scenario,ids:recs.map(r=>r.id),total,span,facts,pending};
+  }
+  /* ---------- 三态分层辅助（T5.2）：事实层只引用原文，待确认层只收无依据断言 ---------- */
+  function starFacts(recs){
+    const out=[];
+    (recs||[]).forEach(r=>{
+      const done=String(r.done||'').trim();
+      const text=done||String(r.title||'').trim();
+      if(!text)return;
+      out.push({recordId:r.id,date:r.date||'',title:starClamp(r.title||r.id,30),
+        field:done?'done':'title',text:starClamp(text,80)});
+    });
+    return out;
+  }
+  function starPending(x,ground,facts){
+    const src=[x.s,x.t,...String(x.a||'').split('\n'),...String(x.r||'').split('；')];
+    const factText=facts.map(f=>f.text).join(' ')||'';
+    const judge=/提升|降低|缩短|节省|减少|压缩|领先|显著|最佳|最大化|翻倍/;
+    const out=[];const seen=new Set();
+    src.map(starClean).filter(s=>s.length>=6).forEach(raw=>{
+      /* 去掉列表序号与日期，避免把 "1)" 或 "2026-12-08" 误判成编造数字 */
+      const s=raw.replace(/^\s*\d+\s*[)）、.]\s*/,'');
+      if(factText.includes(s.replace(/[，。；、]/g,' ')))return;
+      const noDate=s.replace(/\d{4}\s*[-年\/\.]\s*\d{1,2}\s*[-月\/\.]\s*\d{1,2}\s*[日号]?/g,' ').replace(/(?:19|20)\d{2}\s*年?/g,' ');
+      const nums=(noDate.match(/\d+(?:\.\d+)?/g)||[]).filter(n=>!ground.includes(n));
+      const hitJudge=nums.length||judge.test(s);
+      if(!hitJudge)return;
+      const k=s.slice(0,40);if(seen.has(k))return;seen.add(k);
+      out.push({id:'PD'+String(out.length+1),text:s,reason:nums.length?('数字 '+nums.join('、')+' 无记录依据'):'结论性表述需人工确认',confirmed:false});
+    });
+    return out;
+  }
+  function starLayersHTML(v){
+    if(!v)return '<div class="muted">点「智能聚合」后在此按三层展示。</div>';
+    window.__starLayers={facts:v.facts||[],pending:v.pending||[]};
+    const facts=(v.facts||[]).map(f=>`<div class="rowitem" style="padding:6px 0"><div><b>${esc(f.date||'')} ${esc(f.title||'')}</b><div class="muted" style="white-space:pre-wrap">${esc(f.text)}</div></div><span class="nowrap"><button type="button" class="small" data-action="view-record" data-id="${esc(f.recordId)}">回链</button></span></div>`).join('');
+    const pend=(v.pending||[]).map(p=>`<label style="display:block;margin:5px 0;line-height:1.6"><input type="checkbox" class="star-confirm" data-pid="${esc(p.id)}" ${p.confirmed?'checked':''}> ${esc(p.text)}<div class="muted" style="margin-left:22px">${esc(p.reason)} · 勾选=确认为事实</div></label>`).join('');
+    return `<div class="card" style="margin-top:10px;background:#fbfdff">
+      <h3 class="sectiontitle">三态分层（事实只读 / AI 表达可改 / 待确认需勾选）</h3>
+      <div class="muted" style="margin:6px 0">① 事实层：来自记录原文，只读，点「回链」可跳到原记录</div>
+      <div id="star-facts">${facts||'<div class="empty">所选记录没有可引用原文</div>'}</div>
+      <div class="muted" style="margin:10px 0 6px">② AI 表达层：上方 S/T/A/R 文本即此层，可自由修改</div>
+      <div class="muted" style="margin:10px 0 6px">③ 待确认层：无记录依据的数字或结论，勾选后才视为事实</div>
+      <div id="star-pending">${pend||'<div class="empty">无待确认项（全部表述都能追溯到记录）</div>'}</div>
+    </div>`;
+  }
+  function starPendingState(){
+    return [...document.querySelectorAll('.star-confirm')].map(b=>({id:b.dataset.pid,text:(b.parentElement?b.parentElement.textContent.trim():''),confirmed:b.checked}));
   }
   function starData(){const v=k=>{const e=$('#star-'+k);return e?e.value:''};return {s:v('s'),t:v('t'),a:v('a'),r:v('r'),method:v('method'),evidence:v('evidence'),title:v('title'),tags:v('tags'),scenario:($('#star-scenario')||{}).value||'项目管理',project:($('#star-proj-save')||{}).value||'',ids:[...document.querySelectorAll('.star-pick:checked')].map(e=>e.value)}}
   function starText(x){return `S 情境：${x.s||'—'}\nT 任务：${x.t||'—'}\nA 行动：${(x.a||'—').replace(/\n/g,'；')}\nR 结果：${x.r||'—（请补充可核实的结果）'}`}
-  function starFill(v){const set=(k,val)=>{const e=$('#star-'+k);if(e)e.value=val||''};set('s',v.s);set('t',v.t);set('a',v.a);set('r',v.r);set('title',v.title);set('tags',v.tags);set('method',v.method);set('evidence',v.evidence);const sc=$('#star-scenario');if(sc)sc.value=v.scenario;$('#star-preview').textContent=starText(v)}
+  function starFill(v){const set=(k,val)=>{const e=$('#star-'+k);if(e)e.value=val||''};set('s',v.s);set('t',v.t);set('a',v.a);set('r',v.r);set('title',v.title);set('tags',v.tags);set('method',v.method);set('evidence',v.evidence);const sc=$('#star-scenario');if(sc)sc.value=v.scenario;$('#star-preview').textContent=starText(v);
+    const lay=$('#star-layers');
+    if(lay&&(v.facts||v.pending)){window.__starLayers={facts:v.facts||[],pending:v.pending||[]};lay.innerHTML=starLayersHTML(window.__starLayers)}}
   on('v22-p5-star-proj',()=>{window.__starProj=($('#star-proj')||{}).value||'';REFRESH()});
   on('v22-p5-star-load',()=>{
     const ids=[...document.querySelectorAll('.star-pick:checked')].map(e=>e.value);
@@ -246,15 +301,51 @@
     const x=starData();
     if(!x.title.trim()&&!x.a.trim()){toast('请先点「智能聚合」或填写内容');return}
     const recs=(db().records||[]).filter(r=>x.ids.includes(r.id));
+    const lay=window.__starLayers||{facts:[],pending:[]};
+    const pend=starPendingState();
+    const cits=(lay.facts||[]).map(f=>({recordId:f.recordId,date:f.date,title:f.title})).filter((c,i,a)=>a.findIndex(z=>z.recordId===c.recordId)===i);
     const rec={id:uid('AC'),title:x.title.trim()||x.t.slice(0,40)||'成果卡',summary:starText(x),
       star:{s:x.s,t:x.t,a:x.a,r:x.r,title:x.title,tags:x.tags,method:x.method,evidence:x.evidence},
+      factsSnapshot:lay.facts||[],aiExpr:{s:x.s,t:x.t,a:x.a,r:x.r,method:x.method,title:x.title,tags:x.tags},
+      pendingItems:pend,citations:cits,
       tags:x.tags.split(/[,，、]/).map(s=>s.trim()).filter(Boolean),public:false,date:T(),createdAt:new Date().toISOString(),
       source:'STAR提炼',scenario:x.scenario||'项目管理',project:x.project||'',action:x.a,method:x.method,result:x.r,
       evidence:x.evidence,sourceIds:recs.map(r=>r.id).join(','),recordIds:recs.map(r=>r.id),
       sourceRecords:recs.map(r=>({id:r.id,date:r.date,title:r.title}))};
     S().ensure().achievementCards.unshift(rec);
     S().logOp({source:'STAR提炼',action:'生成成果卡',entityType:'成果卡',entityId:rec.id,before:null,after:clone(rec),summary:rec.title});
-    save();toast(`成果卡已保存（关联 ${recs.length} 条记录）`);N().navigate('achievements')});
+    save();toast(`成果卡已保存（私密，关联 ${recs.length} 条记录，引用 ${cits.length} 条）`);N().navigate('achievements')});
+  /* T5.3 简历表达建议：只读当前成果草稿，不给公开状态、不写简历库；AI 不可用时退化为本地要点摘取 */
+  on('v22-p5-star-resume',async()=>{
+    const x=starData(),box=$('#star-resume');if(!box)return;
+    if(!String(x.a||'').trim()&&!String(x.s||'').trim()){toast('先生成或填写 STAR 内容');return}
+    const lay=window.__starLayers||{facts:[]};
+    const factText=(lay.facts||[]).map(f=>f.text).join('；').slice(0,400);
+    const localBullets=[];
+    const rSents=String(x.r||'').split('；').map(s=>s.trim()).filter(Boolean);
+    (rSents.length?rSents:String(x.r||'').split('\n')).slice(0,2).forEach(s=>localBullets.push(s));
+    String(x.a||'').split('\n').map(s=>s.replace(/^[0-9]+[)）]\s*/,'').trim()).filter(Boolean).slice(0,2).forEach(s=>localBullets.push(s));
+    const render=(bullets,note)=>{
+      box.innerHTML=`<div class="notice info">仅建议，不写入简历库、不改公开状态；可直接复制到简历。</div>
+        <ol class="muted" style="line-height:1.8">${bullets.map(b=>`<li>${esc(b)}</li>`).join('')}</ol>
+        <div class="muted">${esc(note)}</div>`;
+    };
+    const AI=window.PMCAISVC,hasAI=window.PMCAI&&PMCAI.available&&PMCAI.available();
+    if(!hasAI){render(localBullets.slice(0,3),'AI 未启用：以上为本地规则摘取，只引用记录里已有表述');return}
+    try{
+      const payload={S:x.s,T:x.t,A:x.a,R:x.r,方法:x.method,事实:factText};
+      const msgs=(PMCAI.buildMessages?PMCAI.buildMessages('record','把这份成果草稿改写成简历要点：最多 3 条，每条一句，只可用草稿里已有的数字，不得新增或推算任何数据；不要提及公司机密与个人信息。只返回 JSON：{"bullets":[""]}',[JSON.stringify(payload)],[]):[{role:'user',content:JSON.stringify(payload)}]);
+      const r=AI&&AI.invoke?await AI.invoke(msgs,{scene:'resume-suggest',timeout:45}):{ok:false,text:''};
+      if(!r||!r.ok){render(localBullets.slice(0,3),'AI 调用失败（'+(r&&r.error&&r.error.message||'未知')+'），以上为本地规则摘取');return}
+      const m=String(r.text||'').match(/\{[\s\S]*\}/);let j={};if(m){try{j=JSON.parse(m[0])}catch{}}
+      const bullets=(j.bullets||[]).map(s=>String(s||'').trim()).filter(Boolean).slice(0,3);
+      if(!bullets.length){render(localBullets.slice(0,3),'模型未返回可用要点，未编造；以上为本地规则摘取');return}
+      const numsFacts=(factText.match(/\d+(?:\.\d+)?/g)||[]);
+      const bad=bullets.filter(b=>(b.match(/\d+(?:\.\d+)?/g)||[]).some(n=>!numsFacts.includes(n)));
+      if(bad.length){render(localBullets.slice(0,3),'模型给出了草稿里没有的数字，已拦下未采用；以上为本地规则摘取');return}
+      render(bullets,'AI 建议（数字已核对只在草稿里出现）');
+    }catch(err){render(localBullets.slice(0,3),'AI 生成失败：'+(err&&err.message||err)+'；以上为本地规则摘取')}
+  });
 
   /* ============================================================
    * 四、简历版本管理
