@@ -353,7 +353,8 @@
     return ` · 最近未闭环：${esc(name)}${when}`;
   }
 
-  /* 「今天先做」：固定规则取前 3 条（逾期节点 → 今日到期节点 → 停滞项目 → 待沉淀成果 → 今日未记录提醒）
+  /* 「今天先做」：固定规则取前 3 条（逾期节点 → 今日到期节点 → 逾期订单 → 缺料物料
+     → 今日到期学习计划 → 停滞项目 → 待沉淀成果 → 今日未记录提醒）
      纯本地规则，不调用 AI；无数据给空态，数据过多给「还有 N 项」兜底 */
   function focusPick(s){
     const all=[];
@@ -363,6 +364,14 @@
     s.openMs.filter(x=>x.due===s.t).forEach(x=>all.push({tag:'warn',t:'今日到期',title:x.title||x.model||'未命名节点',
       meta:[x.projectName,'今天到期'].filter(Boolean),
       act:`data-action="close-milestone" data-id="${esc(x.id)}"`,btn:'闭环'}));
+    /* 逾期订单：按交期升序，最先交付的排前面（只读既有字段，不新增统计口径） */
+    s.lateDemands.slice().sort((a,b)=>String(a.due||'9999').localeCompare(String(b.due||'9999')))
+      .forEach(x=>all.push({tag:'danger',t:'逾期订单',title:x.orderNo||x.customer||'逾期订单',
+        meta:[x.customer&&x.orderNo?x.customer:'',x.project||'',x.due?'交期 '+fmt(x.due):''].filter(Boolean),
+        nav:'v22-demand',btn:'查看'}));
+    /* 缺料物料：阻塞试产/交付的硬约束 */
+    s.shortMat.forEach(x=>all.push({tag:'danger',t:'缺料',title:x.material||x.title||'物料缺料',
+      meta:[x.project||x.projectName||'','齐套状态 缺料'].filter(Boolean),nav:'v22-materialready',btn:'处理'}));
     s.duePlans.forEach(x=>all.push({tag:'warn',t:'学习计划',title:x.name||'学习计划',
       meta:['学习计划',x.due?'到期 '+fmt(x.due):''].filter(Boolean),
       act:`data-action="plan-done" data-id="${esc(x.id)}"`,btn:'完成'}));
@@ -386,6 +395,9 @@
     const goal=weekGoal();
     const hour=new Date().getHours();
     const hello=hour<6?'夜深了':hour<11?'早上好':hour<14?'中午好':hour<18?'下午好':'晚上';
+    /* 称呼来自「首页布局设置」本地偏好，空值回落到不带称呼的原文案 */
+    let call='';try{call=String((hp&&hp.call)||'').trim().slice(0,12)}catch(e){call=''};
+    const helloText=call?hello+'，'+call:hello;
     const riskRate=s.allMs.length?Math.round(s.closedMs/s.allMs.length*100):0;
     const msStat=s.allMs.length?`节点闭环率 ${riskRate}%（${s.closedMs}/${s.allMs.length}）${msNext(s)}`:'节点闭环率 — · 本周还没有跟踪节点，添加节点后自动统计';
 
@@ -511,7 +523,7 @@
         <div class="ph-main">
           <div class="eyebrow">PERSONAL COMMAND CENTER</div>
           <h1>工作台首页</h1>
-          <div class="sub">${hello}，今天把 1–2 件事推进一点 · ${t} ${wd} · 本周已记 ${s.weekR.length} 条 · 连续 ${s.streak} 天</div>
+          <div class="sub">${helloText}，今天把 1–2 件事推进一点 · ${t} ${wd} · 本周已记 ${s.weekR.length} 条 · 连续 ${s.streak} 天</div>
         </div>
         <div class="ph-actions">
           <button class="primary" data-action="new-record">＋ 新增工作记录</button>
