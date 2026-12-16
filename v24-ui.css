@@ -697,3 +697,66 @@ body.v25-aibar .toast{bottom:calc(70px + env(safe-area-inset-bottom,0px))!import
   .qa-more{min-height:44px;width:100%}
   .qa-head{gap:6px}
 }
+
+/* ============================================================
+   S1 · 驾驶舱首页（P1 首页重构第一版）
+   只新增类，不改既有 .v24-* 规则，避免二级页样式回退
+   ============================================================ */
+.ck-home{display:flex;flex-direction:column;gap:14px}
+.ck-status{font-size:12px;color:var(--muted);white-space:nowrap}
+.ck-op{display:flex;align-items:flex-start;gap:12px}
+.ck-op-q{flex:1 1 auto;min-width:0}
+.ck-op-q .v24-capture{margin:0}
+.ck-op-a{display:flex;gap:8px;flex:0 0 auto}
+.ck-op-a button{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  min-width:58px;min-height:58px;padding:8px 10px;line-height:1.1}
+.ck-op-a button span{font-size:12px;color:var(--muted)}
+.ck-kpis{margin:0}
+.ck-ai{padding:0;overflow:hidden}
+.ck-ai-head{display:flex;align-items:center;gap:10px;min-height:52px;padding:10px 16px}
+.ck-ai-t{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--text-strong)}
+.ck-ai-t svg{color:var(--ai)}
+.ck-ai-st{font-size:12px;color:var(--muted);margin-left:auto;white-space:nowrap}
+.ck-ai-body{padding:0 16px 14px}
+.ck-ai-row{display:flex;gap:8px}
+.ck-ai-row input{flex:1 1 auto;min-width:0}
+.ck-ai-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.ck-ai-tip{margin:8px 0 0;font-size:12px}
+.ck-row2{display:grid;gap:14px;align-items:start;grid-template-columns:1.45fr 1fr}
+.ck-row2.one{grid-template-columns:1fr}
+.ck-links{display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  border-top:1px dashed var(--line);margin-top:10px;padding-top:10px}
+.ck-links .muted{font-size:12px}
+.ck-focus .v24-todo{min-height:0}
+.ck-week .v24-bars{height:64px;padding-bottom:16px}
+
+@media(max-width:1180px){
+  .ck-row2{grid-template-columns:1fr}
+  .ck-op{flex-wrap:wrap}
+  .ck-op-q{flex:1 1 100%}
+  .ck-op-a{width:100%}
+  .ck-op-a button{flex:1 1 0;min-width:0}
+}
+@media(max-width:640px){
+  .ck-home{gap:12px}
+  .ck-head .ph-actions{align-items:flex-start}
+  .ck-ai-head{flex-wrap:nowrap;gap:8px;min-height:48px;padding:8px 12px}
+  .ck-ai-t{flex:0 0 auto;font-size:13px}
+  .ck-ai-st{order:0;margin-left:auto;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+  .ck-ai-head button{order:0;flex:0 0 auto;min-height:36px}
+  .ck-ai-row{flex-direction:column}
+  .ck-ai-row button{width:100%;min-height:44px}
+  .ck-ai-chips button{font-size:12px}
+  .ck-op-a button{min-height:52px}
+  .ck-links{gap:12px}
+  .ck-links button{min-height:36px}
+}
+
+/* S1 驾驶舱：首页只保留一个 AI 入口（顶栏「AI指令」+ 首页 AI 卡）。
+   外壳 AI 指令条（#pmcComposer）、底部「AI 增强未启用」横幅、右下悬浮球在
+   首页隐藏，其它页面一律照常（:has 不支持的浏览器自动回落到原样显示）。 */
+body:has(#main .ck-home) #pmcComposer,
+body:has(#main .ck-home) #v25AiBar,
+body:has(#main .ck-home) #v25AiPill,
+body:has(#main .ck-home) #asstBall{display:none!important}
+

@@ -29,9 +29,10 @@
 
   /* ==================== 01 工作台 ==================== */
   /* 首页板块清单：键必须与 v24-home.js 的 LAYOUT_BLOCKS 完全一致（P1-1 起由单一清单驱动开关+排序） */
-  const HOME_BLOCKS=[['focus','今天先做（本地规则前 3 条）'],['todo','今日行动（待办 / 风险 / 学习）'],['quick','快速入口'],
-    ['overview','智能概览'],['proj','项目进度'],['recent','近期工作动态'],['due','即将到期（7 天）'],['achv','成果沉淀'],
-    ['study','学习计划'],['week','本周节奏与趋势'],['eng','英语成长'],['cal','工作日历']];
+  /* 首页板块清单：键必须与 v24-home.js 的 LAYOUT_BLOCKS 完全一致（S1 起收敛为 6 块，
+     旧 12 键在 v24-home.js 内按 LEGMAP 自动迁移，这里的旧键仅用于兼容已存偏好） */
+  const HOME_BLOCKS=[['kpi','今日工作概览（4 指标）'],['focus','今日重点（5 条）'],['ai','AI 工作助手'],
+    ['week','本周节奏'],['proj','项目进度'],['feed','近期动态与风险']];
   const HOME_KEYS=HOME_BLOCKS.map(x=>x[0]);
   try{window.PMC_HOME_ORDER=HOME_KEYS.slice()}catch(e){}
   const homePrefRaw=()=>{try{const v=JSON.parse(localStorage.getItem('pmc_v22_home')||'{}');return (v&&typeof v==='object')?v:{}}catch(e){return{}}};
@@ -280,7 +281,7 @@ AIRM('v22-ai-daily','AI日报生成',3,['基于当日真实素材生成三段式
         <label style="display:inline-flex;align-items:center;gap:6px;min-height:40px;cursor:pointer">
           <input type="checkbox" ${pref[k]?'checked':''} data-homeset="${k}"><span style="font-size:13px">显示</span></label>
       </div>`).join('')}
-      <p class="muted" style="margin-top:10px">关掉的板块不渲染；首页 KPI 四卡与手机四宫格不受影响。新增板块默认显示，桌面上下两列按顺序流式排列，手机单列顺序排列。</p>
+      <p class="muted" style="margin-top:10px">关掉的板块不渲染。驾驶舱为固定分区，↑↓ 目前只影响「今日重点 / 本周节奏」同一行的左右顺序；其余板块位置固定。旧版偏好会自动迁移，不会清零。</p>
       <div class="toolbar"><button class="primary" data-action="v22-home-save">保存布局</button><button data-action="v22-home-reset">恢复默认</button></div>
     </div>`;
   });

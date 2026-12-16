@@ -50,7 +50,18 @@
   /* 布局偏好：沿用 pmc_v22_home；每次渲染重新读取，保存后无需刷新即生效 */
   const homePref=()=>{try{return JSON.parse(localStorage.getItem('pmc_v22_home')||'{}')}catch{return{}}};
   let hp=homePref();
-  const show=k=>hp[k]===undefined?true:!!hp[k];
+  /* S1：板块键从旧 12 项收敛为 6 项。旧偏好按 LEGMAP 映射，读不到就默认显示，
+     保证用户升级后自定义排序/开关不会全部丢失（TC-13）。 */
+  const LEGMAP={focus:'focus',todo:'focus',due:'focus',achv:'focus',study:'focus',eng:'focus',cal:'focus',
+    quick:'kpi',overview:'ai',recent:'feed',week:'week',proj:'proj'};
+  const show=k=>{
+    /* 旧偏好优先：k 有旧键映射时，任一旧键为开即显示（避免把一个旧区块的关闭
+       扩大到整块新分区，TC-13）；没有旧键才看新键；都没有默认显示 */
+    const leg=Object.keys(LEGMAP).filter(x=>LEGMAP[x]===k&&x!==k&&hp[x]!==undefined);
+    if(leg.length)return leg.some(x=>!!hp[x]);
+    if(hp[k]!==undefined)return !!hp[k];
+    return true;
+  };
   const STALE_DAYS=30; // 停滞项目：N 天内无关联记录且无未闭环节点
 
   /* ---------- P1-2 快捷录入：一句话 → 本轮预览 → 确认保存 → 10 秒内可撤销 ---------- */
@@ -143,16 +154,16 @@
   });
   document.addEventListener('input',e=>{const el=e.target;if(el&&el.id==='v24CapInput')capText=String(el.value||'')});
 
-  const LAYOUT_BLOCKS=[['focus','今天先做'],['todo','今日行动'],['quick','快速入口'],['overview','智能概览'],
-    ['proj','项目进度'],['recent','近期工作动态'],['due','即将到期（7 天）'],['achv','成果沉淀'],
-    ['study','学习计划'],['week','本周节奏与趋势'],['eng','英语成长'],['cal','工作日历']];
+  /* S1 驾驶舱 6 板块：与「首页布局设置」的 HOME_BLOCKS 必须逐字一致 */
+  const LAYOUT_BLOCKS=[['kpi','今日工作概览（4 指标）'],['focus','今日重点（5 条）'],['ai','AI 工作助手'],
+    ['week','本周节奏'],['proj','项目进度'],['feed','近期动态与风险']];
   const DEF_ORDER=LAYOUT_BLOCKS.map(x=>x[0]);
-  /* order 里缺失的板块按默认顺序补在后面；脏值/非数组一律回落默认，保证首页永不因布局配置报错 */
+  /* order 里缺失的板块按默认顺序补在后面；旧键经 LEGMAP 迁移；脏值一律回落默认 */
   function homeOrder(){
     let saved=[];
     try{saved=Array.isArray(hp&&hp.order)?hp.order.map(String):[]}catch(e){saved=[]}
     const out=[];
-    saved.forEach(k=>{if(DEF_ORDER.includes(k)&&out.indexOf(k)<0)out.push(k)});
+    saved.forEach(k=>{const nk=LEGMAP[k]||k;if(DEF_ORDER.includes(nk)&&out.indexOf(nk)<0)out.push(nk)});
     DEF_ORDER.forEach(k=>{if(out.indexOf(k)<0)out.push(k)});
     return out;
   }
@@ -552,8 +563,184 @@
     </div>`;
   }
 
+  /* ==================== S1 · 驾驶舱首页（新骨架） ====================
+     只在开关未开旧版时接管渲染；旧 render() 原样保留用于回滚。
+     本轮范围：统一操作区 / 4 指标 / 今日重点（5 条去重）/ AI 折叠卡。
+     本周节奏、项目进度、近期动态暂沿用既有卡片，S2、S3 再按新设计重做。 */
+  const LEGACY=()=>{try{return localStorage.getItem('pmc_home_v24legacy')==='1'}catch(e){return false}};
+  let aiOpen=false;
+  const aiEnabled=()=>{const S=window.PMCAISVC;try{return !!(S&&S.config&&S.config().enabled)}catch(e){return false}};
+  const aiState=()=>aiEnabled()?'AI 已配置':(window.PMCAISVC?'AI 未启用 · 基础功能正常':'智能服务层未加载');
+  const jumpSearch=q=>{if(!q)return;const el=document.getElementById('v22Search');if(!el)return;
+    el.value=q;try{el.dispatchEvent(new Event('input',{bubbles:true}))}catch(e){}el.focus()};
+
+  /* 风险：6 类来源合并，同一实体只算 1 条（节点既逾期又有缺口时只出现一次） */
+  function riskList(s){
+    const out=[],seen={};
+    const add=(k,o)=>{if(!k||seen[k])return;seen[k]=1;out.push(o)};
+    s.shortMat.forEach(x=>add('mr:'+x.id,{tag:'danger',t:'缺料',title:x.material||x.title||'物料缺料',meta:[x.project||x.projectName,'齐套 缺料'].filter(Boolean),nav:'v22-materialready'}));
+    s.lateDemands.forEach(x=>add('dm:'+x.id,{tag:'danger',t:'逾期订单',title:x.orderNo||x.customer||'逾期订单',meta:[x.customer,x.due?'交期 '+fmt(x.due):''].filter(Boolean),nav:'v22-demand'}));
+    s.riskJudg.forEach(x=>{const f=x.fields||{};add('cj:'+x.id,{tag:'danger',t:'风险',title:f.category||f.desc||'待处理风险',meta:['群消息研判','未处理'],nav:'v22-chat-judge'})});
+    s.stale.forEach(x=>add('p:'+(x.name||x.id),{tag:'warn',t:'停滞',title:x.name||'长期未更新项目',meta:[STALE_DAYS+' 天无关联记录'],nav:'projects'}));
+    s.overdue.forEach(x=>add('ms:'+x.id,{tag:'danger',t:'逾期',title:x.title||x.model||'节点',meta:[x.projectName,x.due?'应完成 '+fmt(x.due):''].filter(Boolean),nav:'v22-projalert'}));
+    s.openGapMs.forEach(x=>add('ms:'+x.id,{tag:'warn',t:'缺口',title:x.title||x.model||'节点',meta:[x.projectName,'缺口未闭环'].filter(Boolean),nav:'v22-exception'}));
+    return out;
+  }
+
+  /* 今日重点：统一队列（逾期 → 今日到期 → 逾期订单 → 缺料 → 7 天内到期 → 缺口 → 停滞 → 待沉淀 → 无记录提醒） */
+  function focusQueue(s){
+    const out=[],seen={};
+    const add=(k,o)=>{if(!k||seen[k])return;seen[k]=1;out.push(o)};
+    s.overdue.forEach(x=>add('ms:'+x.id,{tag:'danger',t:'逾期',title:x.title||x.model||'未命名节点',meta:[x.projectName,x.due?'应完成 '+fmt(x.due):''].filter(Boolean),act:`data-action="close-milestone" data-id="${esc(x.id)}"`,btn:'闭环'}));
+    s.openMs.filter(x=>x.due===s.t).forEach(x=>add('ms:'+x.id,{tag:'warn',t:'今日到期',title:x.title||x.model||'未命名节点',meta:[x.projectName,'今天到期'].filter(Boolean),act:`data-action="close-milestone" data-id="${esc(x.id)}"`,btn:'闭环'}));
+    s.lateDemands.slice().sort((a,b)=>String(a.due||'9999').localeCompare(String(b.due||'9999'))).forEach(x=>add('dm:'+x.id,{tag:'danger',t:'逾期订单',title:x.orderNo||x.customer||'逾期订单',meta:[x.customer,x.project,x.due?'交期 '+fmt(x.due):''].filter(Boolean),nav:'v22-demand',btn:'查看'}));
+    s.shortMat.forEach(x=>add('mr:'+x.id,{tag:'danger',t:'缺料',title:x.material||x.title||'物料缺料',meta:[x.project||x.projectName||'','齐套状态 缺料'].filter(Boolean),nav:'v22-materialready',btn:'处理'}));
+    s.due7.forEach(x=>add('ms:'+x.id,{tag:'info',t:'7 天内',title:x.title||x.model||'未命名节点',meta:[x.projectName,x.due?'到期 '+fmt(x.due):''].filter(Boolean),act:`data-action="close-milestone" data-id="${esc(x.id)}"`,btn:'闭环'}));
+    s.openGapMs.forEach(x=>add('ms:'+x.id,{tag:'warn',t:'缺口',title:x.title||x.model||'节点',meta:[x.projectName,'缺口未闭环'].filter(Boolean),nav:'v22-exception',btn:'查看'}));
+    s.stale.forEach(x=>add('p:'+(x.name||x.id),{tag:'warn',t:'停滞',title:x.name||'长期未更新项目',meta:[STALE_DAYS+' 天无关联记录'],nav:'projects',btn:'查看'}));
+    s.pendingAchv.forEach(x=>add('rec:'+x.id,{tag:'ok',t:'待沉淀',title:T(x.title||'工作记录')||'工作记录',meta:['写了完成情况，可提炼成果卡',x.date||''].filter(Boolean),nav:'achievements',btn:'整理'}));
+    if(!s.todayR.length)add('hint',{tag:'',t:'提醒',title:'今天还没有工作记录',meta:['花 3 分钟写一条，本周节奏才开始算'],act:'data-action="new-record"',btn:'去记录'});
+    return out;
+  }
+
+  /* 统一操作区：一句话记录 + 4 个高频动作（不再出现重复的记录入口） */
+  function opBar(){
+    return `<div class="ck-op">
+      <div class="ck-op-q">${capBar()}</div>
+      <div class="ck-op-a">
+        <button class="small" data-action="new-project">${IC.folder}<span>项目</span></button>
+        <button class="small" data-action="new-milestone">${IC.node}<span>节点</span></button>
+        <button class="small" data-action="new-change">${IC.change}<span>变更</span></button>
+        <button class="small" data-action="new-record">${IC.alert}<span>异常</span></button>
+      </div>
+    </div>`;
+  }
+
+  function kpiBlock(s){
+    const msToday=s.openMs.filter(x=>x.due&&x.due===s.t).length;
+    const risk=riskList(s).length;
+    const goal=weekGoal();
+    const pctW=Math.min(100,Math.round(s.weekR.length/Math.max(1,goal)*100));
+    return `<div class="v24-kpis ck-kpis">
+      ${kpi('blue','todo','今日待办',s.overdue.length+msToday+s.duePlans.length,' 项',`逾期 ${s.overdue.length} · 今日到期 ${msToday} · 计划 ${s.duePlans.length}`,'v22-today-todo')}
+      ${kpi('green','projects','进行中项目',s.activeP.length,' 个',`未闭环节点 ${s.openMs.length} 个`,'projects')}
+      ${kpi('amber','alert','待处理风险',risk,' 项',`缺料 ${s.shortMat.length} · 逾期订单 ${s.lateDemands.length} · 停滞 ${s.stale.length}`,'v22-projalert')}
+      ${kpi('violet','week','本周记录',s.weekR.length,' 条',`今日 ${s.todayR.length} 条 · 目标完成 ${pctW}%`,'v22-week')}
+    </div>`;
+  }
+
+  function focusCard(s,q){
+    const top=q.slice(0,5),more=Math.max(0,q.length-5);
+    return `<div class="v24-card ck-focus">
+      <div class="ch"><h3>今日重点</h3><span class="muted" style="font-size:12px">本地规则 · 按优先级前 5</span></div>
+      ${top.length?top.map((r,i)=>`<div class="v24-todo">
+        <span class="v24-ord">${i+1}</span>
+        <div class="tx"><div>${esc(r.title)}</div><div class="meta">${r.meta.map(esc).join(' · ')}</div></div>
+        <span class="tagx ${r.tag}">${r.t}</span>
+        <button class="small" ${r.act||`data-nav="${r.nav}"`}>${r.btn}</button>
+      </div>`).join(''):`<div class="v24-empty">今天没有逾期、今日到期或待沉淀项，按自己的节奏推进。</div>`}
+      ${more?`<div class="v24-mini" style="border:none"><span class="tagx">还有</span><b>${more} 项</b><span class="muted"><button class="link" data-nav="v22-projalert">全部提醒 →</button></span></div>`:''}
+      <div class="ck-links"><span class="muted">学习与个人成长</span>
+        <button class="link" data-nav="plans">学习计划</button>
+        <button class="link" data-nav="english">英语中心</button>
+        <button class="link" data-nav="v22-workcal">工作日历</button>
+        <button class="link" data-nav="achievements">成果卡</button></div>
+    </div>`;
+  }
+
+  /* AI 卡：默认折叠一行（D4-B）；查询走顶栏本地问答，不外发 */
+  function aiCard(){
+    return `<div class="v24-card ck-ai ${aiOpen?'open':''}">
+      <div class="ck-ai-head">
+        <span class="ck-ai-t">${IC.sparkles}<b>AI 工作助手</b></span>
+        <span class="ck-ai-st">${esc(aiState())}</span>
+        <button class="small" data-action="v24-ck-ai-toggle">${aiOpen?'收起':'展开'}</button>
+      </div>
+      ${aiOpen?`<div class="ck-ai-body">
+        <div class="ck-ai-row">
+          <input id="ckAiInput" type="text" autocomplete="off" placeholder="问一句：上周有没有异常没关闭 / 本月新品 A1 有哪些记录">
+          <button class="small primary" data-action="v24-ck-ai-ask">去搜索</button>
+        </div>
+        <div class="ck-ai-chips">
+          <button class="small" data-action="v24-ck-ai-chip" data-id="上周有没有异常没关闭">上周有没有异常没关闭</button>
+          <button class="small" data-action="v24-ck-ai-chip" data-id="本月「新品 A1」有哪些工作记录">本月「新品 A1」有哪些记录</button>
+          <button class="small" data-action="v24-ck-ai-chip" data-id="本周工作记录">本周工作记录</button>
+          <button class="small" data-v25local="daily">生成今日日报</button>
+          <button class="small" data-v25local="weekly">生成本周周报</button>
+        </div>
+        <p class="muted ck-ai-tip">查询走本地规则匹配，不联网、不外发数据；生成日报/周报需先在「系统设置 → AI 模型配置」自行配置，未配置时基础功能不受影响。</p>
+      </div>`:''}
+    </div>`;
+  }
+
+  function renderCockpit(){
+    hp=homePref();
+    const s=data(),d=s.d,t=s.t;
+    const q=focusQueue(s);
+    const hour=new Date().getHours();
+    const hello=hour<6?'夜深了':hour<11?'早上好':hour<14?'中午好':hour<18?'下午好':'晚上';
+    let call='';try{call=String((hp&&hp.call)||'').trim().slice(0,12)}catch(e){call=''}
+    const helloText=call?hello+'，'+call:hello;
+    const goal=weekGoal(),pctW=Math.min(100,Math.round(s.weekR.length/Math.max(1,goal)*100)),maxBar=Math.max(1,...s.byDay);
+    const riskRate=s.allMs.length?Math.round(s.closedMs/s.allMs.length*100):0;
+    const msStat=s.allMs.length?`节点闭环率 ${riskRate}%（${s.closedMs}/${s.allMs.length}）${msNext(s)}`:'节点闭环率 — · 本周还没有跟踪节点，添加节点后自动统计';
+
+    /* 本周节奏（暂沿用旧卡，口径已写明「按工作记录条数」） */
+    const weekHtml=`<div class="v24-card ck-week">
+      <div class="ch"><h3>本周节奏</h3><span class="muted" style="font-size:12px">${s.weekR.length} / ${goal} 条 · 目标完成 ${pctW}%</span></div>
+      <div class="v24-bars">
+        ${s.byDay.every(n=>!n)?`<div class="v24-empty" style="flex:1;align-self:center">本周还没有记录，记一条这里就长出柱子</div>`
+          :s.days.map((dt,i)=>`<div class="b ${s.byDay[i]?'on':''}" style="height:${Math.max(6,Math.round(s.byDay[i]/maxBar*56))}px" title="${dt}：${s.byDay[i]} 条"><span>${['一','二','三','四','五','六','日'][i]}</span></div>`).join('')}
+      </div>
+      <div style="height:12px"></div>
+      <div class="muted" style="font-size:12px">口径：按工作记录条数（本机无工时数据，不做工时推算） · 问题记录 ${s.issueRecs.length} 条</div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button class="small" data-nav="v22-week">本周明细</button>
+        <button class="small" data-v25local="weekly">${IC.sparkles} 生成本周周报</button>
+      </div>
+    </div>`;
+
+    /* 项目进度（暂沿用旧卡，最多 5 个；S2 改为 3 个 + 风险状态 + 项目页同口径） */
+    const projHtml=`<div class="v24-card ck-proj">
+      <div class="ch"><h3>项目进度</h3><button class="link" data-nav="projects">项目管理 →</button></div>
+      ${s.projProgress.map(projRow).join('')||`<div class="v24-empty">添加新品项目后，在这里查看项目概况、阶段与关键节点。</div>`}
+    </div>`;
+
+    /* 近期动态（风险列 S3 增加） */
+    const feedHtml=`<div class="v24-card ck-feed">
+      <div class="ch"><h3>近期动态</h3><button class="link" data-nav="v22-week">全部记录 →</button></div>
+      ${s.recentFeed.map(x=>`<div class="v24-mini"><span class="tagx">${esc(x.type)}</span><b>${esc(T(x.title||'').slice(0,24))}</b><span class="muted">${esc(x.meta||'')}${x.date?' · '+fmt(x.date):''}</span></div>`).join('')
+      ||'<div class="v24-empty">还没有动态，用上方「一句话记录」写入第一条</div>'}
+    </div>`;
+
+    const order=homeOrder();
+    const pair=order.filter(k=>k==='focus'||k==='week');
+    if(!pair.includes('focus'))pair.push('focus');
+    if(!pair.includes('week'))pair.push('week');
+    const blk={focus:show('focus')?focusCard(s,q):'',week:show('week')?weekHtml:''};
+    const pairHtml=pair.map(k=>blk[k]).filter(Boolean).join('');
+    const pairClass=pair.filter(k=>blk[k]).length>1?'ck-row2 two':'ck-row2 one';
+
+    return `<div class="v24-home ck-home">
+      <div class="v24-pagehead ck-head">
+        <div class="ph-main">
+          <div class="eyebrow">PERSONAL COMMAND CENTER</div>
+          <h1>工作台首页</h1>
+          <div class="sub">${helloText} · ${t} ${wd} · 本周已记 ${s.weekR.length} 条 · 连续 ${s.streak} 天 · ${s.activeP.length} 个在办项目</div>
+        </div>
+        <div class="ph-actions"><span class="ck-status">${d.records.length} 条记录 · ${d.projects.length} 个项目</span></div>
+      </div>
+      ${opBar()}
+      ${show('ai')?aiCard():''}
+      ${show('kpi')?kpiBlock(s):''}
+      ${pairHtml?`<div class="${pairClass}">${pairHtml}</div>`:''}
+      ${show('proj')?projHtml:''}
+      ${show('feed')?feedHtml:''}
+    </div>`;
+  }
+
   N.registerPage('v22-home',{group:'今天',title:'工作台首页',render:()=>{
-    try{return render()}catch(e){
+    try{return LEGACY()?render():renderCockpit()}catch(e){
       try{console.error('[v24-home] render failed',e)}catch(_){}
       return `<div class="v24-home"><div class="notice warn">首页数据异常，已降级显示：${esc(String(e&&e.message||e))}。<br>可在「数据备份」导出后做一致性检查，或刷新重试。</div>
         <div style="margin-top:12px"><button class="small" data-nav="v21backup">打开数据备份与检查</button></div></div>`;
@@ -622,5 +809,11 @@
     ovPv=null;N.renderMain();
     try{N.toast('已丢弃预览，未产生任何写入')}catch(e){}
   });
+
+  /* S1 驾驶舱：AI 卡折叠 / 跳搜索 / 示例问句 */
+  onA('v24-ck-ai-toggle',()=>{aiOpen=!aiOpen;N.renderMain();if(aiOpen){try{document.getElementById('ckAiInput').focus()}catch(e){}}});
+  onA('v24-ck-ai-ask',()=>{const el=document.getElementById('ckAiInput');jumpSearch(String((el&&el.value)||'').trim())});
+  onA('v24-ck-ai-chip',id=>{jumpSearch(String(id||''))});
 })();
+
 
