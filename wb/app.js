@@ -10,7 +10,7 @@ function load(){try{const raw=window.PMCLOCAL?PMCLOCAL.loadSync():JSON.parse(loc
 function splitTags(v){if(Array.isArray(v))return v.map(t=>String(t??'').trim()).filter(Boolean);if(v==null||v==='')return [];return String(v).split(/[,，、\s;；]+/).map(t=>t.trim()).filter(Boolean)}
 /* 数据归一：坏备份集合非数组则降级为空数组；高频条目字段做类型兜底；单条脏数据跳过不中断整库 */
 function normalizeDb(d){if(!d||typeof d!=='object')return {db:{},downgraded:false};let downgraded=false;COL_KEYS.forEach(k=>{if(!Array.isArray(d[k])){d[k]=[];downgraded=true}});const normPublic=it=>{try{it.public=!!it.public}catch(e){}};COL_KEYS.forEach(k=>(d[k]||[]).forEach(normPublic));const norm=it=>{try{it.tags=[...new Set(splitTags(it.tags))];it.date=String(it.date??'');it.title=String(it.title??'');it.project=String(it.project??'');if(!it.id)it.id=id()}catch(e){}};d.records.forEach(norm);d.achievementCards.forEach(it=>{try{it.tags=[...new Set(splitTags(it.tags))];it.project=String(it.project??'');if(!it.id)it.id=id()}catch(e){}});return {db:d,downgraded}}
-function save(){try{const raw=JSON.stringify(db);if(window.PMCLOCAL){const r=PMCLOCAL.saveSync(raw);toast(r&&r.quota?'已保存（本地空间紧张，建议尽快备份）':'已保存到本机浏览器')}else{localStorage.setItem(KEY,raw);toast('已保存到本地')}}catch(e){toast('保存失败：浏览器存储可能已满，请先备份再清理空间')}}
+function save(o){const quiet=!!(o&&o.quiet);try{const raw=JSON.stringify(db);if(window.PMCLOCAL){const r=PMCLOCAL.saveSync(raw);if(!quiet)toast(r&&r.quota?'已保存（本地空间紧张，建议尽快备份）':'已保存到本机浏览器')}else{localStorage.setItem(KEY,raw);if(!quiet)toast('已保存到本地')}}catch(e){toast('保存失败：浏览器存储可能已满，请先备份再清理空间')}}
 function toast(msg){let t=$('.toast');if(!t){t=document.createElement('div');t.className='toast';document.body.append(t)}t.textContent=msg;t.classList.remove('hide');setTimeout(()=>t.classList.add('hide'),2400)}
 function id(){return 'R'+Date.now().toString(36).toUpperCase()}
 function today(){return new Date().toISOString().slice(0,10)}
@@ -740,7 +740,7 @@ function addFile(){ }
   pageView=function(){if(publicMode&&!['resume','records'].includes(page))page='resume';if(page==='attachments')return attachmentsPage();if(page==='achievements')return achievementsPage();return originalPageView()};
   const originalAction=action;
   action=function(a,idv){if(a==='achv-from-record'){achvFromRecord(idv);return}if(a==='v2-add-file'){uploadFiles();return}if(a==='v2-open-file'){openFile(idv);return}if(a==='v2-delete-file'){deleteAttachment(idv);return}if(a==='v2-new-achievement'||a==='v2-edit-achievement'){achievementForm(a==='v2-edit-achievement'?db.achievementCards.find(x=>x.id===idv):null);return}if(a==='v2-sync-achievement'){const c=db.achievementCards.find(x=>x.id===idv);if(c){c.sourceSig=achvSrc(c).sig;c.sourceCheckedAt=new Date().toISOString();save();toast('已核对最新来源记录');render()}return}if(a==='v2-delete-achievement'){const c=db.achievementCards.find(x=>x.id===idv);const st=c?achvSrc(c):{n:0};if(!confirm(`删除这张成果卡「${c?c.title||c.id:idv}」？\n${st.n?`来源记录 ${st.n} 条保留在工作台账，不会被删除。\n`:''}此操作不可恢复。`))return;db.achievementCards=db.achievementCards.filter(x=>x.id!==idv);save();render();return}if(a==='v2-export-achievements'){download(JSON.stringify(db.achievementCards,null,2),'简历成果卡.json','application/json');return}if(a==='v2-view-src'){viewAchvSrc(idv);return}originalAction(a,idv)};
-  const oldSave=save;save=function(){try{db.version=2;db.v2UpdatedAt=new Date().toISOString();}catch{}oldSave()};
+  const oldSave=save;save=function(o){try{db.version=2;db.v2UpdatedAt=new Date().toISOString();}catch{}oldSave(o)};
   function attachmentsPage(){let list=db.attachments.filter(x=>!publicMode||x.public);let q=searchTerm.toLowerCase();list=list.filter(x=>!q||JSON.stringify(x).toLowerCase().includes(q));
     const byProj=list.reduce((m,a)=>{const k=a.project||'未关联项目';(m[k]=m[k]||[]).push(a);return m},{});
     const attCard=a=>{const refs=attRefRecords(a.id);
@@ -791,7 +791,7 @@ function addFile(){ }
 
 // ===== V2.2 PMC_CORE bridge (phase 1): exposes internals for the V2.2 layer. Zero changes to V1 logic above. =====
 window.PMC_CORE={
-  db:()=>db, setDb:v=>{db=v}, save:()=>save(), load, fresh, normalizeDb, splitTags, render:()=>render(), pageView:()=>pageView(),
+  db:()=>db, setDb:v=>{db=v}, save:(o)=>save(o), load, fresh, normalizeDb, splitTags, render:()=>render(), pageView:()=>pageView(),
   bindMain:()=>bindMain(), compactCardActions:()=>compactCardActions(), action:(a,i)=>action(a,i), snap, toast, esc, id, head, modal, submitModal, formHTML,
   download, csv, weekly, todoList, help:()=>help(), countOpen:()=>countOpen(),
   get page(){return page}, set page(v){page=v},
@@ -803,5 +803,6 @@ window.PMC_CORE={
 
 if(!window.PMC_V22_ACTIVE)render();
 })();
+
 
 

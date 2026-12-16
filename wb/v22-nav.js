@@ -107,7 +107,7 @@ window.PMCV22=(()=>{
     <div id="v25NetBar" class="netbar" hidden>当前离线：数据仍保存在本机浏览器，恢复网络后自动继续</div>
     <header class="v22-topbar">
       <button class="v22-icobtn" id="v22MenuBtn" title="菜单">${TIC.menu}</button>
-      <div class="v22-brand"><span class="logo">💎</span><span class="btext"><span class="bt">PMC工作台 · 免费公开版</span><small class="brand-sub">PERSONAL WORKSPACE · CHATGPT EDITION</small></span><span class="ver">V4.1</span></div>
+      <div class="v22-brand"><span class="logo">💎</span><span class="btext"><span class="bt">PMC工作台 · 免费公开版</span><small class="brand-sub">PERSONAL WORKSPACE · CHATGPT EDITION</small></span><span class="ver">V4.2</span></div>
       <div class="v22-search"><input id="v22Search" placeholder="搜索页面、记录、项目、节点、词汇、面试…" value="${esc(C().searchTerm)}" autocomplete="off"><button type="button" class="v22-searchclose" id="v22SearchClose">取消</button><div id="v22SearchResults" class="v22-search-res"></div></div>
       <div class="v22-topactions">
         <button class="tbtn searchbtnonly" id="v22SearchBtn" title="搜索">${TIC.search||'🔍'}</button>
@@ -332,14 +332,25 @@ window.PMCV22=(()=>{
     const box=$('#v22SearchResults');if(!box)return;
     if(!q){box.innerHTML='';return}
     const groups=globalResults(q);
-    if(!groups.length){box.innerHTML='<div class="gs-row muted">没有匹配的页面、记录、项目、节点或素材</div>';return}
+    /* P4.2：问句特征时在面板顶部叠加「智能问答」块（纯本地规则，不改原有条目逻辑） */
+    const qa=(window.PMCQA&&window.PMCQA.isQuestion(q))?window.PMCQA.block(q):'';
+    if(!groups.length&&!qa){box.innerHTML='<div class="gs-row muted">没有匹配的页面、记录、项目、节点或素材</div>';return}
     const total=groups.reduce((n,g)=>n+g.items.length,0);
-    box.innerHTML=`<div class="gs-count muted">命中 ${total} 项 · ↑↓ 选择 · Enter 打开 · Esc 关闭</div>`+groups.map(g=>
+    const listHtml=groups.length?`<div class="gs-count muted">命中 ${total} 项 · ↑↓ 选择 · Enter 打开 · Esc 关闭</div>`+groups.map(g=>
       `<div class="gs-group"><div class="gs-gtitle">${esc(g.group)}</div>`+g.items.map(it=>
-        `<div class="gs-row" data-gs-page="${esc(it.page)}" data-gs-action="${esc(it.action||'')}" data-gs-id="${esc(it.id||'')}" data-gs-title="${esc(it.title||'')}"><b>${esc(it.title)}</b><span class="muted">${esc(it.sub||'')}</span></div>`).join('')+`</div>`).join('');
+        `<div class="gs-row" data-gs-page="${esc(it.page)}" data-gs-action="${esc(it.action||'')}" data-gs-id="${esc(it.id||'')}" data-gs-title="${esc(it.title||'')}"><b>${esc(it.title)}</b><span class="muted">${esc(it.sub||'')}</span></div>`).join('')+`</div>`).join(''):'';
+    box.innerHTML=qa+listHtml;
     const rows=[...box.querySelectorAll('.gs-row')];
     if(rows.length)rows[0].classList.add('gs-sel');
     rows.forEach(r=>r.onclick=()=>gsOpen(r));
+    [...box.querySelectorAll('.qa-more')].forEach(b=>b.onclick=()=>{
+      const page=b.dataset.qaPage,term=b.dataset.qaTerm||'';
+      try{C().searchTerm=term}catch{}
+      navigate(page);
+      box.innerHTML='';
+      const inp=$('#v22Search');if(inp)inp.value='';
+      document.body.classList.remove('search-open');
+    });
   }
   function gsMove(delta){
     const box=$('#v22SearchResults');if(!box)return;
@@ -441,5 +452,6 @@ window.PMCV22=(()=>{
   return {renderApp,renderMain,navigate,registerPage,PAGES,NAVTREE,V1PAGES,init,ui,persistUI,
     get current(){return C().page},labelOf,groupOf};
 })();
+
 
 

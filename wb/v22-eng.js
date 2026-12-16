@@ -11,7 +11,7 @@
 (()=>{
   const C=()=>window.PMC_CORE,N=()=>window.PMCV22,S=()=>window.PMCSTORE;
   const I=window.PMCICONS||{};
-  const esc=s=>S().esc(s),db=()=>S().db(),save=()=>S().save(),toast=m=>S().toast(m);
+  const esc=s=>S().esc(s),db=()=>S().db(),save=(o)=>S().save(o),toast=m=>S().toast(m);
   const uid=p=>S().uid(p),T=()=>S().TODAY(),today=T;
   const $=s=>document.querySelector(s);
   const R=(id,g,t,fn,extra={})=>N().registerPage(id,{group:g,title:t,render:fn,...extra});
@@ -472,7 +472,7 @@
       n++;
     });
     d.engSeedV=2;
-    if(n){save()}
+    if(n){save({quiet:true})}
     return n;
   }
 
@@ -890,4 +890,5 @@
     dbg:()=>({sess:SESS?{mode:SESS.mode,i:SESS.i,n:SESS.items.length}:null,
       counts:{phrase:POOL.phrase().length,term:POOL.term().length,word:POOL.word().length,sentence:POOL.sentence().length}})};
 })();
+
 

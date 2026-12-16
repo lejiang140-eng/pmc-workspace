@@ -9,7 +9,7 @@
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const db=()=>C().db(), renderApp=()=>N().renderApp(), renderMain=()=>N().renderMain();
   /* 保存前先做一次操作历史体积治理，避免 localStorage 被历史快照撑满 */
-  const save=()=>{try{pruneLog()}catch(e){}return C().save()};
+  const save=(o)=>{try{pruneLog()}catch(e){}return C().save(o)};
   /* 静默保存：用于写日志/调用记录等不应打扰用户的场景（不弹“已保存”提示） */
   const persist=()=>{try{if(window.PMCLOCAL)PMCLOCAL.saveSync(JSON.stringify(db()));else localStorage.setItem(C().KEY,JSON.stringify(db()))}catch{}};
   const toast=m=>C().toast(m);
@@ -282,3 +282,4 @@
     dl,downloadBlob,wordDoc,printPDF,exportPPTX,exportCSV,zipStore,escHtml,on,ARRAY_OF};
   ensure();migrateMaterialsToRecords();
 })();
+
