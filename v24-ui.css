@@ -760,3 +760,404 @@ body:has(#main .ck-home) #v25AiBar,
 body:has(#main .ck-home) #v25AiPill,
 body:has(#main .ck-home) #asstBall{display:none!important}
 
+
+/* ================= S2 视觉改版：两列卡片布局（对齐参考图） ================= */
+.ck-home{display:block}
+.ck2-greet{display:flex;justify-content:space-between;align-items:baseline;gap:14px;margin:2px 2px 0}
+.ck2-greet b{font-size:16px;color:var(--text-strong)}
+.ck2-sub{font-size:12.5px;color:var(--muted);margin-left:10px}
+.ck2-stat{font-size:12px;color:var(--muted);white-space:nowrap}
+.ck-op.ck2-op{margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px 12px;display:flex;gap:10px;align-items:center}
+.ck2-opa{display:inline-flex;align-items:center;gap:6px;background:none;border:none;color:var(--muted);font-size:12.5px;padding:6px 8px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.ck2-opa:hover{background:var(--primary-weak);color:var(--primary)}
+.ck2-opa svg{width:15px;height:15px}
+.ck-grid{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);gap:14px;margin-top:14px;align-items:start}
+.ck-col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.ck-home .v24-card{border-radius:16px;border:1px solid var(--line);background:var(--card);box-shadow:0 1px 2px rgba(16,24,40,.04);padding:15px 16px}
+.ck2-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;min-height:26px}
+.ck2-h h3{margin:0;font-size:15px;font-weight:600;color:var(--text-strong)}
+.ck2-rt{font-size:12px;color:var(--muted)}
+.ck2-aih{justify-content:flex-start;gap:10px}
+.ck2-ic{width:34px;height:34px;flex:0 0 auto;border-radius:50%;background:var(--primary-weak);color:var(--primary);display:inline-flex;align-items:center;justify-content:center}
+.ck2-ic svg{width:17px;height:17px}
+.ck2-t{display:flex;flex-direction:column;line-height:1.35}
+.ck2-t b{font-size:15px;color:var(--text-strong)}
+.ck2-t span{font-size:12px;color:var(--muted)}
+.qa-row{display:flex;gap:8px;align-items:center}
+.qa-row input{flex:1 1 auto;min-width:0;height:42px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:#F6F8FC;font-size:13.5px}
+.qa-send{flex:0 0 auto;width:42px;height:42px;border-radius:50%;background:var(--primary);color:#fff;border:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.qa-send svg{width:18px;height:18px}
+.qa-send:hover{filter:brightness(.95)}
+.ck-ai-body{margin-top:10px;padding:0}
+.qa-pair{display:flex;flex-direction:column;gap:8px}
+.qa-q,.qa-a{display:flex;gap:8px;align-items:flex-start;font-size:13px}
+.qa-ic{width:20px;height:20px;border-radius:6px;background:#EEF3FF;color:var(--primary);font-size:11px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.qa-ic.a{background:#EAF7F0;color:#0E9F6E}
+.qa-q p,.qa-a p{margin:0;flex:1 1 auto;line-height:1.5;word-break:break-word}
+.qa-n{font-size:11.5px;color:var(--primary);background:var(--primary-weak);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.qa-foot{display:flex;gap:14px}
+.ck-ai-chips{display:flex;gap:8px;flex-wrap:wrap}
+.ck-ai-chips button{border-radius:999px!important}
+.ck-ai-tip{margin:10px 0 0;font-size:11.5px;color:var(--muted);line-height:1.5}
+.ck2-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.ck2-ktile{background:#F6F8FC;border:1px solid transparent;border-radius:12px;padding:12px 13px;cursor:pointer;transition:.15s}
+.ck2-ktile:hover{background:#fff;border-color:var(--line);box-shadow:0 2px 8px rgba(16,24,40,.06)}
+.ck2-kh{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12.5px}
+.ck2-kh svg{width:15px;height:15px;color:var(--primary)}
+.ck2-ar{margin-left:auto;color:#B9C2D2;font-weight:600}
+.v24-kpi.ck2-ktile .v{font-size:30px;font-weight:700;color:var(--text-strong);line-height:1.15;margin:6px 0 2px;letter-spacing:-.5px}
+.v24-kpi.ck2-ktile .v small{font-size:12px;font-weight:500;color:var(--muted);margin-left:3px;letter-spacing:0}
+.v24-kpi.ck2-ktile .d{font-size:11.5px;color:var(--muted);line-height:1.45}
+.ck2-row{padding:10px 0;border-bottom:1px solid #F1F4F9;gap:10px}
+.ck2-row:last-of-type{border-bottom:none}
+.ck2-sq{width:26px;height:26px;border-radius:8px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;background:#EEF3FF;color:var(--primary)}
+.ck2-sq.danger{background:#FEEDEE;color:#D64545}
+.ck2-sq.warn{background:#FFF4E5;color:#B76E00}
+.ck2-sq.info{background:#EEF3FF;color:#2563EB}
+.ck2-sq.ok{background:#EAF7F0;color:#0E9F6E}
+.ck2-chev{border:1px solid var(--line);background:#fff;border-radius:8px;height:30px;padding:0 10px;font-size:12px;color:var(--text);cursor:pointer}
+.ck2-chev:hover{border-color:var(--primary);color:var(--primary)}
+.ck2-more{display:flex;align-items:center;gap:8px;padding-top:10px;border:none}
+.ck2-more b{color:var(--text-strong)}
+.ck2-pr{padding:9px 0}
+.ck2-pr+.ck2-pr{border-top:1px solid #F1F4F9}
+.ck2-pt{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.ck2-pt b{font-size:13.5px;color:var(--text-strong);font-weight:600}
+.ck2-pv{font-size:13px;font-weight:600;color:var(--primary)}
+.ck2-bar{height:6px;border-radius:999px;background:#EAF0FB;margin:7px 0 6px;overflow:hidden}
+.ck2-bar i{display:block;height:100%;border-radius:999px;background:var(--primary);transition:width .3s}
+.ck2-pm{font-size:11.5px;color:var(--muted)}
+.ck2-bars{height:92px;gap:10px;padding-bottom:0}
+.ck2-bars .b{background:#E7EEFB;border-radius:6px}
+.ck2-bars .b.lv1{background:#C9DBFB}
+.ck2-bars .b.lv2{background:#7FA8F7}
+.ck2-bars .b.lv3{background:var(--primary)}
+.ck2-bars .b span{bottom:-18px;font-size:10.5px}
+.ck2-wsum{display:flex;align-items:center;gap:8px;margin-top:22px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.ck2-wsum b{color:var(--text-strong);font-size:13px}
+.ck2-pill{background:var(--primary-weak);color:var(--primary);border-radius:999px;padding:3px 9px;font-size:11.5px}
+.ck2-note{margin:8px 0 0;font-size:11.5px}
+.ck2-wact{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.ck2-fd{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #F1F4F9;font-size:12.5px}
+.ck2-fd:last-child{border-bottom:none}
+.ck2-dot{width:7px;height:7px;border-radius:50%;background:#2563EB;flex:0 0 auto}
+.ck2-dot.green{background:#0E9F6E}.ck2-dot.violet{background:#7A5AF8}
+.ck2-ft{color:var(--text-strong);flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ck2-fm{color:var(--muted);font-size:11.5px;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ck2-fdate{color:#98A2B3;font-size:11.5px;white-space:nowrap}
+@media(max-width:1180px){
+  .ck-grid{grid-template-columns:1fr}
+  .ck2-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:640px){
+  .ck2-greet{flex-direction:column;align-items:flex-start;gap:2px}
+  .ck2-sub{display:block;margin:2px 0 0}
+  .ck-op.ck2-op{flex-direction:column;align-items:stretch;gap:6px}
+  .ck-op-a{display:flex;gap:6px;overflow:auto}
+  .ck2-opa{flex:1 1 auto;justify-content:center;min-height:40px}
+  .ck-home .v24-card{padding:13px;border-radius:14px}
+  .ck2-ktile{padding:11px 12px}
+  .v24-kpi.ck2-ktile .v{font-size:26px}
+  .ck2-aih .ck2-t span{font-size:11.5px}
+  .qa-row input{height:44px}
+  .qa-send{width:44px;height:44px}
+  .ck2-chev{min-height:36px}
+  .ck2-fm{display:none}
+}
+
+/* ---- S2 紧凑化：目标 1440×900 一屏 ---- */
+.ck-home .v24-card{padding:13px 14px;border-radius:14px}
+.ck2-h{margin-bottom:8px;min-height:22px}
+.ck2-h h3{font-size:14.5px}
+.qa-row input{height:38px;font-size:13px}
+.qa-send{width:38px;height:38px}
+.qa-send svg{width:16px;height:16px}
+.ck-ai-body{margin-top:8px}
+.ck-ai-chips button{padding:4px 10px;font-size:12px;height:28px}
+.ck-ai-tip{font-size:11px;margin-top:6px}
+.ck2-ktile{padding:10px 12px;border-radius:11px}
+.v24-kpi.ck2-ktile .v{font-size:26px;margin:4px 0 1px}
+.v24-kpi.ck2-ktile .d{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ck2-kpis{gap:9px}
+.ck2-row{padding:7px 0}
+.ck2-row .tx .meta{font-size:11px}
+.ck2-pr{padding:7px 0}
+.ck2-pm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ck2-bars{height:76px}
+.ck2-bars .b{flex:1 1 0;width:auto;min-width:0;max-width:none}
+.ck2-bars .b span{left:50%;transform:translateX(-50%);white-space:nowrap;font-size:10.5px}
+.ck2-wsum{margin-top:18px}
+.ck2-note{margin-top:6px}
+.ck2-wact{margin-top:8px}
+.ck2-fd{padding:6px 0}
+.ck-links{padding-top:6px;margin-top:6px}
+
+/* ---- S2 收口：条形宽度与卡头链接 ---- */
+.ck2-bars{justify-content:space-between}
+.ck2-bars .b{flex:0 0 auto;width:34px}
+.ck2-h .link{border:none!important;background:none!important;padding:2px 4px;font-size:12px;color:var(--muted);box-shadow:none!important}
+.ck2-h .link:hover{color:var(--primary)}
+@media(max-width:640px){.ck2-bars .b{width:26px}}
+
+/* ---- S2 终修：柱高、移动端紧凑 ---- */
+.ck-week .v24-bars.ck2-bars{height:76px;padding-bottom:0}
+@media(max-width:640px){
+ .ck-op.ck2-op{padding:8px 10px;gap:6px}
+ .ck-op-a{display:flex;gap:4px}
+ .ck2-opa{min-height:34px;font-size:12px;padding:4px 4px}
+ .ck2-opa svg{width:13px;height:13px}
+ .ck2-sub{font-size:11.5px}
+ .ck-ai-chips button{height:30px;min-height:30px;font-size:12px;padding:3px 10px}
+ .ck-ai-tip{margin-top:8px;font-size:11px}
+}
+
+/* ---- S2 收口2：独立星期行 + 细部收紧 ---- */
+.ck2-xlab{display:flex;justify-content:space-between;gap:6px;margin:6px 0 0}
+.ck2-xlab span{flex:1 1 0;text-align:center;font-size:10.5px;color:var(--muted)}
+.ck2-wsum{margin-top:12px}
+.ck-home .v24-card{padding:12px 14px}
+.ck2-row{padding:6px 0}
+.ck2-pr{padding:6px 0}
+.ck2-op{padding:8px 12px!important}
+.ck2-greet{margin-top:0}
+
+/* ---- S2 收口3 ---- */
+.ck2-row{padding:5px 0}
+.ck2-row .tx>div{font-size:13px}
+.ck2-chev{height:26px;padding:0 8px;font-size:11.5px}
+.ck2-sq{width:24px;height:24px;font-size:11.5px}
+.ck2-rt .link{font-size:11.5px}
+.ck2-fd{padding:5px 0}
+.ck-ai-tip{margin-top:6px}
+
+/* ---- S2 问答：答案与示例问句并存 ---- */
+.qa-pair+.ck-ai-chips{margin-top:10px}
+.ck-ai-chips .small{white-space:nowrap}
+
+/* ---- S2 一屏收口：砍内容 + 收紧节奏 ---- */
+.ck-grid{gap:12px} .ck-col{gap:12px}
+.ck-home .v24-card{padding:11px 13px}
+.ck2-greet b{font-size:15px}
+.ck-op.ck2-op{padding:6px 12px!important}
+.qa-row input{height:36px}
+.qa-send{width:36px;height:36px}
+.qa-send svg{width:15px;height:15px}
+.ck-ai-chips button{height:26px;min-height:26px;font-size:11.5px;padding:3px 9px}
+.ck-ai-tip{font-size:10.5px;margin-top:4px;line-height:1.4}
+.ck-week .v24-bars.ck2-bars{height:64px}
+.ck2-xlab{margin-top:4px}
+.ck2-wsum{margin-top:10px;font-size:12px}
+.ck2-row{padding:4px 0}
+.ck2-pr{padding:5px 0}
+.ck2-fd{padding:4px 0}
+.ck-links{border:none;padding-top:4px;margin-top:4px;gap:10px}
+.ck-links button{border:none!important;background:none!important;min-height:auto!important;height:22px;padding:0 3px!important;font-size:12px;box-shadow:none!important}
+.ck-links button:hover{color:var(--primary);background:none!important}
+.ck2-kpis{gap:8px}
+.ck2-ktile{padding:9px 11px}
+
+/* ---- S2 一屏收口2：桌面项目进度只留 2 个（移动端仍 3 个） ---- */
+@media(min-width:641px){
+  .ck-proj .ck2-pr:nth-of-type(3){display:none}
+}
+
+/* ---- S2 一屏收口3 ---- */
+.qa-row input{height:32px}
+.qa-send{width:32px;height:32px}
+.qa-send svg{width:14px;height:14px}
+.ck-op.ck2-op{padding:5px 12px!important}
+.ck2-kh{font-size:12px}
+.v24-kpi.ck2-ktile .v{font-size:24px;margin:2px 0 0}
+.ck2-ktile{padding:8px 10px}
+.ck2-h{margin-bottom:6px;min-height:20px}
+.ck2-row{padding:3px 0}
+.ck-home .v24-card{padding:10px 12px}
+
+/* ---- S2 一屏收口4：项目只展示前两个（修正 nth-of-type 误伤） ---- */
+@media(min-width:641px){
+  .ck-proj .ck2-pr:nth-of-type(3){display:block}
+  .ck-proj .ck2-pr+.ck2-pr+.ck2-pr{display:none}
+}
+
+/* ---- S2 一屏收口5：手机端一句话记录条 ---- */
+@media(max-width:640px){
+  .ck2-op .cap-row input{font-size:13px;padding:0 10px}
+  .ck2-op .cap-row button{min-height:34px;height:34px;padding:0 10px;font-size:12px;flex:0 0 auto}
+}
+
+/* ================= S2-M 移动端按参考图重做 ================= */
+.ck2-mhead{display:none}
+.ck2-av{width:36px;height:36px;border-radius:50%;background:#E9EEF9;color:#5B6B85;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex:0 0 auto}
+.ck2-go{display:none}
+.ck2-pj{display:none}
+.ck2-pb{flex:1 1 auto;min-width:0}
+.ck-kpic{padding:11px 13px}
+.ck2-ico{color:#B9C2D2}
+.ck2-ico svg{width:16px;height:16px}
+/* 桌面同步细调，抵消今日概览卡头带来的高度 */
+.ck2-row{padding:2px 0}
+.ck2-fd{padding:3px 0}
+.ck2-ktile{padding:7px 10px}
+.ck2-h{margin-bottom:5px}
+@media(max-width:640px){
+  .ck2-mhead{display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px}
+  .ck2-mhead h1{margin:0;font-size:23px;font-weight:700;letter-spacing:-.4px;color:var(--text-strong)}
+  .ck2-greet{display:none}
+  .ck2-op{border:none!important;background:none!important;box-shadow:none!important;padding:0!important;margin-top:0!important}
+  .ck-op-a{display:none!important}
+  .ck2-op .cap-row{background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 6px 5px 14px;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+  .ck2-op .cap-row input{background:none;border:none;height:36px}
+  .ck2-op .cap-row .small{min-height:32px;height:32px;border-radius:999px;padding:0 12px;font-size:12px}
+  .ck-grid{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+  .ck-col{display:contents}
+  .ck-ai{order:1}.ck-kpic{order:2}.ck-focus{order:3}.ck-proj{order:4}.ck-week{order:5}.ck-feed{order:6}
+  .ck2-ktile{padding:11px 12px;background:#F6F8FC}
+  .v24-kpi.ck2-ktile .v{font-size:28px}
+  .ck2-kh .k{font-size:12.5px}
+  .v24-kpi.ck2-ktile .d{font-size:11px}
+  .ck-ai-chips{flex-wrap:nowrap;overflow-x:auto;gap:6px;padding-bottom:2px}
+  .ck-ai-chips::-webkit-scrollbar{display:none}
+  .ck2-row{display:flex;align-items:center;gap:9px;padding:8px 0}
+  .ck2-sq{width:30px;height:30px;border-radius:9px}
+  .ck2-sq svg{width:15px;height:15px}
+  .ck2-lbl{display:none}
+  .ck2-go{display:inline;font-size:16px;color:#98A2B3;line-height:1}
+  .ck2-chev{width:26px;height:26px;min-height:26px;padding:0;border:none;background:none}
+  .ck2-pj{display:inline-flex;width:36px;height:36px;border-radius:10px;align-items:center;justify-content:center;font-size:15px;font-weight:700;flex:0 0 auto;color:#fff;background:#2563EB}
+  .ck2-pj.p1{background:#7A5AF8}
+  .ck2-pj.p2{background:#0E9F6E}
+  .ck2-pr{display:flex;align-items:center;gap:10px;padding:8px 0}
+  .ck2-pt b{font-size:14px}
+  .ck2-pv{font-size:12px}
+  .ck2-pm{font-size:11px}
+  .ck2-bar{height:4px;margin:5px 0 4px}
+  .ck2-fd{padding:7px 0}
+  .ck2-fdate{font-size:11px}
+  .ck2-fm{display:none}
+}
+
+/* ---- S2-M 修溢出 + 桌面压高 ---- */
+.ck-ai{min-width:0}
+.ck-ai-chips{max-width:100%;min-width:0}
+.ck2-row{padding:1px 0}
+.ck2-pr{padding:4px 0}
+.ck2-fd{padding:2px 0}
+@media(max-width:640px){
+  .ck-ai-chips{width:100%;min-width:0}
+  .ck-grid,.ck-col,.ck-ai,.ck-kpic,.ck-focus,.ck-proj,.ck-week,.ck-feed{max-width:100%;min-width:0}
+}
+
+/* ---- 卡头再收 1px ---- */
+.ck2-h{margin-bottom:4px}
+
+/* ---- S2-M 收口：柱高、最近项目改名、学习链接一行 ---- */
+.ck-week .v24-bars.ck2-bars{height:74px;padding-bottom:0}
+.ck2-m{display:none}
+.ck-links .muted{font-size:11.5px}
+@media(max-width:640px){
+  .ck-week .v24-bars.ck2-bars{height:72px}
+  .ck2-d{display:none}
+  .ck2-m{display:inline}
+  .ck-links{gap:8px;flex-wrap:nowrap;overflow-x:auto}
+  .ck-links .muted{display:none}
+  .ck-links button{font-size:11.5px!important;white-space:nowrap}
+  .ck2-xlab span{font-size:10px}
+}
+
+/* ---- 柱宽最终值 ---- */
+.ck2-bars .b{flex:0 0 auto;width:30px}
+@media(max-width:640px){.ck2-bars .b{width:24px}}
+
+/* ---- 解析按钮触控尺寸 ---- */
+@media(max-width:640px){
+  .ck2-op [data-action="v24-cap-parse"]{min-height:36px;padding:0 14px}
+}
+
+/* ---- 解析按钮触控尺寸（cap-row 锚定） ---- */
+@media(max-width:640px){
+  .cap-row [data-action="v24-cap-parse"]{min-height:36px;padding:0 14px}
+}
+
+/* ---- 解析按钮 36px 终值（覆盖 .ck2-op .cap-row .small） ---- */
+@media(max-width:640px){
+  .ck2-op .cap-row .small{min-height:36px;height:36px;padding:0 14px}
+}
+
+/* ---- 移动端卡片统一宽度（.ck-grid 的 align-items:start 会残留，导致卡片按内容宽度缩） ---- */
+@media(max-width:640px){
+  .ck-grid{align-items:stretch}
+  .ck-grid>.v24-card,.ck-op.ck2-op{width:100%;box-sizing:border-box}
+  .ck-ai,.ck-kpic,.ck-focus,.ck-proj,.ck-week,.ck-feed{width:100%;align-self:stretch}
+}
+
+/* ---- 操作区只留一层卡片（外层透明，由 capture 自身承担边框） ---- */
+.ck-op.ck2-op{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;gap:8px}
+.ck2-op .cap-row{width:100%}
+.ck2-op .v24-capture{width:100%;box-sizing:border-box}
+
+/* ---- 操作区终版：单一整宽卡片（输入行 + 快捷动作同卡），内层 capture 去框 ---- */
+.ck-op.ck2-op{background:var(--card)!important;border:1px solid var(--line)!important;border-radius:14px!important;box-shadow:0 1px 2px rgba(17,24,39,.04)!important;padding:6px 12px!important;gap:10px;align-items:center}
+.ck2-op .v24-capture{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;width:100%;box-sizing:border-box}
+.ck2-op .cap-row{width:100%}
+
+/* ---- cap-row 去内层框，单卡一层边 ---- */
+.ck2-op .cap-row{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important;width:100%}
+.ck2-op .cap-row input{background:var(--soft,#F5F7FA)!important;border:1px solid var(--line)!important;border-radius:999px!important;height:36px}
+
+/* ---- 手机端概览磁贴收紧（与其他卡高度更均衡） ---- */
+@media(max-width:640px){
+  .ck2-kpis{gap:8px}
+  .ck2-ktile{padding:9px 11px;border-radius:11px}
+  .v24-kpi.ck2-ktile .v{font-size:26px;margin:3px 0 1px}
+  .v24-kpi.ck2-ktile .d{font-size:10.5px;line-height:1.35}
+  .ck2-kpic{padding:9px 11px!important}
+}
+
+/* ---- S3：风险行 / 未启用标签 ---- */
+.ck2-risk{margin-top:2px;padding-top:7px;border-top:1px dashed var(--line);border-bottom:0}
+.ck2-risk .ck2-ft b{color:#B42318}
+.ck2-fgo{font-size:11.5px;white-space:nowrap;flex:0 0 auto}
+.ck2-off{font-style:normal;font-size:10.5px;font-weight:600;color:#B45309;background:#FEF3E2;border-radius:999px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+
+
+/* ---- 手机端整体留白加大（解决「太密」） ---- */
+@media(max-width:640px){
+  .v24-home{gap:18px}
+  .ck-grid{gap:18px}
+  .ck2-mhead{margin:0 4px 14px}
+  .ck-op.ck2-op{padding:8px 12px!important}
+  .ck-ai,.ck-kpic,.ck-focus,.ck-proj,.ck-week,.ck-feed{padding:14px 16px!important}
+  .ck2-h{margin-bottom:10px!important}
+  .ck2-h h3{font-size:17px}
+  .ck2-kpis{gap:10px}
+  .ck2-ktile{padding:12px 13px!important}
+  .v24-kpi.ck2-ktile .v{font-size:28px;margin:5px 0 3px}
+  .v24-kpi.ck2-ktile .d{font-size:11px}
+  .ck2-row{padding:10px 0!important}
+  .ck2-sq{width:30px;height:30px;border-radius:9px}
+  .ck2-pr{padding:11px 0!important}
+  .ck2-pj{width:42px;height:42px;border-radius:11px;font-size:16px}
+  .ck2-fd{padding:9px 0!important}
+  .qa-row{margin:2px 0 4px}
+  .ck-ai:has(.qa-pair) .ck-ai-chips{display:none!important}
+  .ck-links{gap:12px;margin-top:6px}
+}
+
+/* ---- 手机端再减负：学习入口行收起（导航仍在），卡片间距再放 ---- */
+@media(max-width:640px){
+  .ck-focus .ck-links{display:none!important}
+  .ck2-more{margin-top:10px}
+  .ck-week .ck2-wsum{margin-top:6px}
+  .ck-proj .ck2-h{margin-bottom:6px!important}
+}
+
+/* ---- 手机端 AI 卡只留输入行（示例 chip 收起，占位文案已给示例问句） ---- */
+@media(max-width:640px){
+  .ck-ai-chips{display:none!important}
+  .ck-ai .qa-row{margin:6px 0 0}
+  .ck-ai-body{margin-top:4px}
+}
+
+/* ---- S4：全关空态卡 ---- */
+.ck-empty{max-width:760px}
+.ck-empty .v24-empty{padding:14px 0 4px;line-height:1.6}

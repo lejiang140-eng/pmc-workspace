@@ -108,7 +108,7 @@
     return `<div class="v24-capture">
       <div class="cap-row"><span class="cap-ico">${IC.rec||''}</span>
         <input id="v24CapInput" type="text" maxlength="200" autocomplete="off" value="${esc(capText)}"
-          placeholder="一句话记录，回车预览：省电 Ultra 跟了首检会议 #会议 卡点：模具未到">
+          placeholder="一句话记录：项目 + 动作 + #标签">
         <button class="small primary" data-action="v24-cap-parse">解析</button>
       </div>${pv}${msg}</div>`;
   }
@@ -568,7 +568,6 @@
      本轮范围：统一操作区 / 4 指标 / 今日重点（5 条去重）/ AI 折叠卡。
      本周节奏、项目进度、近期动态暂沿用既有卡片，S2、S3 再按新设计重做。 */
   const LEGACY=()=>{try{return localStorage.getItem('pmc_home_v24legacy')==='1'}catch(e){return false}};
-  let aiOpen=false;
   const aiEnabled=()=>{const S=window.PMCAISVC;try{return !!(S&&S.config&&S.config().enabled)}catch(e){return false}};
   const aiState=()=>aiEnabled()?'AI 已配置':(window.PMCAISVC?'AI 未启用 · 基础功能正常':'智能服务层未加载');
   const jumpSearch=q=>{if(!q)return;const el=document.getElementById('v22Search');if(!el)return;
@@ -603,43 +602,107 @@
     return out;
   }
 
-  /* 统一操作区：一句话记录 + 4 个高频动作（不再出现重复的记录入口） */
+  /* ---------- S2 视觉改版：按参考图的两列卡片布局 ---------- */
+  const lastQA=()=>{try{const v=JSON.parse(localStorage.getItem('pmc_ck_lastqa')||'null');return v&&v.q?v:null}catch(e){return null}};
+  const setLastQA=v=>{try{if(v)localStorage.setItem('pmc_ck_lastqa',JSON.stringify(v));else localStorage.removeItem('pmc_ck_lastqa')}catch(e){}};
+  /* 纯本地规则问答：直接用 P4.2 的 PMCQA.run，不联网、不外发；问不出结果就给中性提示 */
+  const answerOf=q=>{
+    try{
+      const R=window.PMCQA&&window.PMCQA.run?window.PMCQA.run(q):null;
+      if(!R)return {q:q,a:'问答模块未加载，可先用顶栏搜索。',n:0};
+      const first=R.groups.filter(g=>g.total>0)[0]||null;
+      const row=first&&first.rows&&first.rows[0]?first.rows[0]:null;
+      let a;
+      if(!R.total)a='没有找到匹配的记录。可以加上项目名或时间范围再说一次（例如「上周」「本月」「近 7 天」）。';
+      else{
+        const names=R.groups.filter(g=>g.total>0).map(g=>g.label+' '+g.total+' 条').slice(0,3);
+        a='找到 '+R.total+' 条：'+names.join('、')+(row?'；其中「'+String(row.title||'').slice(0,26)+'」最相关。':'');
+      }
+      return {q:q,a:a,n:R.total};
+    }catch(e){return {q:q,a:'本地问答计算失败，请稍后重试。',n:0}}
+  };
+
+  const cardH=(t,extra)=>`<div class="ck2-h"><h3>${t}</h3>${extra||''}</div>`;
+
+  /* 统一操作区：一句话记录 + 高频动作（细单行，和参考图同一视觉重量） */
   function opBar(){
-    return `<div class="ck-op">
+    return `<div class="ck-op ck2-op">
       <div class="ck-op-q">${capBar()}</div>
       <div class="ck-op-a">
-        <button class="small" data-action="new-project">${IC.folder}<span>项目</span></button>
-        <button class="small" data-action="new-milestone">${IC.node}<span>节点</span></button>
-        <button class="small" data-action="new-change">${IC.change}<span>变更</span></button>
-        <button class="small" data-action="new-record">${IC.alert}<span>异常</span></button>
+        <button class="ck2-opa" data-action="new-record">${IC.rec||''}记一条</button>
+        <button class="ck2-opa" data-action="new-project">${IC.folder||''}项目</button>
+        <button class="ck2-opa" data-action="new-milestone">${IC.node||''}节点</button>
+        <button class="ck2-opa" data-action="new-change">${IC.change||''}变更</button>
+        <button class="ck2-opa" data-nav="v22-projalert">${IC.alert||''}异常</button>
       </div>
     </div>`;
   }
 
+  /* 智能问答卡：常显输入行；有最近一问就显示 Q/A 预览，没有就给示例问句；AI 未配置时显示未启用态但问答仍可用 */
+  function aiCard(){
+    const last=lastQA();
+    let aiOn=false;try{aiOn=!!(window.PMCAI&&typeof PMCAI.available==='function'&&PMCAI.available())}catch(e){aiOn=false}
+    const sub=aiOn?'已接入 AI · 问答仍走本地规则，联网需你手动确认':'AI 未启用 · 本地规则问答可用，不影响其他模块';
+    const offTag=aiOn?'':'<em class="ck2-off">未启用</em>';
+    const chips=`<div class="ck-ai-chips">
+      <button class="small" data-action="v24-ck-ai-chip" data-id="上周有没有异常没关闭">上周有没有异常没关闭</button>
+      <button class="small" data-action="v24-ck-ai-chip" data-id="本月「新品 A1」有哪些工作记录">本月「新品 A1」有哪些记录</button>
+      <button class="small" data-action="v24-ck-ai-chip" data-id="本周工作记录">本周工作记录</button>
+      <button class="small" data-v25local="daily">生成今日日报</button>
+      <button class="small" data-v25local="weekly">生成本周周报</button>
+    </div>`;
+    return `<div class="v24-card ck-ai ck2-ai">
+      <div class="ck2-h ck2-aih"><span class="ck2-ic">${IC.sparkles||''}</span>
+        <div class="ck2-t"><b>智能问答${offTag}</b><span>${sub}</span></div></div>
+      <div class="qa-row">
+        <input id="ckAiInput" type="text" autocomplete="off" placeholder="搜索或直接提问：上周有没有异常没关闭">
+        <button class="qa-send" data-action="v24-ck-ai-ask" aria-label="提问"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></button>
+      </div>
+      <div class="ck-ai-body">
+        ${last?`<div class="qa-pair">
+          <div class="qa-q"><span class="qa-ic">Q</span><p>${esc(last.q)}</p><span class="qa-n">命中 ${last.n} 条</span></div>
+          <div class="qa-a"><span class="qa-ic a">A</span><p>${esc(last.a)}</p></div>
+          <div class="qa-foot"><button class="link" data-action="v24-ck-ai-open">在搜索结果里看全部 →</button>
+            <button class="link" data-action="v24-ck-ai-clear">清除</button></div>
+        </div>`:''}
+        ${chips}
+      </div>
+    </div>`;
+  }
+
+  /* 今日概览：4 个真实指标，数字在前、口径在后 */
   function kpiBlock(s){
     const msToday=s.openMs.filter(x=>x.due&&x.due===s.t).length;
     const risk=riskList(s).length;
     const goal=weekGoal();
     const pctW=Math.min(100,Math.round(s.weekR.length/Math.max(1,goal)*100));
-    return `<div class="v24-kpis ck-kpis">
-      ${kpi('blue','todo','今日待办',s.overdue.length+msToday+s.duePlans.length,' 项',`逾期 ${s.overdue.length} · 今日到期 ${msToday} · 计划 ${s.duePlans.length}`,'v22-today-todo')}
-      ${kpi('green','projects','进行中项目',s.activeP.length,' 个',`未闭环节点 ${s.openMs.length} 个`,'projects')}
-      ${kpi('amber','alert','待处理风险',risk,' 项',`缺料 ${s.shortMat.length} · 逾期订单 ${s.lateDemands.length} · 停滞 ${s.stale.length}`,'v22-projalert')}
-      ${kpi('violet','week','本周记录',s.weekR.length,' 条',`今日 ${s.todayR.length} 条 · 目标完成 ${pctW}%`,'v22-week')}
-    </div>`;
+    const tile=(ico,tone,label,val,unit,desc,nav)=>`<div class="v24-kpi ck2-ktile" data-tone="${tone}" ${nav?`data-nav="${nav}"`:''}>
+      <div class="ck2-kh"><i>${IC[ico]||''}</i><span class="k">${esc(label)}</span><b class="ck2-ar">›</b></div>
+      <div class="v">${val}<small>${unit}</small></div>
+      <div class="d">${desc}</div></div>`;
+    return `<div class="v24-card ck-kpic"><div class="ck2-h"><h3>今日概览</h3><span class="ck2-ico">${IC.week||""}</span></div><div class="ck-kpis ck2-kpis">
+      ${tile('todo','blue','今日待办',s.overdue.length+msToday+s.duePlans.length,' 项',`逾期 ${s.overdue.length} · 今日到期 ${msToday} · 计划 ${s.duePlans.length}`,'v22-today-todo')}
+      ${tile('projects','green','进行中项目',s.activeP.length,' 个',`未闭环节点 ${s.openMs.length} 个`,'projects')}
+      ${tile('alert','amber','待处理风险',risk,' 项',`缺料 ${s.shortMat.length} · 逾期订单 ${s.lateDemands.length} · 停滞 ${s.stale.length}`,'v22-projalert')}
+      ${tile('week','violet','本周记录',s.weekR.length,' 条',`今日 ${s.todayR.length} 条 · 目标完成 ${pctW}%`,'v22-week')}
+    </div></div>`;
   }
 
+  /* 今日任务：统一队列前 5 条 + 余数 */
   function focusCard(s,q){
-    const top=q.slice(0,5),more=Math.max(0,q.length-5);
+    /* 手机端一屏更松：只列 4 条，桌面仍 5 条（D1 口径不变，余量走「还有 N 项」） */
+    const LIM=(window.matchMedia&&matchMedia('(max-width:640px)').matches)?4:5;
+    const top=q.slice(0,LIM),more=Math.max(0,q.length-LIM);
+    const rows=top.map((r,i)=>`<div class="v24-todo ck2-row">
+      <span class="ck2-sq ${r.tag}">${({danger:IC.alert,warn:IC.node,info:IC.rec,ok:IC.achv}[r.tag])||IC.rec||""}</span>
+      <div class="tx"><div>${esc(r.title)}</div><div class="meta">${r.meta.map(esc).join(' · ')}</div></div>
+      <span class="tagx ${r.tag}">${r.t}</span>
+      <button class="ck2-chev" ${r.act||`data-nav="${r.nav}"`}><span class="ck2-lbl">${r.btn}</span><span class="ck2-go">›</span></button>
+    </div>`).join('');
     return `<div class="v24-card ck-focus">
-      <div class="ch"><h3>今日重点</h3><span class="muted" style="font-size:12px">本地规则 · 按优先级前 5</span></div>
-      ${top.length?top.map((r,i)=>`<div class="v24-todo">
-        <span class="v24-ord">${i+1}</span>
-        <div class="tx"><div>${esc(r.title)}</div><div class="meta">${r.meta.map(esc).join(' · ')}</div></div>
-        <span class="tagx ${r.tag}">${r.t}</span>
-        <button class="small" ${r.act||`data-nav="${r.nav}"`}>${r.btn}</button>
-      </div>`).join(''):`<div class="v24-empty">今天没有逾期、今日到期或待沉淀项，按自己的节奏推进。</div>`}
-      ${more?`<div class="v24-mini" style="border:none"><span class="tagx">还有</span><b>${more} 项</b><span class="muted"><button class="link" data-nav="v22-projalert">全部提醒 →</button></span></div>`:''}
+      ${cardH('今日任务','<button class="link" data-nav="v22-projalert">查看全部 ›</button>')}
+      ${top.length?rows:`<div class="v24-empty">今天没有逾期、今日到期或待沉淀项，按自己的节奏推进。</div>`}
+      ${more?`<div class="v24-mini ck2-more"><span class="tagx">还有</span><b>${more} 项</b><button class="link" data-nav="v22-projalert">全部提醒 →</button></div>`:''}
       <div class="ck-links"><span class="muted">学习与个人成长</span>
         <button class="link" data-nav="plans">学习计划</button>
         <button class="link" data-nav="english">英语中心</button>
@@ -648,28 +711,58 @@
     </div>`;
   }
 
-  /* AI 卡：默认折叠一行（D4-B）；查询走顶栏本地问答，不外发 */
-  function aiCard(){
-    return `<div class="v24-card ck-ai ${aiOpen?'open':''}">
-      <div class="ck-ai-head">
-        <span class="ck-ai-t">${IC.sparkles}<b>AI 工作助手</b></span>
-        <span class="ck-ai-st">${esc(aiState())}</span>
-        <button class="small" data-action="v24-ck-ai-toggle">${aiOpen?'收起':'展开'}</button>
+  /* 项目进度：3 个最需要关注的项目，百分比 = 节点闭环率（与项目页同口径） */
+  function projCard(s){
+    /* 最需要关注 = 逾期节点多的优先，其次进度低的优先（100% 完成的排后面） */
+    const lateN=n=>s.openMs.filter(m=>m.projectName===n&&m.due&&m.due<s.t&&m.due!==s.t).length;
+    const list=(s.projProgress||[]).slice().sort((a,b)=>(lateN(b.name)-lateN(a.name))||((b.total?1:0)-(a.total?1:0))||(a.pct-b.pct)||String(a.name).localeCompare(String(b.name))).slice(0,3);
+    const rows=list.map((p,i)=>`<div class="ck2-pr">
+      <span class="ck2-pj p${i}">${esc(String(p.name||'').slice(0,1))}</span>
+      <div class="ck2-pb">
+        <div class="ck2-pt"><b>${esc(p.name)}</b><span class="ck2-pv">${p.total?p.pct+'%':'—'}</span></div>
+        <div class="ck2-bar"><i style="width:${p.total?p.pct:0}%"></i></div>
+        <div class="ck2-pm">${esc(p.stage)}${p.total?' · 节点闭环 '+p.closed+'/'+p.total:' · 还没有跟踪节点'}${p.next&&p.next.due?' · 最近 '+(p.next.title||'节点')+' '+fmt(p.next.due):''}</div>
       </div>
-      ${aiOpen?`<div class="ck-ai-body">
-        <div class="ck-ai-row">
-          <input id="ckAiInput" type="text" autocomplete="off" placeholder="问一句：上周有没有异常没关闭 / 本月新品 A1 有哪些记录">
-          <button class="small primary" data-action="v24-ck-ai-ask">去搜索</button>
-        </div>
-        <div class="ck-ai-chips">
-          <button class="small" data-action="v24-ck-ai-chip" data-id="上周有没有异常没关闭">上周有没有异常没关闭</button>
-          <button class="small" data-action="v24-ck-ai-chip" data-id="本月「新品 A1」有哪些工作记录">本月「新品 A1」有哪些记录</button>
-          <button class="small" data-action="v24-ck-ai-chip" data-id="本周工作记录">本周工作记录</button>
-          <button class="small" data-v25local="daily">生成今日日报</button>
-          <button class="small" data-v25local="weekly">生成本周周报</button>
-        </div>
-        <p class="muted ck-ai-tip">查询走本地规则匹配，不联网、不外发数据；生成日报/周报需先在「系统设置 → AI 模型配置」自行配置，未配置时基础功能不受影响。</p>
-      </div>`:''}
+    </div>`).join('');
+    return `<div class="v24-card ck-proj">
+      ${cardH('<span class="ck2-d">项目进度</span><span class="ck2-m">最近项目</span>','<button class="link" data-nav="projects">查看全部 ›</button>')}
+      ${list.length?rows:`<div class="v24-empty">添加新品项目后，这里显示项目阶段与节点闭环率。</div>`}
+    </div>`;
+  }
+
+  /* 本周节奏：工作记录条数（不做工时推算） */
+  function weekCard(s){
+    const goal=weekGoal(),pctW=Math.min(100,Math.round(s.weekR.length/Math.max(1,goal)*100)),maxBar=Math.max(1,...s.byDay);
+    const lv=n=>!n?'lv0':(n>=maxBar?'lv3':(n>maxBar*0.5?'lv2':'lv1'));
+    return `<div class="v24-card ck-week">
+      ${cardH('本周节奏',`<span class="ck2-rt">${s.weekR.length} / ${goal} 条 · <button class="link" data-nav="v22-week">明细 ›</button></span>`)}
+      <div class="v24-bars ck2-bars">
+        ${s.days.map((dt,i)=>`<div class="b ${lv(s.byDay[i])}" style="height:${Math.max(8,Math.round(s.byDay[i]/maxBar*72))}px" title="${dt}：${s.byDay[i]} 条"></div>`).join('')}
+      </div>
+      <div class="ck2-xlab">${['周一','周二','周三','周四','周五','周六','周日'].map(x=>`<span>${x}</span>`).join('')}</div>
+      <div class="ck2-wsum"><span class="ck2-pill">本周记录</span><b>${s.weekR.length} 条</b><span class="muted">连续 ${s.streak} 天 · 目标完成 ${pctW}% · 口径按记录条数</span></div>
+    </div>`;
+  }
+
+  /* 近期动态与风险：动态时间线 3 条 + 待处理风险汇总一行（风险明细留在异常管理页，避免与今日任务重复） */
+  function feedCard(s){
+    const rows=(s.recentFeed||[]).slice(0,3).map(x=>{
+      const tone=x.type==='节点'?'green':(x.type==='变更'?'violet':'blue');
+      return `<div class="ck2-fd"><i class="ck2-dot ${tone}"></i>
+        <span class="ck2-ft">${esc(String(x.title||'').slice(0,22))}</span>
+        <span class="ck2-fm">${esc(x.meta||'')}</span>
+        <span class="ck2-fdate">${x.date?fmt(x.date):''}</span></div>`;
+    }).join('');
+    const risks=riskList(s);
+    const parts=[s.shortMat.length?`缺料 ${s.shortMat.length}`:'',s.lateDemands.length?`逾期订单 ${s.lateDemands.length}`:'',s.stale.length?`停滞 ${s.stale.length}`:''].filter(Boolean);
+    const riskLine=risks.length?`<div class="ck2-fd ck2-risk"><i class="ck2-dot danger"></i>
+        <span class="ck2-ft">待处理风险 <b>${risks.length}</b> 项</span>
+        <span class="ck2-fm">${esc(parts.join(' · ')||'详见异常管理')}</span>
+        <button class="link ck2-fgo" data-nav="v22-projalert">去处理 ›</button></div>`:'';
+    return `<div class="v24-card ck-feed">
+      ${cardH('近期动态与风险','<button class="link" data-nav="v22-week">查看全部 ›</button>')}
+      ${rows||'<div class="v24-empty">还没有动态，用上方「记一条」写入第一条</div>'}
+      ${riskLine}
     </div>`;
   }
 
@@ -681,61 +774,21 @@
     const hello=hour<6?'夜深了':hour<11?'早上好':hour<14?'中午好':hour<18?'下午好':'晚上';
     let call='';try{call=String((hp&&hp.call)||'').trim().slice(0,12)}catch(e){call=''}
     const helloText=call?hello+'，'+call:hello;
-    const goal=weekGoal(),pctW=Math.min(100,Math.round(s.weekR.length/Math.max(1,goal)*100)),maxBar=Math.max(1,...s.byDay);
-    const riskRate=s.allMs.length?Math.round(s.closedMs/s.allMs.length*100):0;
-    const msStat=s.allMs.length?`节点闭环率 ${riskRate}%（${s.closedMs}/${s.allMs.length}）${msNext(s)}`:'节点闭环率 — · 本周还没有跟踪节点，添加节点后自动统计';
-
-    /* 本周节奏（暂沿用旧卡，口径已写明「按工作记录条数」） */
-    const weekHtml=`<div class="v24-card ck-week">
-      <div class="ch"><h3>本周节奏</h3><span class="muted" style="font-size:12px">${s.weekR.length} / ${goal} 条 · 目标完成 ${pctW}%</span></div>
-      <div class="v24-bars">
-        ${s.byDay.every(n=>!n)?`<div class="v24-empty" style="flex:1;align-self:center">本周还没有记录，记一条这里就长出柱子</div>`
-          :s.days.map((dt,i)=>`<div class="b ${s.byDay[i]?'on':''}" style="height:${Math.max(6,Math.round(s.byDay[i]/maxBar*56))}px" title="${dt}：${s.byDay[i]} 条"><span>${['一','二','三','四','五','六','日'][i]}</span></div>`).join('')}
-      </div>
-      <div style="height:12px"></div>
-      <div class="muted" style="font-size:12px">口径：按工作记录条数（本机无工时数据，不做工时推算） · 问题记录 ${s.issueRecs.length} 条</div>
-      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-        <button class="small" data-nav="v22-week">本周明细</button>
-        <button class="small" data-v25local="weekly">${IC.sparkles} 生成本周周报</button>
-      </div>
-    </div>`;
-
-    /* 项目进度（暂沿用旧卡，最多 5 个；S2 改为 3 个 + 风险状态 + 项目页同口径） */
-    const projHtml=`<div class="v24-card ck-proj">
-      <div class="ch"><h3>项目进度</h3><button class="link" data-nav="projects">项目管理 →</button></div>
-      ${s.projProgress.map(projRow).join('')||`<div class="v24-empty">添加新品项目后，在这里查看项目概况、阶段与关键节点。</div>`}
-    </div>`;
-
-    /* 近期动态（风险列 S3 增加） */
-    const feedHtml=`<div class="v24-card ck-feed">
-      <div class="ch"><h3>近期动态</h3><button class="link" data-nav="v22-week">全部记录 →</button></div>
-      ${s.recentFeed.map(x=>`<div class="v24-mini"><span class="tagx">${esc(x.type)}</span><b>${esc(T(x.title||'').slice(0,24))}</b><span class="muted">${esc(x.meta||'')}${x.date?' · '+fmt(x.date):''}</span></div>`).join('')
-      ||'<div class="v24-empty">还没有动态，用上方「一句话记录」写入第一条</div>'}
-    </div>`;
-
-    const order=homeOrder();
-    const pair=order.filter(k=>k==='focus'||k==='week');
-    if(!pair.includes('focus'))pair.push('focus');
-    if(!pair.includes('week'))pair.push('week');
-    const blk={focus:show('focus')?focusCard(s,q):'',week:show('week')?weekHtml:''};
-    const pairHtml=pair.map(k=>blk[k]).filter(Boolean).join('');
-    const pairClass=pair.filter(k=>blk[k]).length>1?'ck-row2 two':'ck-row2 one';
-
+    const L=[show('ai')?aiCard():'',show('kpi')?kpiBlock(s):'',show('focus')?focusCard(s,q):''].filter(Boolean).join('');
+    const R=[show('week')?weekCard(s):'',show('proj')?projCard(s):'',show('feed')?feedCard(s):''].filter(Boolean).join('');
+    const body=(L||R)?`<div class="ck-grid"><div class="ck-col">${L}</div><div class="ck-col">${R}</div></div>`
+      :`<div class="v24-card ck-empty">
+          ${cardH('首页板块已全部关闭','<button class="link" data-nav="v22-homelayout">去「首页布局设置」开启 →</button>')}
+          <div class="v24-empty">记录条、搜索与导航菜单仍然可用。建议至少保留「今日任务」和「本周节奏」，首页才有可看的状态。</div>
+        </div>`;
     return `<div class="v24-home ck-home">
-      <div class="v24-pagehead ck-head">
-        <div class="ph-main">
-          <div class="eyebrow">PERSONAL COMMAND CENTER</div>
-          <h1>工作台首页</h1>
-          <div class="sub">${helloText} · ${t} ${wd} · 本周已记 ${s.weekR.length} 条 · 连续 ${s.streak} 天 · ${s.activeP.length} 个在办项目</div>
-        </div>
-        <div class="ph-actions"><span class="ck-status">${d.records.length} 条记录 · ${d.projects.length} 个项目</span></div>
+      <div class="ck2-mhead"><h1>首页</h1><span class="ck2-av">${esc((call||'').slice(0,1)||'P')}</span></div>
+      <div class="ck2-greet">
+        <div><b>${helloText}</b><span class="ck2-sub">${t} ${wd} · 本周已记 ${s.weekR.length} 条 · 连续 ${s.streak} 天 · ${s.activeP.length} 个在办项目</span></div>
+        <span class="ck2-stat">${d.records.length} 条记录 · ${d.projects.length} 个项目</span>
       </div>
       ${opBar()}
-      ${show('ai')?aiCard():''}
-      ${show('kpi')?kpiBlock(s):''}
-      ${pairHtml?`<div class="${pairClass}">${pairHtml}</div>`:''}
-      ${show('proj')?projHtml:''}
-      ${show('feed')?feedHtml:''}
+      ${body}
     </div>`;
   }
 
@@ -811,9 +864,18 @@
   });
 
   /* S1 驾驶舱：AI 卡折叠 / 跳搜索 / 示例问句 */
-  onA('v24-ck-ai-toggle',()=>{aiOpen=!aiOpen;N.renderMain();if(aiOpen){try{document.getElementById('ckAiInput').focus()}catch(e){}}});
-  onA('v24-ck-ai-ask',()=>{const el=document.getElementById('ckAiInput');jumpSearch(String((el&&el.value)||'').trim())});
-  onA('v24-ck-ai-chip',id=>{jumpSearch(String(id||''))});
+  /* S2 智能问答：问题与答案直接显示在卡里（纯本地规则），需要看全部再跳顶栏搜索 */
+  onA('v24-ck-ai-ask',()=>{const el=document.getElementById('ckAiInput');const q=String((el&&el.value)||'').trim();
+    if(!q){try{N.toast('先写一句要问的，例如「上周有没有异常没关闭」')}catch(e){}return}
+    setLastQA(answerOf(q));N.renderMain()});
+  onA('v24-ck-ai-chip',id=>{setLastQA(answerOf(String(id||'')));N.renderMain()});
+  onA('v24-ck-ai-open',()=>{const l=lastQA();if(l)jumpSearch(l.q)});
+  onA('v24-ck-ai-clear',()=>{setLastQA(null);N.renderMain()});
 })();
+
+
+
+
+
 
 
