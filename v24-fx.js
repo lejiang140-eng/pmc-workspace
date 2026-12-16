@@ -93,7 +93,7 @@
   }
 
   function stampVersion(){
-    document.querySelectorAll('.v22-brand .ver').forEach(v=>{if(v.textContent.trim()!=='V3.5.36')v.textContent='V3.5.36'});
+    document.querySelectorAll('.v22-brand .ver').forEach(v=>{if(v.textContent.trim()!=='V4.1')v.textContent='V4.1'});
   }
 
   /* 幂等绘制：缺什么补什么，已对就不碰 */
@@ -175,4 +175,5 @@
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);
   else boot();
 })();
+
 

@@ -401,7 +401,7 @@ td{padding:12px 13px!important;border-bottom:1px solid #eef1f5!important}
 
 /* 通知条：中性深色，避免沿用旧深蓝侧栏色 */
 .toast{background:#172338!important;color:#fff!important;border-radius:12px!important}
-/* V3.5.36 断网提示条：贴顶吸住，不遮挡操作区 */
+/* V4.1 断网提示条：贴顶吸住，不遮挡操作区 */
 .netbar{position:sticky;top:0;z-index:400;background:#fff4e0;color:#7a4a00;border-bottom:1px solid #f0d3a0;font-size:12.5px;line-height:1.5;padding:8px 12px;text-align:center}
 /* 去渐变残留：NL 头 / 趋势柱 / 阶段标签 / 顶部 AI 按钮，统一纯色或浅底 */
 .nl-head{background:var(--card-2)!important;background-image:none!important}
@@ -668,7 +668,8 @@ body.v25-aibar .toast{bottom:calc(70px + env(safe-area-inset-bottom,0px))!import
   #main .recordcard .op-more[hidden]{display:none}
   #main .recordcard .toolbar{align-items:center}
 }
-/* V3.5.36 手机端 toast 抬高到助手悬浮球之上（#asstBall z-index:9990），避免提示右边缘被圆球压住 */
+/* V4.1 手机端 toast 抬高到助手悬浮球之上（#asstBall z-index:9990），避免提示右边缘被圆球压住 */
 @media (max-width:640px){
   .toast{z-index:10001!important;right:12px!important;max-width:calc(100% - 24px)!important}
 }
+

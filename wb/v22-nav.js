@@ -107,7 +107,7 @@ window.PMCV22=(()=>{
     <div id="v25NetBar" class="netbar" hidden>当前离线：数据仍保存在本机浏览器，恢复网络后自动继续</div>
     <header class="v22-topbar">
       <button class="v22-icobtn" id="v22MenuBtn" title="菜单">${TIC.menu}</button>
-      <div class="v22-brand"><span class="logo">💎</span><span class="btext"><span class="bt">PMC工作台 · 免费公开版</span><small class="brand-sub">PERSONAL WORKSPACE · CHATGPT EDITION</small></span><span class="ver">V3.5.36</span></div>
+      <div class="v22-brand"><span class="logo">💎</span><span class="btext"><span class="bt">PMC工作台 · 免费公开版</span><small class="brand-sub">PERSONAL WORKSPACE · CHATGPT EDITION</small></span><span class="ver">V4.1</span></div>
       <div class="v22-search"><input id="v22Search" placeholder="搜索页面、记录、项目、节点、词汇、面试…" value="${esc(C().searchTerm)}" autocomplete="off"><button type="button" class="v22-searchclose" id="v22SearchClose">取消</button><div id="v22SearchResults" class="v22-search-res"></div></div>
       <div class="v22-topactions">
         <button class="tbtn searchbtnonly" id="v22SearchBtn" title="搜索">${TIC.search||'🔍'}</button>
@@ -181,7 +181,7 @@ window.PMCV22=(()=>{
   }
 
   /* ---------- 渲染主流程 ---------- */
-  /* V3.5.36：body 重建会把 toast 一起清掉，导致「已保存」提示一闪都没有；
+  /* V4.1：body 重建会把 toast 一起清掉，导致「已保存」提示一闪都没有；
      这里先把 toast 摘下来，重建后再挂回，保证任何保存路径的反馈都看得见。 */
   function renderApp(){
     const c=C();
@@ -195,7 +195,7 @@ window.PMCV22=(()=>{
     netSync();
     persistUI();
   }
-  /* V3.5.36：断网提示条状态同步（条本身在 shell() 里，重建后自动存在） */
+  /* V4.1：断网提示条状态同步（条本身在 shell() 里，重建后自动存在） */
   function netSync(){
     const b=document.getElementById('v25NetBar');if(!b)return;
     let off=false;try{off=!navigator.onLine}catch(e){}
@@ -441,4 +441,5 @@ window.PMCV22=(()=>{
   return {renderApp,renderMain,navigate,registerPage,PAGES,NAVTREE,V1PAGES,init,ui,persistUI,
     get current(){return C().page},labelOf,groupOf};
 })();
+
 
