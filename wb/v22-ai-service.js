@@ -488,33 +488,15 @@
     if(b<1048576)return (b/1024).toFixed(1)+' KB';
     if(b<1073741824)return (b/1048576).toFixed(1)+' MB';
     return (b/1073741824).toFixed(2)+' GB'}
-  function idbOpen(){
-    return new Promise((res,rej)=>{const r=indexedDB.open('PMC_ERP_V2_Vault',1);
-      r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('files'))r.result.createObjectStore('files',{keyPath:'id'})};
-      r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
-  }
+  const FS=()=>window.PMCFS;
   function idbAll(opt){
     const withSnap=!!(opt&&opt.includeSnapshots);
-    return idbOpen().then(v=>new Promise((res,rej)=>{
-      const tx=v.transaction('files','readonly'),rq=tx.objectStore('files').getAll();
-      rq.onsuccess=()=>{const all=rq.result||[];res(withSnap?all:all.filter(r=>!isSnapRec(r)))};
-      rq.onerror=()=>rej(rq.error||new Error('读取附件库失败'))}));
+    return FS().getAll({includeSnapshots:withSnap}).catch(e=>{throw e||new Error('读取附件库失败')});
   }
   /* 整体替换附件：默认保留快照专用记录，否则回退/导入会把快照附件本体一并清掉 */
   function idbReplace(records,opt){
     const keepSnap=!(opt&&opt.preserveSnapshots===false);
-    return idbOpen().then(v=>new Promise((res,rej)=>{
-      const tx=v.transaction('files','readwrite'),st=tx.objectStore('files');
-      const putAll=()=>{(records||[]).forEach(r=>st.put(r))};
-      if(!keepSnap){st.clear();putAll()}
-      else{
-        const keys=st.getAllKeys();
-        keys.onsuccess=()=>{(keys.result||[]).forEach(k=>{if(String(k).indexOf(SNAP_PREFIX)!==0)st.delete(k)});putAll()};
-        keys.onerror=()=>rej(keys.error||new Error('读取附件键失败'));
-      }
-      tx.oncomplete=()=>res(true);
-      tx.onerror=()=>rej(tx.error||new Error('写入附件库失败'));
-      tx.onabort=()=>rej(tx.error||new Error('写入附件库被中止'))}));
+    return FS().replace(records||[],{preserveSnapshots:keepSnap});
   }
   /* 写入快照附件本体并回读校验；任一处不符即视为“快照不完整” */
   async function blobHash(blob){

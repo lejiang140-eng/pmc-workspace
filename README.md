@@ -12,7 +12,7 @@
 | 内容 | 位置 |
 | --- | --- |
 | 业务数据（记录、项目、词汇等） | 浏览器 IndexedDB `PMC_SHARE` |
-| 附件（图片等） | 浏览器 IndexedDB `PMC_ERP_V2_Vault` |
+| 附件（图片等） | 浏览器 IndexedDB `PMC_SHARE/files` |
 | 小体积兜底镜像 | localStorage `pmc_erp_v1`（超过 1.5MB 不再镜像） |
 | 元信息（工作区 ID、时间戳） | localStorage `pmc_share_meta` |
 

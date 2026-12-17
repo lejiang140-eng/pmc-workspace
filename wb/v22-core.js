@@ -27,10 +27,8 @@
     try{const s=db().snapshots[0];if(s){s.after=clone(record);s.entityType=type;s.restorable=!!(record&&record.id);s.id=record?.id}}catch{}
   }
 
-  /* ---------- IndexedDB 附件库 ---------- */
-  const openIDB=()=>new Promise((res,rej)=>{const r=indexedDB.open('PMC_ERP_V2_Vault',1);
-    r.onupgradeneeded=()=>r.result.createObjectStore('files',{keyPath:'id'});
-    r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+  /* ---------- 附件库（P4.6-A：统一走 PMCFS，已并入 PMC_SHARE/files 主库） ---------- */
+  const FS=()=>window.PMCFS;
   const blob64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(blob)});
   const dataURLBlob=url=>{const [h,data]=url.split(',');const mime=(h.match(/:(.*?);/)||[])[1]||'application/octet-stream';
     const bin=atob(data),arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);return new Blob([arr],{type:mime})};
@@ -47,21 +45,47 @@
     if(!S){toast('智能服务层未加载，已取消导出');return}
     try{
       const plan=S.backup.exportPlan({scope:'full',groups:exportSel()});
-      const vault=await openIDB(),tx=vault.transaction('files','readonly'),req=tx.objectStore('files').getAll();
-      req.onsuccess=async()=>{
-        try{
-          const files=[];for(const f of req.result){
-            if(String(f.id||'').indexOf('SNAP:')===0)continue;   /* 快照附件本体不重复导出 */
-            files.push({id:f.id,name:f.name,type:f.type,size:f.size,data:await blob64(f.blob)})}
-          plan.payload.files=files;
-          plan.payload.filesCount=files.length;
-          download(JSON.stringify(plan.payload),plan.fileName,'application/json');
-          localStorage.setItem('pmc_v22_lastbackup',new Date().toISOString());
-          toast('完整备份已导出：业务数据 '+(plan.summary.groups.reduce((a,g)=>a+g.count,0))+' 条 + 附件 '+files.length+' 个（不含 AI 对话正文/提示词/日志/Key）');
-        }catch(e){toast('附件编码失败：'+e.message)}
-      };
-      req.onerror=()=>toast('读取附件库失败，已取消导出');
+      try{
+        const all=await FS().getAll();
+        const files=[];for(const f of all){
+          if(String(f.id||'').indexOf('SNAP:')===0)continue;   /* 快照附件本体不重复导出 */
+          files.push({id:f.id,name:f.name,type:f.type,size:f.size,data:await blob64(f.blob)});
+        }
+        plan.payload.files=files;
+        plan.payload.filesCount=files.length;
+        download(JSON.stringify(plan.payload),plan.fileName,'application/json');
+        localStorage.setItem('pmc_v22_lastbackup',new Date().toISOString());
+        toast('完整备份已导出：业务数据 '+(plan.summary.groups.reduce((a,g)=>a+g.count,0))+' 条 + 附件 '+files.length+' 个（不含 AI 对话正文/提示词/日志/Key）');
+      }catch(e){toast('附件编码失败：'+e.message)}
     }catch(e){toast('备份失败：'+e.message)}
+  }
+
+  /* ---------- 旧版兼容包（回退用）：格式与 v4.5 导出的 v3 备份完全一致 ---------- */
+  async function legacyPack(){
+    const S=SVC();
+    if(!S){toast('智能服务层未加载，已取消导出');return}
+    try{
+      const plan=S.backup.exportPlan({scope:'full'});   /* 回退包必须全量：不吃页面勾选，避免漏集合导致旧版打不开 */
+      const all=await FS().getAll();
+      const files=[];
+      for(const f of all){
+        if(String(f.id||'').indexOf('SNAP:')===0)continue;
+        files.push({id:f.id,name:f.name,type:f.type,size:f.size,data:await blob64(f.blob)});
+      }
+      const p=plan.payload;
+      p.files=files;p.filesCount=files.length;
+      /* 兼容自检：旧版 planImport 只认这些硬性形状，不满足就不导出，避免"生成了但旧版打不开" */
+      const dbj=p.db||{},arrKeys=Object.keys(dbj).filter(k=>Array.isArray(dbj[k])),bad=[];
+      if(p.schema!=='PMC_ERP_V22_FULL')bad.push('schema');
+      if(Number(p.version)!==3)bad.push('version=3');
+      if(arrKeys.length<2)bad.push('业务集合');
+      if(files.some(f=>!f.id||!f.name||typeof f.data!=='string'||f.data.indexOf('data:')!==0))bad.push('附件字段');
+      if(bad.length){toast('旧版兼容包自检未通过（'+bad.join(' / ')+'），已取消导出');return}
+      const fileName=String(plan.fileName||'pmc-backup.json').replace(/\.json$/i,'')+'-旧版兼容-v4.5.json';
+      download(JSON.stringify(p),fileName,'application/json');
+      localStorage.setItem('pmc_v22_lastbackup',new Date().toISOString());
+      toast('旧版兼容包已导出：业务集合 '+arrKeys.length+' 个 / 附件 '+files.length+' 个，可在 v4.5 及更早版本直接导入');
+    }catch(e){toast('旧版兼容包生成失败：'+e.message)}
   }
 
   /* ---------- 带格式校验的导入（v3 分类恢复 / v2.2 兼容 + 原子保护） ---------- */
@@ -158,11 +182,11 @@
     for(const l of d.v21Links){for(const [t,id] of [[l.fromType,l.fromId],[l.toType,l.toId]])
       if(idsByType[t]&&!idsByType[t].some(x=>x.id===id))issues.push(`关联 ${l.id}: ${t} ${id} 不存在`)}
     try{
-      const v=await openIDB(),r=v.transaction('files','readonly').objectStore('files').getAll();
-      r.onsuccess=()=>{const present=new Set(r.result.map(x=>x.id));
-        d.attachments.forEach(x=>{if(!present.has(x.id))issues.push(`附件 ${x.name||x.id}: 文件本体缺失`)});
-        show(issues)};
-    }catch{issues.push('IndexedDB不可用，附件本体未检查');show(issues)}
+      const all=await FS().getAll();
+      const present=new Set(all.map(x=>x.id));
+      d.attachments.forEach(x=>{if(!present.has(x.id))issues.push(`附件 ${x.name||x.id}: 文件本体缺失`)});
+      show(issues);
+    }catch(e){issues.push('附件库不可用，附件本体未检查');show(issues)}
     function show(a){const msg=a.length?`发现 ${a.length} 项：\n\n`+a.slice(0,80).join('\n'):'检查通过：未发现重复ID或已登记关联的孤儿对象。';
       C().modal({title:'数据一致性检查',html:`<pre style="white-space:pre-wrap;font:inherit">${esc(msg)}</pre>`});
       d.v21LastCheck={date:new Date().toISOString(),issues:a};save()}
@@ -199,7 +223,9 @@
     <div class="ctxwrap">${gs.map(g=>`<label class="ctxitem"><input type="checkbox" data-expcat value="${esc(g.id)}" checked><span><em>${esc(g.label)}</em>${g.count} 条${g.risk?' · '+esc(g.risk):''}</span></label>`).join('')}</div>
     <div class="notice warn">${esc(S?S.backup.riskText('biz'):'')}<br>附件本体只在「完整备份」中携带；业务 JSON 不含附件、不含 AI 对话正文、不含自定义提示词。</div>
     <div class="toolbar"><button class="primary" data-action="v21-full-backup">导出完整备份（业务+附件）</button>
-    <button data-action="v22-export-json">导出业务数据 JSON（不含附件）</button></div>
+    <button data-action="v22-export-json">导出业务数据 JSON（不含附件）</button>
+    <button data-action="v22-legacy-pack">生成旧版兼容包（回退用）</button></div>
+    <p class="muted">旧版兼容包与 v4.5 的 v3 备份格式完全相同，用于新版出问题时退回旧版导入；<b>始终导出全部业务集合</b>（不受上面勾选影响），导出前会自检 schema / version / 业务集合 / 附件字段，不达标直接取消。</p>
     <ul class="muted" style="margin:8px 0 0;line-height:1.7">
     <li>完整 JSON：勾选的业务集合 + 附件本体（Base64），可完整恢复。</li>
     <li>业务数据 JSON：勾选的业务集合，<b>不含附件二进制本体</b>；附件请用完整备份恢复。</li>
@@ -315,12 +341,14 @@
         return}
       case 'v22-import-restore':restoreImportSnapshot(idv);return;
       case 'v22-week-draft':{download(C().weekly(),'周报草稿_'+todayStr()+'.md','text/markdown');toast('周报草稿已导出');return}
-      case 'v22-checkidb':{openIDB().then(v=>{const r=v.transaction('files','readonly').objectStore('files').getAll();
-        r.onsuccess=()=>{const all=r.result||[];const real=all.filter(x=>String(x.id||'').indexOf('SNAP:')!==0);
-          toast('附件库 IndexedDB：'+real.length+' 个业务文件本体（另含 '+(all.length-real.length)+' 个快照副本）')};r.onerror=()=>toast('读取附件库失败')}).catch(()=>toast('IndexedDB不可用'));return}
+      case 'v22-checkidb':{FS().getAll({includeSnapshots:true}).then(all=>{
+        const real=(all||[]).filter(x=>String(x.id||'').indexOf('SNAP:')!==0);
+        toast('附件库（PMC_SHARE/files）：'+real.length+' 个业务文件本体（另含 '+(all.length-real.length)+' 个快照副本）')
+      }).catch(()=>toast('附件库不可用'));return}
       /* ---- V2.1 移植功能 ---- */
       case 'v21-restore-snapshot':restoreSnapshot(idv);return;
       case 'v21-full-backup':fullBackup();return;
+      case 'v22-legacy-pack':legacyPack();return;
       case 'v21-full-restore':importJSON();return;
       case 'v21-check':integrityCheck();return;
       default:

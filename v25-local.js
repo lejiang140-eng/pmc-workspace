@@ -10,11 +10,17 @@
  * ============================================================ */
 (function () {
   'use strict';
-  var IDB_NAME = 'PMC_SHARE', IDB_VER = 1, WS_ID = 'workspace';
-  var LS_KEY = 'pmc_erp_v1', META_LS = 'pmc_share_meta', VAULT = 'PMC_ERP_V2_Vault';
-  var SCHEMA = 'pmc-share-1';
+  var IDB_NAME = 'PMC_SHARE', IDB_VER = 2, WS_ID = 'workspace';
+  var LS_KEY = 'pmc_erp_v1', LS_SUM = 'pmc_erp_v1_sum', META_LS = 'pmc_share_meta', VAULT = 'PMC_ERP_V2_Vault';
+  var SCHEMA = 'pmc-share-2', SCHEMA_V1 = 'pmc-share-1';
+  var LOCK_TTL = 120000, LOCK_HB = 20000, LOCK_POLL = 15000;
   var cache = null, meta = null, idbPromise = null, saveTimer = null, lastQuotaWarn = 0;
   var installEvt = null;
+  /* P4.6-A：写锁 / 只读 / 迁移 / 广播 状态 */
+  var TAB_ID = 'T' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 7).toUpperCase();
+  var HAS_LOCK = false, IS_READONLY = false, LOCK_DEGRADED = false;
+  var legacyOk = false, hbTimer = null, pollTimer = null, bc = null;
+  var migratedNow = false, dirtySinceLoad = false, lockBarEl = null;
 
   /* ---------- 基础工具 ---------- */
   function nowISO() { return new Date().toISOString(); }
@@ -33,6 +39,10 @@
         var d = r.result;
         if (!d.objectStoreNames.contains('ws')) d.createObjectStore('ws', { keyPath: 'id' });
         if (!d.objectStoreNames.contains('log')) d.createObjectStore('log', { keyPath: 'id', autoIncrement: true });
+        /* P4.6-A：附件 / 快照 / 审计并入同一库，业务与附件可同事务 */
+        if (!d.objectStoreNames.contains('files')) d.createObjectStore('files', { keyPath: 'id' });
+        if (!d.objectStoreNames.contains('snapshots')) d.createObjectStore('snapshots', { keyPath: 'id' });
+        if (!d.objectStoreNames.contains('audit')) d.createObjectStore('audit', { keyPath: 'id' });
       };
       r.onsuccess = function () { res(r.result); };
       r.onerror = function () { rej(r.error || new Error('IndexedDB 打开失败')); };
@@ -58,50 +68,301 @@
       });
     });
   }
+  function idbAll(store) {
+    return openIDB().then(function (d) {
+      return new Promise(function (res, rej) {
+        var t = d.transaction(store, 'readonly').objectStore(store).getAll();
+        t.onsuccess = function () { res(t.result || []); };
+        t.onerror = function () { rej(t.error); };
+      });
+    });
+  }
+  function idbDel(store, key) {
+    return openIDB().then(function (d) {
+      return new Promise(function (res, rej) {
+        var t = d.transaction(store, 'readwrite').objectStore(store).delete(key);
+        t.onsuccess = function () { res(true); };
+        t.onerror = function () { rej(t.error); };
+      });
+    });
+  }
+  function toastLocal(m) {
+    try { if (window.PMCSTORE && PMCSTORE.toast) return PMCSTORE.toast(m); } catch (e) {}
+    try { if (window.PMC_CORE && PMC_CORE.toast) return PMC_CORE.toast(m); } catch (e) {}
+  }
+
+  /* ---------- 旧附件库（只读）：迁移来源，永不写入 ---------- */
+  var legacyCache = null, legacyChecked = false;
+  function legacyFiles() {
+    return new Promise(function (res) {
+      var r, created = false;
+      try { r = indexedDB.open(VAULT, 1); } catch (e) { return res([]); }
+      r.onupgradeneeded = function () { created = true; };
+      r.onsuccess = function () {
+        var d = r.result;
+        if (!d.objectStoreNames.contains('files')) {
+          d.close();
+          if (created) { try { indexedDB.deleteDatabase(VAULT); } catch (e) {} }
+          return res([]);
+        }
+        try {
+          var tx = d.transaction('files', 'readonly');
+          var rq = tx.objectStore('files').getAll();
+          rq.onsuccess = function () { var out = rq.result || []; d.close(); res(out); };
+          rq.onerror = function () { d.close(); res([]); };
+        } catch (e) { d.close(); res([]); }
+      };
+      r.onerror = function () { res([]); };
+      r.onblocked = function () { res([]); };
+    });
+  }
+  function legacyAllCached() {
+    if (legacyChecked) return Promise.resolve(legacyCache || []);
+    return legacyFiles().then(function (l) { legacyCache = l || []; legacyChecked = true; return legacyCache; });
+  }
+  function replaceFiles(records, keepSnap) {
+    return openIDB().then(function (d) {
+      return new Promise(function (res, rej) {
+        var tx = d.transaction('files', 'readwrite'), st = tx.objectStore('files');
+        var putAll = function () { (records || []).forEach(function (r) { st.put(r); }); };
+        if (!keepSnap) { st.clear(); putAll(); }
+        else {
+          var keys = st.getAllKeys();
+          keys.onsuccess = function () {
+            (keys.result || []).forEach(function (k) { if (String(k).indexOf('SNAP:') !== 0) st.delete(k); });
+            putAll();
+          };
+          keys.onerror = function () { rej(keys.error || new Error('读取附件键失败')); };
+        }
+        tx.oncomplete = function () { res(true); };
+        tx.onerror = function () { rej(tx.error || new Error('写入附件库失败')); };
+        tx.onabort = function () { rej(tx.error || new Error('写入附件库被中止')); };
+      });
+    });
+  }
+
+  /* ---------- 统一附件门面 PMCFS：新库优先，旧库只读兜底 ---------- */
+  var PMCFS = {
+    get: function (id) {
+      return idbGet('files', id).then(function (r) {
+        if (r) return r;
+        if (!legacyOk) return null;
+        return legacyAllCached().then(function (list) {
+          for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+          return null;
+        });
+      });
+    },
+    put: function (rec) { return idbPut('files', rec); },
+    remove: function (id) { return idbDel('files', id); },
+    getAll: function (opt) {
+      var withSnap = !(opt && opt.includeSnapshots === false);
+      return idbAll('files').then(function (all) {
+        if (withSnap) return all;
+        return all.filter(function (r) { return String(r.id || '').indexOf('SNAP:') !== 0; });
+      });
+    },
+    replace: function (records, opt) { return replaceFiles(records, !(opt && opt.preserveSnapshots === false)); },
+    count: function () { return idbAll('files').then(function (a) { return a.length; }).catch(function () { return -1; }); },
+    mode: function () { return { legacyOk: legacyOk, schema: (cache && cache.meta && cache.meta.schemaVersion) || null }; }
+  };
+  window.PMCFS = PMCFS;
+
+  /* ---------- 写锁（单写者，抢不到即只读） ---------- */
+  function lockCAS(force) {
+    return openIDB().then(function (d) {
+      return new Promise(function (res, rej) {
+        var tx = d.transaction('ws', 'readwrite'), st = tx.objectStore('ws'), got = false;
+        var rq = st.get('lock');
+        rq.onsuccess = function () {
+          var l = rq.result, now = Date.now();
+          var free = !l || l.owner === TAB_ID || (now - (Number(l.at) || 0)) >= (Number(l.ttl) || LOCK_TTL);
+          if (free || force) { got = true; st.put({ id: 'lock', owner: TAB_ID, at: now, ttl: LOCK_TTL }); }
+        };
+        rq.onerror = function () { rej(rq.error || new Error('读取写锁失败')); };
+        tx.oncomplete = function () { res(got); };
+        tx.onerror = function () { rej(tx.error || new Error('写锁事务失败')); };
+        tx.onabort = function () { rej(tx.error || new Error('写锁事务中止')); };
+      });
+    });
+  }
+  function lockForce() { return lockCAS(true).catch(function () { return false; }); }
+  function lockRefresh() {
+    return idbGet('ws', 'lock').then(function (l) {
+      if (l && l.owner === TAB_ID) return idbPut('ws', { id: 'lock', owner: TAB_ID, at: Date.now(), ttl: LOCK_TTL });
+      if (l && l.owner !== TAB_ID) { HAS_LOCK = false; setReadonly(true); }
+      return false;
+    }).catch(function () { return false; });
+  }
+  function releaseLock() {
+    if (!HAS_LOCK && !LOCK_DEGRADED) return Promise.resolve(false);
+    HAS_LOCK = false;
+    return idbGet('ws', 'lock').then(function (l) {
+      if (l && l.owner === TAB_ID) return idbDel('ws', 'lock');
+    }).then(function () { broadcast({ type: 'lock-free', from: TAB_ID }); return true; })
+      .catch(function () { return false; });
+  }
+  function startHeartbeat() {
+    clearInterval(hbTimer);
+    hbTimer = setInterval(function () {
+      if (!HAS_LOCK) return;
+      lockRefresh();
+    }, LOCK_HB);
+    clearInterval(pollTimer);
+    pollTimer = setInterval(function () {
+      if (!IS_READONLY || HAS_LOCK) return;
+      lockCAS(false).then(function (got) {
+        if (got) { HAS_LOCK = true; setReadonly(false); toastLocal('已获得写入权限，可继续编辑'); }
+      }).catch(function () {});
+    }, LOCK_POLL);
+  }
+  function broadcast(msg) { try { if (bc) bc.postMessage(msg); } catch (e) {} }
+  function bcInit() {
+    try {
+      if (!window.BroadcastChannel) return;
+      bc = new BroadcastChannel('pmc_sync');
+      bc.onmessage = function (ev) {
+        var m = (ev && ev.data) || {};
+        if (m.type === 'lock-free' || m.type === 'lock-taken') {
+          if (IS_READONLY && !HAS_LOCK) {
+            lockCAS(false).then(function (got) {
+              if (got) { HAS_LOCK = true; setReadonly(false); toastLocal('另一个标签页已退出，本页恢复可写'); }
+            }).catch(function () {});
+          }
+        }
+      };
+    } catch (e) { bc = null; }
+  }
+  function setReadonly(v) {
+    IS_READONLY = !!v;
+    try { window.PMC_READONLY = IS_READONLY; } catch (e) {}
+    if (v) showLockBar(); else hideLockBar();
+    try { document.dispatchEvent(new CustomEvent('pmc-readonly', { detail: { readonly: IS_READONLY, tab: TAB_ID } })); } catch (e) {}
+  }
+  function showLockBar() {
+    if (lockBarEl && lockBarEl.isConnected) return;
+    lockBarEl = null;
+    if (!document.body) { document.addEventListener('DOMContentLoaded', showLockBar, { once: true }); return; }
+    var b = document.createElement('div');
+    b.id = 'v25LockBar';
+    b.innerHTML = '<span>🔒 另一个标签页正在使用工作台，本页为<b>只读</b>（编辑不会保存）。</span>' +
+      '<button id="v25LockRefresh">刷新页面</button><button id="v25LockTake">接管写权限</button>';
+    document.body.appendChild(b);
+    lockBarEl = b;
+    b.querySelector('#v25LockRefresh').onclick = function () { location.reload(); };
+    b.querySelector('#v25LockTake').onclick = function () {
+      if (!confirm('接管后，另一个标签页会变成只读。确定接管写权限？')) return;
+      lockForce().then(function (ok) {
+        if (ok) { HAS_LOCK = true; setReadonly(false); toastLocal('已接管写权限'); broadcast({ type: 'lock-taken', from: TAB_ID }); }
+        else toastLocal('接管失败，请稍后刷新重试');
+      });
+    };
+  }
+  function hideLockBar() { if (lockBarEl) { try { lockBarEl.remove(); } catch (e) {} lockBarEl = null; } }
 
   /* ---------- 元数据（本浏览器身份，不上传） ---------- */
   function loadMeta() {
     var m = null;
     try { m = JSON.parse(lsGet(META_LS) || 'null'); } catch (e) {}
     if (!m || !m.workspace_id) {
-      m = { workspace_id: rid('WS'), user_id: null, created_at: nowISO(), schema: SCHEMA, visibility: 'private' };
+      m = { workspace_id: rid('WS'), user_id: null, created_at: nowISO(), schema: SCHEMA_V1, visibility: 'private' };
       lsSet(META_LS, JSON.stringify(m));
     }
-    m.schema = SCHEMA;
+    if (!m.schema) m.schema = SCHEMA_V1;
     return m;
   }
 
-  /* ---------- 写盘（防抖 + 配额兜底） ---------- */
+  /* ---------- 写盘（防抖；主存 IDB；localStorage 只留摘要） ---------- */
   function flush() {
     if (!cache) return Promise.resolve(false);
     var payload = {
       id: WS_ID, data: cache, updated_at: nowISO(),
-      meta: { workspace_id: meta.workspace_id, user_id: null, visibility: 'private', created_at: meta.created_at, schema: SCHEMA }
+      meta: { workspace_id: meta.workspace_id, user_id: null, visibility: 'private', created_at: meta.created_at, schema: SCHEMA, rev: (cache.meta && cache.meta.rev) || 0 }
     };
-    return idbPut('ws', payload).catch(function (e) {
-      // IDB 写失败：退回 localStorage 并提示
-      if (!lsSet(LS_KEY, JSON.stringify(cache))) notifyQuota();
-      return false;
+    /* 写盘前复核锁归属：被别人抢走就降级只读，绝不覆盖别人的数据 */
+    return idbGet('ws', 'lock').then(function (l) {
+      if (l && l.owner !== TAB_ID) { HAS_LOCK = false; setReadonly(true); return false; }
+      return idbPut('ws', payload).then(function () { writeSummary(); return true; }).catch(function (e) {
+        notifyQuota();
+        return false;
+      });
+    }).catch(function () {
+      return idbPut('ws', payload).then(function () { writeSummary(); return true; }).catch(function (e) {
+        notifyQuota(); return false;
+      });
     });
+  }
+  function writeSummary() {
+    try {
+      var c = {};
+      ['projects', 'milestones', 'records', 'attachments'].forEach(function (k) { c[k] = ((cache && cache[k]) || []).length; });
+      lsSet(LS_SUM, JSON.stringify({ at: nowISO(), schema: SCHEMA, rev: (cache && cache.meta && cache.meta.rev) || 0, counts: c }));
+    } catch (e) {}
   }
   function saveSync(raw) {
     try { cache = JSON.parse(raw || '{}'); } catch (e) { cache = cache || {}; }
     if (!cache.meta) cache.meta = {};
+    if (IS_READONLY) {
+      try { window.PMC_READONLY = true; } catch (e) {}
+      return { readonly: true };
+    }
+    cache.meta.rev = Number(cache.meta.rev || 0) + 1;
     cache.meta.workspace_id = meta.workspace_id;
     cache.meta.user_id = null;
     cache.meta.visibility = 'private';
     cache.meta.schema = SCHEMA;
+    cache.meta.schemaVersion = SCHEMA;
     cache.meta.updated_at = nowISO();
     cache.meta.created_at = cache.meta.created_at || meta.created_at;
-    var quota = false;
-    // localStorage 只做兜底镜像：写不进去不算失败（IDB 才是主存）
-    var mirror = JSON.stringify(cache);
-    if (mirror.length <= 1572864) { if (!lsSet(LS_KEY, mirror)) quota = true; } else { lsDel(LS_KEY); }
+    dirtySinceLoad = true;
+    writeSummary();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flush, 250);
-    if (quota) notifyQuota();
-    return { quota: quota };
+    return { quota: false, rev: cache.meta.rev };
   }
+
+  /* ---------- P4.6-A 迁移（1→2）：先快照，再搬附件，校验不过零写入 ---------- */
+  function migrateIfNeeded() {
+    var from = (cache && cache.meta && cache.meta.schemaVersion) || SCHEMA_V1;
+    if (from === SCHEMA) { legacyOk = true; return Promise.resolve({ ok: true, skipped: true }); }
+    var ts = Date.now(), snapId = 'SNAP_MIG_' + ts;
+    return idbPut('snapshots', { id: snapId, at: nowISO(), kind: 'pre-migrate', from: from, beforeFull: { db: cache } })
+      .catch(function (e) { throw new Error('迁移前快照写入失败：' + (e.message || e)); })
+      .then(function () { return legacyAllCached(); })
+      .then(function (list) {
+        var ids = [], chain = Promise.resolve();
+        list.forEach(function (f) { ids.push(f.id); chain = chain.then(function () { return idbPut('files', f); }); });
+        return chain.then(function () {
+          if (!list.length) return { ids: [] };
+          return idbAll('files').then(function (now) {
+            var have = {};
+            now.forEach(function (x) { have[x.id] = 1; });
+            var miss = ids.filter(function (id) { return !have[id]; });
+            if (miss.length) throw new Error('迁移校验失败：缺 ' + miss.length + ' 个附件本体');
+            return { ids: ids };
+          });
+        }).catch(function (e) {
+          var undo = Promise.resolve();
+          ids.forEach(function (id) { undo = undo.then(function () { return idbDel('files', id); }); });
+          return undo.then(function () { throw e; });
+        });
+      })
+      .then(function (res) {
+        cache.meta = cache.meta || {};
+        cache.meta.schemaVersion = SCHEMA;
+        cache.meta.migratedFrom = from;
+        cache.meta.migratedAt = nowISO();
+        legacyOk = true; migratedNow = true;
+        return flush().then(function () {
+          return idbPut('audit', { id: 'AUD_MIG_' + ts, at: nowISO(), kind: 'migrate', from: from, to: SCHEMA, tab: TAB_ID, files: (res.ids || []).length });
+        }).then(function () { return { ok: true, count: (res.ids || []).length }; });
+      })
+      .catch(function (e) {
+        legacyOk = true; /* 迁移失败：业务数据未动，附件仍可从旧库只读读取 */
+        return { ok: false, error: (e && e.message) || String(e) };
+      });
+  }
+
   function notifyQuota() {
     var t = Date.now();
     if (t - lastQuotaWarn < 20000) return;
@@ -125,7 +386,7 @@
     'wb/v22-eng.js', 'wb/v22-polish.js', 'wb/v22-palette.js',
     'v24-nav.js', 'v24-home.js', 'wb/v22-core.js', 'wb/v22-merge.js', 'wb/v22-quickentry.js', 'v24-composer.js', 'v24-vision.js', 'v24-fx.js'
   ];
-  var ASSET_VER = '?v=20261217b'; /* 版本串：发布后强制刷新模块脚本，避免旧缓存导致新旧代码混跑 */
+  var ASSET_VER = '?v=20261217d'; /* 版本串：发布后强制刷新模块脚本，避免旧缓存导致新旧代码混跑 */
   function loadScript(src) {
     return new Promise(function (res, rej) {
       var s = document.createElement('script');
@@ -143,33 +404,49 @@
 
   function boot() {
     meta = loadMeta();
+    bcInit();
+    /* 先抢写锁；抢不到就只读（仍可正常查看），抢锁设施异常则降级放行 */
+    var lockStep = lockCAS(false).then(function (got) {
+      HAS_LOCK = got; return got;
+    }).catch(function (e) {
+      LOCK_DEGRADED = true; return false;
+    });
     // 先尝试 IndexedDB；失败时退回 localStorage，保证能用
-    idbGet('ws', WS_ID).then(function (rec) {
+    lockStep.then(function () { return idbGet('ws', WS_ID); }).then(function (rec) {
+      var fromMirror = false;
       if (rec && rec.data) {
         cache = rec.data;
         if (rec.meta && rec.meta.created_at) meta.created_at = rec.meta.created_at;
-        lsSet(LS_KEY, JSON.stringify(cache)); // 兜底镜像
       } else {
         var raw = lsGet(LS_KEY);
         if (raw) {
           try { cache = JSON.parse(raw); } catch (e) { cache = null; }
           if (cache) {
+            fromMirror = true;
             cache.meta = cache.meta || {};
             cache.meta.workspace_id = meta.workspace_id;
-            cache.meta.schema = SCHEMA;
             cache.meta.created_at = cache.meta.created_at || meta.created_at;
-            flush();
           }
         }
       }
       if (!cache) cache = {};
+      return migrateIfNeeded().then(function (m) {
+        if (fromMirror && m && m.ok) { cache.meta.schemaVersion = SCHEMA; flush(); }
+        if (m && !m.ok) { try { console.warn('[PMC] 迁移未完成：', m.error); } catch (e) {} }
+        startHeartbeat();
+        if (!HAS_LOCK && !LOCK_DEGRADED) setReadonly(true);
+        else if (LOCK_DEGRADED) { try { console.warn('[PMC] 写锁不可用，已降级为单写者模式'); } catch (e) {} }
+      });
     }).catch(function () {
       var raw = lsGet(LS_KEY);
       try { cache = raw ? JSON.parse(raw) : {}; } catch (e) { cache = {}; }
       notifyQuota();
+      legacyOk = true;
+      startHeartbeat();
     }).then(function () {
       window.PMC_V22_ACTIVE = true; window.PMC_V23_ACTIVE = true; window.PMC_V24_ACTIVE = true;
       window.PMC_SHARE_ACTIVE = true; window.PMCCLOUD = null;
+      window.PMC_READONLY = IS_READONLY;
       var chain = Promise.resolve();
       SCRIPTS.forEach(function (s) { chain = chain.then(function () { return loadScript(s); }); });
       return chain;
@@ -185,6 +462,8 @@
       injectLocalGenButtons();
       aiNotice();
       registerSW();
+      /* 业务层首屏渲染会重写 body，渲染完再补一次只读横幅 */
+      if (IS_READONLY) { lockBarEl = null; showLockBar(); }
       // 业务层会整体重写 body.innerHTML，重写后把本地数据入口补回来
       try {
         new MutationObserver(function () {
@@ -192,6 +471,7 @@
           guardTimer = setTimeout(function () {
             guardTimer = null;
             if (!document.getElementById('v25Fab')) injectUI();
+            if (IS_READONLY && !document.getElementById('v25LockBar')) { lockBarEl = null; showLockBar(); }
             if (!document.getElementById('v25AiBar') && !document.getElementById('v25AiPill')) { barClosed = false; aiNotice(); }
           }, 120);
         }).observe(document.body, { childList: true });
@@ -447,6 +727,7 @@
     var a = prompt('这会删除本浏览器里的全部工作台数据（记录、项目、简历、附件、英语、备份标记），且无法撤销。\n\n请输入「清空」两个字确认：');
     if (a !== '清空') return alert('已取消，数据未改动。');
     if (!confirm('最后确认一次：真的清空？建议先点「立即备份」。')) return;
+    try { HAS_LOCK = false; } catch (e) {}
     try { indexedDB.deleteDatabase(IDB_NAME); } catch (e) {}
     try { indexedDB.deleteDatabase(VAULT); } catch (e) {}
     try {
@@ -468,7 +749,19 @@
     boot: boot, loadSync: function () { return cache || {}; }, saveSync: saveSync,
     meta: function () { return meta; }, flush: flush, exportBackup: exportBackup,
     importBackup: importBackup, exportCsv: exportCsv, wipeAll: wipeAll, loadDemo: loadDemo,
-    localDraft: localDraft, idbGet: idbGet, idbPut: idbPut, openIDB: openIDB,
+    localDraft: localDraft, idbGet: idbGet, idbPut: idbPut, idbAll: idbAll, openIDB: openIDB,
+    files: function () { return PMCFS; },
+    lock: {
+      has: function () { return HAS_LOCK; }, readonly: function () { return IS_READONLY; },
+      release: releaseLock, take: lockForce, refresh: lockRefresh, tabId: function () { return TAB_ID; }
+    },
+    status: function () {
+      return {
+        tab: TAB_ID, hasLock: HAS_LOCK, readonly: IS_READONLY, degraded: LOCK_DEGRADED,
+        schema: (cache && cache.meta && cache.meta.schemaVersion) || null, migratedNow: migratedNow,
+        legacyOk: legacyOk, rev: (cache && cache.meta && cache.meta.rev) || 0
+      };
+    },
     SCHEMA: SCHEMA, IDB_NAME: IDB_NAME
   };
 
@@ -478,7 +771,12 @@
     if (b) localDraft(b.dataset.v25local);
   });
 
-  window.addEventListener('pagehide', function () { try { flush(); } catch (e) {} });
+  window.addEventListener('pagehide', function () { try { flush(); } catch (e) {} releaseLock(); });
+  window.addEventListener('pageshow', function (ev) {
+    if (!ev.persisted) return;
+    if (HAS_LOCK || IS_READONLY) return;
+    lockCAS(false).then(function (got) { if (got) { HAS_LOCK = true; setReadonly(false); } }).catch(function () {});
+  });
   boot();
 })();
 

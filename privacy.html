@@ -39,8 +39,8 @@ th{color:var(--muted);font-weight:600;font-size:13px}
 <h2>1. 数据存在哪里</h2>
 <table>
 <tr><th>内容</th><th>存储位置</th><th>说明</th></tr>
-<tr><td>工作记录、项目、里程碑、成果卡、简历、英语词汇、日报周报等结构化数据</td><td>浏览器 IndexedDB（库名 <code>PMC_SHARE</code>）</td><td>主存储。另有一份很小的 JSON 镜像写在 localStorage（<code>pmc_erp_v1</code>）作为兜底，浏览器空间不足时以 IndexedDB 为准。</td></tr>
-<tr><td>附件、图片等文件本体</td><td>浏览器 IndexedDB（库名 <code>PMC_ERP_V2_Vault</code>）</td><td>只存在本机，不会上传到任何图床或云盘。</td></tr>
+<tr><td>工作记录、项目、里程碑、成果卡、简历、英语词汇、日报周报等结构化数据</td><td>浏览器 IndexedDB（库名 <code>PMC_SHARE</code>）</td><td>主存储。localStorage 只保留一份很小的摘要（<code>pmc_erp_v1_sum</code>，条数与时间），不再写全量副本；旧版本留下的全量镜像 <code>pmc_erp_v1</code> 已冻结，仅作回退用。</td></tr>
+<tr><td>附件、图片等文件本体</td><td>浏览器 IndexedDB（库名 <code>PMC_SHARE（store: files）</code>）</td><td>只存在本机，不会上传到任何图床或云盘。</td></tr>
 <tr><td>主题、界面偏好</td><td>浏览器 localStorage</td><td>例如深色/浅色、侧边栏开关。</td></tr>
 <tr><td>AI 配置（可选，默认没有）</td><td>浏览器 localStorage <code>pmc_v22_backend</code></td><td>只有你主动启用 AI 时才存在：服务地址、模型名、你自己的 API Key 或网关密码。不启用则没有这条记录，点「删除 Key」会一并清除。</td></tr>
 </table>

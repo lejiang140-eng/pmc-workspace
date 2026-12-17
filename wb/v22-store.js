@@ -173,26 +173,25 @@
     const d=ensure();d.recycleBin=d.recycleBin.filter(x=>x.id!==binId);save();return {ok:true,msg:'已永久删除'};
   }
 
-  /* ---------- 附件库（IndexedDB，与 core 层同库同表） ---------- */
-  const openIDB=()=>new Promise((res,rej)=>{const r=indexedDB.open('PMC_ERP_V2_Vault',1);
-    r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('files'))r.result.createObjectStore('files',{keyPath:'id'})};
-    r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+  /* ---------- 附件库（P4.6-A：统一走 PMCFS，已并入 PMC_SHARE/files 主库） ---------- */
+  const FS=()=>window.PMCFS;
   const blob64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(blob)});
   async function uploadFiles(fileList,meta={}){
-    const out=[],vault=await openIDB();
+    const out=[];
     for(const f of fileList){
-      const id=uid('AT'),b64=await blob64(f);
-      await new Promise((res,rej)=>{const tx=vault.transaction('files','readwrite');tx.objectStore('files').put({id,name:f.name,type:f.type,size:f.size,blob:f});tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});
+      const id=uid('AT');
+      /* 先落本体，成功后才写元数据：保证「有元数据必有本体」 */
+      await FS().put({id,name:f.name,type:f.type,size:f.size,blob:f});
       const rec={id,name:f.name,type:f.type||f.name.split('.').pop(),size:f.size,project:meta.project||'',date:meta.date||TODAY(),public:false,createdAt:new Date().toISOString(),dataUrl:''};
       out.push(rec);ensure().attachments.unshift(rec);
     }
     save();return out;
   }
   async function getFile(id){
-    try{const v=await openIDB();return await new Promise(res=>{const r=v.transaction('files','readonly').objectStore('files').get(id);r.onsuccess=()=>res(r.result||null);r.onerror=()=>res(null)})}catch{return null}
+    try{return await FS().get(id)}catch{return null}
   }
   async function attachMetaCount(){
-    try{const v=await openIDB();return await new Promise(res=>{const r=v.transaction('files','readonly').objectStore('files').getAll();r.onsuccess=()=>res(r.result.length);r.onerror=()=>res(-1)})}catch{return -1}
+    try{return await FS().count()}catch{return -1}
   }
 
   /* ============================================================
@@ -277,7 +276,7 @@
 
   window.PMCSTORE={ensure,uid,clone,db,save,persist,renderApp,renderMain,toast,esc,
     ymd,parseYmd,addDays,TODAY,weekStart,weekEnd,monthStart,cnDate,weekLabel,dow,
-    logOp,undoById,undoLast,arrOf,softDelete,restoreBin,purgeBin,openIDB,uploadFiles,getFile,attachMetaCount,storageStats,trimOps,
+    logOp,undoById,undoLast,arrOf,softDelete,restoreBin,purgeBin,files:()=>FS(),uploadFiles,getFile,attachMetaCount,storageStats,trimOps,
     migrateMaterialsToRecords,
     dl,downloadBlob,wordDoc,printPDF,exportPPTX,exportCSV,zipStore,escHtml,on,ARRAY_OF};
   ensure();migrateMaterialsToRecords();
