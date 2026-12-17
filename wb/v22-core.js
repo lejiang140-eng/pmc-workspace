@@ -216,8 +216,9 @@
 
     <div class="card"><h3 class="sectiontitle">${I.upload||''} 导入（分类恢复 + 原子保护）</h3>
     <p class="muted">导入前展示文件内类别与条数；v3 备份按勾选类别恢复，未勾选类别逐集合保持原值；v2.2 旧备份兼容读取但不再无提示全量覆盖。</p>
-    <div class="toolbar"><button class="primary" data-action="v21-full-restore">导入完整/业务/AI 资产备份</button></div>
-    <div class="notice warn">恢复前自动生成「导入前快照」：完整暂存现有附件本体（不是摘要），可一键完整回退；空间不足或校验失败会直接取消导入，不做破坏性写入。</div></div>
+    <div class="toolbar"><button class="primary" data-action="v21-full-restore">导入完整/业务/AI 资产备份</button><button data-action="v22-merge-import">合并导入（只追加）</button></div>
+    <div class="notice warn">恢复前自动生成「导入前快照」：完整暂存现有附件本体（不是摘要），可一键完整回退；空间不足或校验失败会直接取消导入，不做破坏性写入。</div>
+    <p class="muted">「合并导入」用于把外部表格拆出来的数据补进现有台账：先预览新增与跳过，确认后只追加，不覆盖已有条目。</p></div>
 
     <div class="card"><h3 class="sectiontitle">${I.search||''} 一致性检查</h3>
     <p class="muted">检查数组完整性、重复ID、关联孤儿与附件本体缺失；只报告，不自动修改。</p>

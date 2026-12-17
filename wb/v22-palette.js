@@ -139,6 +139,7 @@ window.PMCP=(()=>{
     {t:'切换深浅主题',sub:'外观与主题面板',kind:'快捷操作',run:()=>document.getElementById('v22ThemeBtn')?.click(),p:6},
     {t:'切换导航密度（舒适/紧凑）',sub:'信息密度',kind:'快捷操作',run:()=>window.PMCPOLISH&&PMCPOLISH.toggleDensity(),p:5},
     {t:'导出数据备份',sub:'本地 JSON 下载',kind:'快捷操作',run:()=>window.V22ACTION&&V22ACTION('export'),p:6},
+    {t:'合并导入（只追加）',sub:'预览新增/跳过后追加，不覆盖已有',kind:'快捷操作',run:()=>window.V22ACTION&&V22ACTION('v22-merge-import'),p:6},
   ];
 
   /* ---------- 打开 / 关闭 ---------- */
