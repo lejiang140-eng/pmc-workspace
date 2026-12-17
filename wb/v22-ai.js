@@ -18,7 +18,7 @@
   const uid=p=>S().uid(p),T=()=>S().TODAY();
   const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
   const head=(t,s)=>C().head(t,s);
-  const empty=t=>`<div class="empty">${esc(t)}</div>`;
+  const empty=(t,sub)=>`<div class="empty"><b>${esc(t)}</b>${sub?`<span>${esc(sub)}</span>`:''}</div>`;
   const badge=(t,c='')=>`<span class="badge ${c}">${esc(t)}</span>`;
   const R=(id,g,t,fn)=>N().registerPage(id,{group:g,title:t,render:fn});
   const val=(id,d='')=>{const e=$(id);return e?e.value:d};
@@ -390,7 +390,7 @@
     <div class="card"><h3 class="sectiontitle">${I.history||''} 调用历史与错误记录</h3>
       <p class="muted">仅记录时间、耗时、字符数与错误信息，不保存对话正文。</p>
       <div class="tablewrap keep"><table><thead><tr><th>时间</th><th>结果</th><th>耗时</th><th>请求字符</th><th>错误</th></tr></thead><tbody>
-      ${logs.slice(0,30).map(l=>`<tr><td>${esc((l.at||'').slice(5,16).replace('T',' '))}</td><td>${l.ok?badge('成功','ok'):badge('失败','bad')}</td><td>${l.latency}ms</td><td>${l.promptChars}</td><td class="clip">${esc(l.error||'')}</td></tr>`).join('')||`<tr><td colspan="5">${empty('暂无调用记录')}</td></tr>`}
+      ${logs.slice(0,30).map(l=>`<tr><td>${esc((l.at||'').slice(5,16).replace('T',' '))}</td><td>${l.ok?badge('成功','ok'):badge('失败','bad')}</td><td>${l.latency}ms</td><td>${l.promptChars}</td><td class="clip">${esc(l.error||'')}</td></tr>`).join('')||`<tr><td colspan="5">${empty('暂无调用记录','每次生成预览或正式输出都会在这里留一条。')}</td></tr>`}
       </tbody></table></div>
       <div class="toolbar"><button data-action="v22-be-clearlogs">清空调用记录</button></div></div>`;
   });
@@ -514,7 +514,7 @@
       <span class="nowrap"><button class="small" data-action="v22-std-edit" data-id="${esc(s.id)}">编辑</button>
       <button class="small" data-action="v22-std-toggle" data-id="${esc(s.id)}">${s.on===false?'启用':'停用'}</button>
       <button class="small danger" data-action="v22-std-del" data-id="${esc(s.id)}">删除</button></span></div>
-      <pre class="promptpre">${esc(s.content||'')}</pre></div>`).join('')||empty('暂无标准，点击「新增标准」或「恢复内置标准」')}`;
+      <pre class="promptpre">${esc(s.content||'')}</pre></div>`).join('')||empty('暂无标准','点「新增标准」，或「恢复内置标准」把默认清单装回来。')}`;
   });
   function stdForm(s){
     const m=C().modal({title:s?'编辑标准':'新增标准',html:`<form id="stdform">
@@ -612,7 +612,7 @@
       <div class="toolbar"><button class="small" data-action="v22-ai-ctxall" data-id="${key}">全选</button><button class="small" data-action="v22-ai-ctxnone" data-id="${key}">清空</button>
       <span class="badge info">隐私：默认不发送未勾选数据</span><span class="badge">单条上限 200 字 / 总量 6000 字</span></div>
       <div class="notice" id="hardexcl-${key}">${hardExcludeNotice()}</div>
-      <div class="ctxwrap" id="ctx-${key}">${items.map((x,i)=>`<label class="ctxitem"><input type="checkbox" class="ctxchk" data-text="${esc(x.text)}" data-grp="${esc(x.t)}"><span><em>${esc(x.t)}</em>${esc(x.label)}</span></label>`).join('')||empty('暂无可用上下文，请先录入记录')}</div>
+      <div class="ctxwrap" id="ctx-${key}">${items.map((x,i)=>`<label class="ctxitem"><input type="checkbox" class="ctxchk" data-text="${esc(x.text)}" data-grp="${esc(x.t)}"><span><em>${esc(x.t)}</em>${esc(x.label)}</span></label>`).join('')||empty('暂无可用上下文','先到「工作记录」录入内容，再回来勾选。')}</div>
     </div>
     <div class="card"><h3 class="sectiontitle">${b.raw?'③':'②'} 任务要求（可修改）</h3>
       <textarea id="task-${key}" rows="3">${esc(BENCH_TASK[key]||'')}</textarea>
@@ -988,7 +988,7 @@
         <div class="chatlog" id="chatlog">${msgs.length?msgs.map(m=>chatBubble(m)).join(''):`<div class="nl-welcome"><div class="nl-wicon">${I.robot||''}</div><b>AI助手</b><p>选择下方上下文后提问，或直接输入。它会基于你的真实数据做加工（归纳、算比例、排优先级、按标准重写），而不是复读素材。</p><p class="muted">当前引用标准：${stds.map(s=>esc(s.name)).join('、')||'（无）'}</p></div>`}</div>
         <div class="chatctxbar"><details><summary>${I.attach||''} 上下文选择（${chatCtx.length} 条已选，只发送勾选内容）</summary>
           <div class="toolbar"><button class="small" data-action="v22-ai-chat-ctxall">全选</button><button class="small" data-action="v22-ai-chat-ctxnone">清空</button></div>
-          <div class="ctxwrap small">${items.map((x,i)=>`<label class="ctxitem"><input type="checkbox" class="chatctx" data-idx="${i}" data-text="${esc(x.text)}" ${chatCtx.includes(x.text)?'checked':''}><span><em>${esc(x.t)}</em>${esc(x.label)}</span></label>`).join('')||empty('暂无上下文')}</div>
+          <div class="ctxwrap small">${items.map((x,i)=>`<label class="ctxitem"><input type="checkbox" class="chatctx" data-idx="${i}" data-text="${esc(x.text)}" ${chatCtx.includes(x.text)?'checked':''}><span><em>${esc(x.t)}</em>${esc(x.label)}</span></label>`).join('')||empty('暂无上下文','上下文可用时来源于当前页面的项目、记录与成果。')}</div>
         </details></div>
         <div class="chatinput"><textarea id="chatInput" rows="2" placeholder="问点什么，例如：把这周的记录总结成三点，按周报标准写…"></textarea>
           <div class="toolbar"><button class="primary" data-action="v22-ai-chat-send">发送 ↵</button><button data-action="v22-ai-chat-stop">${I.stop||''} 停止</button><button data-action="v22-ai-chat-new">＋ 新对话</button><button data-action="v22-ai-chat-clear">清空当前</button></div></div>
@@ -1015,7 +1015,7 @@
         <div class="muted">${stds.slice(0,6).map(s=>esc(s.name)).join('、')||'暂无'}</div>
         <div class="toolbar"><button class="small" data-nav="v22-standards">去维护标准</button><button class="small" data-nav="v22-ai-promptgen">生成提示词</button></div>
         <h3 class="sectiontitle">${I.clock||''} 最近对话</h3>
-        ${recentSessions().map(s=>`<div class="rowitem"><span class="muted">${esc((s.at||'').slice(5,16).replace('T',' '))}</span><span>${s.n} 条</span><button class="small" data-action="v22-ai-chat-open" data-id="${esc(s.id)}">打开</button></div>`).join('')||empty('暂无历史对话')}
+        ${recentSessions().map(s=>`<div class="rowitem"><span class="muted">${esc((s.at||'').slice(5,16).replace('T',' '))}</span><span>${s.n} 条</span><button class="small" data-action="v22-ai-chat-open" data-id="${esc(s.id)}">打开</button></div>`).join('')||empty('暂无历史对话','问过一次 AI 后，这里会按时间留下会话。')}
       </div>
     </div>`;
   });
@@ -1091,7 +1091,7 @@
       return `<div class="sessbox"><div class="rowitem"><b>${esc((ms.find(m=>m.role==='user')||{}).content||'（空对话）').slice(0,50)}</b>
         <span><span class="muted">${esc((s.at||'').slice(0,16).replace('T',' '))} · ${ms.length} 条</span>
         <button class="small" data-action="v22-ai-chat-open" data-id="${esc(s.id)}">打开</button></span></div>
-        <div class="muted">${ms.slice(-2).map(m=>esc((m.role==='user'?'我：':'AI：')+m.content.slice(0,80))).join(' / ')}</div></div>`}).join('')||empty('暂无对话历史')}</div>`;
+        <div class="muted">${ms.slice(-2).map(m=>esc((m.role==='user'?'我：':'AI：')+m.content.slice(0,80))).join(' / ')}</div></div>`}).join('')||empty('暂无对话历史','在左侧问题框里问一句，这里会留下历史。')}</div>`;
   });
   on('v22-ai-chat-clearall',()=>{if(!confirm('清空全部 AI 对话历史？此操作不可撤销。'))return;S().ensure().aiHistory=[];save();toast('已清空全部对话历史');N().renderApp()});
 

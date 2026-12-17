@@ -212,7 +212,7 @@
         ${msgRows||'<div class="muted">无消息</div>'}
         ${(b.unresolved||[]).length?`<div class="muted" style="margin:6px 0">未解析行：${esc(b.unresolved.slice(0,5).join(' / '))}${b.unresolved.length>5?' …':''}</div>`:''}
         <div class="muted" style="margin:10px 0 4px">研判候选（对照原文复核；确认后下一阶段转正式记录）</div>
-        ${candRows||'<div class="empty">本批次无待办/风险候选</div>'}
+        ${candRows||'<div class="empty"><b>本批次无待办与风险候选</b><span>这批消息里没有需要转成待办或风险的句子。</span></div>'}
         ${pendingJs.length?`<div class="toolbar" style="margin-top:10px">
           <button class="primary small" data-action="v22-chat-judge-bulk" data-id="accepted">采纳所选</button>
           <button class="small danger" data-action="v22-chat-judge-bulk" data-id="ignored">忽略所选</button>
@@ -249,7 +249,7 @@
       <div class="kpi c-green"><div class="label">待办候选</div><div class="num">${todoN}</div></div>
       <div class="kpi c-red"><div class="label">风险候选</div><div class="num">${riskN}</div></div>
     </div>
-    ${batches.map(batchCard).join('')||'<div class="empty">暂无群消息批次。上传微信导出的 txt 或进度表截图开始第一批研判。</div>'}`;
+    ${batches.map(batchCard).join('')||'<div class="empty"><b>暂无群消息批次</b><span>上传微信导出的 txt 或进度表截图，开始第一批研判。</span></div>'}`;
   }
 
   /* ---------- 图片存档与视觉识别 ---------- */

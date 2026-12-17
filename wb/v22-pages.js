@@ -22,7 +22,7 @@
   const ROADMAP=(phase,features)=>`<div class="card roadmap"><div class="rm-head"><span class="rm-tag">第 ${phase} 阶段实现</span><span class="muted">本页当前为规划占位，不含模拟数据</span></div>
     <ul class="rm-list">${features.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>
     <p class="muted">开发计划按阶段推进，完成后本页将接入真实数据与操作。</p></div>`;
-  const empty=t=>`<div class="empty">${t}</div>`;
+  const empty=(t,sub)=>`<div class="empty"><b>${t}</b>${sub?`<span>${sub}</span>`:''}</div>`;
   const T=(head,rows)=>`<div class="card"><div class="tablewrap keep"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
   const settings=(key,def)=>{try{const v=JSON.parse(localStorage.getItem(key)||'null');return v??def}catch{return def}};
   const setSettings=(key,v)=>{try{localStorage.setItem(key,JSON.stringify(v))}catch{}};
@@ -56,23 +56,23 @@
     const vw=d.vocab.filter(x=>x.next&&x.next<=t).slice(0,20).map(x=>`<div class="rowitem"><b>${esc(x.word)}</b><span><button class="small" data-action="word-review" data-id="${x.id}">复习</button></span></div>`).join('');
     return `${C().head('今日待办','到期与逾期的节点、学习计划、词汇复习')}
     ${(window.PMC_P3&&PMC_P3.panel)?PMC_P3.panel():''}
-    <div class="card"><h3 class="sectiontitle">${I.folder||''} 节点待办</h3>${ms||empty('暂无到期节点')}</div>
-    <div class="card"><h3 class="sectiontitle">${I.books||''} 学习计划</h3>${pl||empty('暂无到期计划')}</div>
-    <div class="card"><h3 class="sectiontitle">${I.globe||''} 词汇复习</h3>${vw||empty('暂无到期词汇')}<div class="toolbar"><button data-nav="v22-flash">进入闪卡</button></div></div>`;
+    <div class="card"><h3 class="sectiontitle">${I.folder||''} 节点待办</h3>${ms||empty('暂无到期节点','节点到期或新建后会自动排到这里。')}</div>
+    <div class="card"><h3 class="sectiontitle">${I.books||''} 学习计划</h3>${pl||empty('暂无到期计划','在「能力档案 · 学习计划」新建一条并设截止日。')}</div>
+    <div class="card"><h3 class="sectiontitle">${I.globe||''} 词汇复习</h3>${vw||empty('暂无到期词汇','到「英语中心 · 词库」导入 CSV，或先手动加几个词。')}<div class="toolbar"><button data-nav="v22-flash">进入闪卡</button></div></div>`;
   });
 
   R('v22-today','工作台','今日工作概览',()=>{
     const t=today(),rs=db().records.filter(x=>x.date===t);
     return `${C().head('今日工作概览','今天录入的记录与素材覆盖情况')}
     <div class="cards">${KPI('记录数',rs.length,'c-blue',I.note||'')+KPI('含工作素材',rs.filter(x=>x.done).length,'c-teal',I.inbox||'')+KPI('含学习素材',rs.filter(x=>x.learn).length,'c-purple',I.books||'')+KPI('含问题记录',rs.filter(x=>x.issue).length,'c-orange','⚠️')}</div>
-    <div class="card"><h3 class="sectiontitle">今日记录</h3>${rs.map(x=>`<div class="rowitem"><b>${esc(x.title)}</b><span class="muted">${esc(x.project||'')}</span></div>`).join('')||empty('今天还没有记录')}<div class="toolbar"><button class="primary" data-action="new-record">＋ 补录今日记录</button></div></div>`;
+    <div class="card"><h3 class="sectiontitle">今日记录</h3>${rs.map(x=>`<div class="rowitem"><b>${esc(x.title)}</b><span class="muted">${esc(x.project||'')}</span></div>`).join('')||empty('今天还没有记录','点下方「＋ 补录今日记录」写入第一条。')}<div class="toolbar"><button class="primary" data-action="new-record">＋ 补录今日记录</button></div></div>`;
   });
 
   R('v22-week','工作台','本周工作概览',()=>{
     const ws=weekStart(),we=weekEnd(),rs=db().records.filter(x=>inRange(x.date,ws,we));
     const g=rs.reduce((m,x)=>{const k=x.project||'未关联项目';(m[k]=m[k]||[]).push(x);return m},{});
     return `${C().head('本周工作概览',fmt(ws)+' ~ '+fmt(we)+' · '+rs.length+' 条记录')}
-    <div class="card"><h3 class="sectiontitle">按项目分组</h3>${Object.entries(g).map(([k,v])=>`<div class="rowitem"><b>${esc(k)}</b><span class="muted">${v.length} 条 · ${v.filter(x=>x.done).length} 含完成情况</span></div>`).join('')||empty('本周暂无记录')}</div>
+    <div class="card"><h3 class="sectiontitle">按项目分组</h3>${Object.entries(g).map(([k,v])=>`<div class="rowitem"><b>${esc(k)}</b><span class="muted">${v.length} 条 · ${v.filter(x=>x.done).length} 含完成情况</span></div>`).join('')||empty('本周暂无记录','本周记上两条后，这里会按项目分组统计。')}</div>
     <div class="card"><h3 class="sectiontitle">明细</h3>${rs.map(x=>`<div class="rowitem"><b>${fmt(x.date)} ${esc(x.title)}</b><span class="muted">${esc(x.project||'')}</span></div>`).join('')}</div>
     <div class="toolbar"><button class="primary" data-action="v22-week-draft">导出周报草稿(MD)</button><button data-nav="v22-weekly">正式周报</button></div>`;
   });
@@ -81,9 +81,9 @@
     const t=today(),ms=db().milestones.filter(x=>x.status!=='已闭环').sort((a,b)=>String(a.due||'~').localeCompare(String(b.due||'~')));
     const row=x=>`<div class="rowitem"><b>${esc(x.title||x.model)}</b><span>${esc(x.projectName||'')} ${x.due?(x.due<t?badge('逾期 '+fmt(x.due),'bad'):x.due<=new Date(Date.now()+7*864e5).toISOString().slice(0,10)?badge(fmt(x.due),'warn'):badge(fmt(x.due))):badge('未设日期')} ${(window.PMC_P4?PMC_P4.nodeBadge(x):'')} <button class="small" data-action="close-milestone" data-id="${x.id}">闭环</button></span>${(window.PMC_P4&&PMC_P4.reasonOf(x))?`<div class="muted" style="font-size:12px">${PMC_P4.reasonOf(x)}</div>`:''}</div>`;
     return `${C().head('项目进度提醒','未闭环节点按到期日排序，逾期优先处理')}
-    <div class="card"><h3 class="sectiontitle">🔴 已逾期</h3>${ms.filter(x=>x.due&&x.due<t).map(row).join('')||empty('无逾期节点')}</div>
-    <div class="card"><h3 class="sectiontitle">🟠 7 天内到期</h3>${ms.filter(x=>x.due&&x.due>=t&&x.due<=new Date(Date.now()+7*864e5).toISOString().slice(0,10)).map(row).join('')||empty('近期无到期')}</div>
-    <div class="card"><h3 class="sectiontitle">${I.clipboard||''} 其余未闭环</h3>${ms.filter(x=>!x.due||x.due>new Date(Date.now()+7*864e5).toISOString().slice(0,10)).map(row).join('')||empty('全部闭环 🎉')}</div>`;
+    <div class="card"><h3 class="sectiontitle">🔴 已逾期</h3>${ms.filter(x=>x.due&&x.due<t).map(row).join('')||empty('无逾期节点','新建节点时填截止日，逾期会自动落到这一栏。')}</div>
+    <div class="card"><h3 class="sectiontitle">🟠 7 天内到期</h3>${ms.filter(x=>x.due&&x.due>=t&&x.due<=new Date(Date.now()+7*864e5).toISOString().slice(0,10)).map(row).join('')||empty('近期无到期','未来 7 天没有截止节点；到期前后会在这里提示。')}</div>
+    <div class="card"><h3 class="sectiontitle">${I.clipboard||''} 其余未闭环</h3>${ms.filter(x=>!x.due||x.due>new Date(Date.now()+7*864e5).toISOString().slice(0,10)).map(row).join('')||empty('全部闭环 🎉','当前所有节点都已闭环，没有挂起项。')}</div>`;
   });
 
   R('v22-quick','工作台','快捷操作',()=>{const ds=db();
@@ -112,7 +112,7 @@
       ${['records','projects','v22-daily','v22-weekly','v21backup','v22-theme','v22-navsettings','v22-sysinfo'].map(id=>`<button data-nav="${id}">${esc(N().labelOf(id))}</button>`).join('')}</div></div>`});
 
   /* ==================== 02 工作素材管理 ==================== */
-const recList=(title,list,field)=>`<div class="card"><h3 class="sectiontitle">${title}</h3>${list.map(x=>`<div class="rowitem"><b>${fmt(x.date)} ${esc(x.title)}</b><span class="muted">${esc(x.project||'')}</span></div>${x[field]?`<p class="snippet">${esc(x[field])}</p>`:''}`).join('')||empty('暂无内容')}</div>`;
+const recList=(title,list,field)=>`<div class="card"><h3 class="sectiontitle">${title}</h3>${list.map(x=>`<div class="rowitem"><b>${fmt(x.date)} ${esc(x.title)}</b><span class="muted">${esc(x.project||'')}</span></div>${x[field]?`<p class="snippet">${esc(x[field])}</p>`:''}`).join('')||empty('暂无内容','先在对应页面记一条，这里会自动汇总。')}</div>`;
 
   /* ==================== 03 项目管理 ==================== */
   R('v22-exception','项目管理','项目异常管理',()=>{
@@ -125,18 +125,18 @@ const recList=(title,list,field)=>`<div class="card"><h3 class="sectiontitle">${
   R('v22-companies','求职与面试管理','企业信息',()=>{
     const g=db().applications.reduce((m,x)=>{const k=x.company||'未知企业';(m[k]=m[k]||[]).push(x);return m},{});
     return `${C().head('企业信息','按投递记录聚合的企业视图')}
-    <div class="grid2">${Object.entries(g).map(([k,v])=>`<div class="card"><h3>${esc(k)}</h3><p class="muted">投递 ${v.length} 个岗位 · 最新 ${fmt(v[0].date||'')}</p>${v.map(x=>`<div class="rowitem"><b>${esc(x.role||'')}</b><span>${badge(x.status||'')}</span></div>`).join('')}</div>`).join('')||empty('暂无投递记录')}</div>`;
+    <div class="grid2">${Object.entries(g).map(([k,v])=>`<div class="card"><h3>${esc(k)}</h3><p class="muted">投递 ${v.length} 个岗位 · 最新 ${fmt(v[0].date||'')}</p>${v.map(x=>`<div class="rowitem"><b>${esc(x.role||'')}</b><span>${badge(x.status||'')}</span></div>`).join('')}</div>`).join('')||empty('暂无投递记录','在「求职管理」新建一条投递，写清岗位、渠道与状态。')}</div>`;
   });
   R('v22-positions','求职与面试管理','岗位信息',()=>{
     const g=db().applications.reduce((m,x)=>{const k=x.role||'未记录岗位';(m[k]=m[k]||[]).push(x);return m},{});
     return `${C().head('岗位信息','按岗位聚合的投递情况')}
-    <div class="grid2">${Object.entries(g).map(([k,v])=>`<div class="card"><h3>${esc(k)}</h3>${v.map(x=>`<div class="rowitem"><b>${esc(x.company||'')}</b><span>${badge(x.status||'')} ${esc(x.channel||'')}</span></div>`).join('')}</div>`).join('')||empty('暂无岗位记录')}</div>`;
+    <div class="grid2">${Object.entries(g).map(([k,v])=>`<div class="card"><h3>${esc(k)}</h3>${v.map(x=>`<div class="rowitem"><b>${esc(x.company||'')}</b><span>${badge(x.status||'')} ${esc(x.channel||'')}</span></div>`).join('')}</div>`).join('')||empty('暂无岗位记录','在「招聘台账」新建岗位，写清公司、岗位与状态。')}</div>`;
   });
   R('v22-interviewcal','求职与面试管理','面试日历',()=>{
     const t=today(),iv=db().interviews.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
     return `${C().head('面试日历','全部面试记录（默认私密）')}
     ${iv.map(x=>`<div class="card"><div class="recordtop"><h3>${fmt(x.date)} ${esc(x.company||'')} · ${esc(x.role||'')}</h3><span>${badge(x.type||'面试')}${badge(x.stage||'')}${x.date&&x.date>=t?badge('待进行','warn'):badge('已结束')}</span></div>
-    <p class="muted">结果：${esc(x.result||'未记录')}</p>${x.jd?`<p class="snippet">JD：${esc(x.jd)}</p>`:''}</div>`).join('')||empty('暂无面试记录')}
+    <p class="muted">结果：${esc(x.result||'未记录')}</p>${x.jd?`<p class="snippet">JD：${esc(x.jd)}</p>`:''}</div>`).join('')||empty('暂无面试记录','每场面试结束就补一条，写清轮次、问题与结果。')}
     <div class="toolbar"><button class="primary" data-action="new-interview">＋ 登记面试</button></div>`;
   });
 
@@ -145,21 +145,21 @@ const recList=(title,list,field)=>`<div class="card"><h3 class="sectiontitle">${
     const t=today(),due=db().vocab.filter(x=>x.next&&x.next<=t);
     return `${C().head('每日学习任务','今日到期的词汇复习任务')}
     <div class="cards">${KPI('今日到期',due.length,'c-teal',I.globe||'')+KPI('词汇总量',db().vocab.length,'c-blue',I.book||'')+KPI('短文',db().essays.length,'c-purple',I.edit||'')+KPI('口语记录',db().speaking.length,'c-orange',I.mic||'')}</div>
-    <div class="card"><h3 class="sectiontitle">今日复习清单</h3>${due.map(x=>`<div class="rowitem"><b>${esc(x.word)}</b><span class="muted">${esc((x.meaning||'').slice(0,40))}</span><button class="small" data-action="word-review" data-id="${x.id}">复习</button></div>`).join('')||empty('今日无到期词汇')}</div>
+    <div class="card"><h3 class="sectiontitle">今日复习清单</h3>${due.map(x=>`<div class="rowitem"><b>${esc(x.word)}</b><span class="muted">${esc((x.meaning||'').slice(0,40))}</span><button class="small" data-action="word-review" data-id="${x.id}">复习</button></div>`).join('')||empty('今日无到期词汇','词库里排到期的词才会出现在这张清单。')}</div>
     <div class="toolbar"><button class="primary" data-nav="v22-flash">闪卡复习</button><button data-nav="v22-essays">场景短文</button></div>`;
   });
   R('v22-wordbook','英语学习中心','我的生词本',()=>{
     const d=db(),cats=[...new Set(d.vocab.map(x=>x.category).filter(Boolean))];
     return `${C().head('我的生词本','全部词汇（含状态与下次复习日期）')}
     <div class="card"><h3 class="sectiontitle">分类：${cats.map(c=>badge(c)).join('')||'未分类'}</h3>
-    <div class="wordlist">${d.vocab.map(x=>`<div class="worditem"><b>${esc(x.word)}</b><div class="muted">${esc((x.meaning||'').slice(0,60))}</div><div>${badge(x.state||'未标记')}${x.next?badge('下次 '+fmt(x.next),'warn'):''}</div></div>`).join('')||empty('词库为空，可在词库页导入CSV')}</div></div>
+    <div class="wordlist">${d.vocab.map(x=>`<div class="worditem"><b>${esc(x.word)}</b><div class="muted">${esc((x.meaning||'').slice(0,60))}</div><div>${badge(x.state||'未标记')}${x.next?badge('下次 '+fmt(x.next),'warn'):''}</div></div>`).join('')||empty('词库还是空的','到词库页导入 CSV，或先手动加几个词。')}</div></div>
     <div class="toolbar"><button class="primary" data-action="new-word">＋ 新词</button><button data-nav="v22-vocab">词库管理</button></div>`;
   });
 R('v22-engretro','英语学习中心','口语复盘',()=>{
     const d=db();
     return `${C().head('口语复盘','口语记录与短文回顾')}
-    <div class="card"><h3 class="sectiontitle">${I.mic||''} 口语记录 (${d.speaking.length})</h3>${d.speaking.slice(0,10).map(x=>`<div class="rowitem"><b>${fmt(x.date||x.createdAt||'')}</b><span class="muted">${esc(String(x.text||x.note||'').slice(0,60))}</span></div>`).join('')||empty('暂无口语记录')}</div>
-    <div class="card"><h3 class="sectiontitle">${I.edit||''} 场景短文 (${d.essays.length})</h3>${d.essays.slice(0,5).map(x=>`<div class="rowitem"><b>${esc(x.title||'')}</b><span class="muted">${fmt(x.date||'')}</span></div>`).join('')||empty('暂无短文')}</div>
+    <div class="card"><h3 class="sectiontitle">${I.mic||''} 口语记录 (${d.speaking.length})</h3>${d.speaking.slice(0,10).map(x=>`<div class="rowitem"><b>${fmt(x.date||x.createdAt||'')}</b><span class="muted">${esc(String(x.text||x.note||'').slice(0,60))}</span></div>`).join('')||empty('暂无口语记录','点「＋ 新口语练习」录一条，按日期归档。')}</div>
+    <div class="card"><h3 class="sectiontitle">${I.edit||''} 场景短文 (${d.essays.length})</h3>${d.essays.slice(0,5).map(x=>`<div class="rowitem"><b>${esc(x.title||'')}</b><span class="muted">${fmt(x.date||'')}</span></div>`).join('')||empty('暂无短文','点「＋ 生成短文」或收藏一篇，这里会列出来。')}</div>
     <div class="toolbar"><button data-nav="v22-speaking">去录音</button><button data-nav="v22-essays">看短文</button></div>`;
   });
   R('v22-engstats','英语学习中心','学习进度统计',()=>{
@@ -167,7 +167,7 @@ R('v22-engretro','英语学习中心','口语复盘',()=>{
     const cats={};d.vocab.forEach(x=>{const k=x.category||'未分类';cats[k]=(cats[k]||0)+1});
     return `${C().head('学习进度统计','词汇/短文/口语真实计数')}
     <div class="cards">${KPI('词汇',d.vocab.length,'c-teal',I.book||'')+KPI('待复习',due.length,'c-orange',I.clock||'')+KPI('短文',d.essays.length,'c-purple',I.edit||'')+KPI('口语',d.speaking.length,'c-blue',I.mic||'')}</div>
-    <div class="card"><h3 class="sectiontitle">词库分类分布</h3>${Object.entries(cats).map(([k,v])=>`<div class="rowitem"><b>${esc(k)}</b><span>${badge(v+' 词')}</span></div>`).join('')||empty('词库为空')}</div>`;
+    <div class="card"><h3 class="sectiontitle">词库分类分布</h3>${Object.entries(cats).map(([k,v])=>`<div class="rowitem"><b>${esc(k)}</b><span>${badge(v+' 词')}</span></div>`).join('')||empty('词库为空','先导词或手动加词，这里会按分类统计。')}</div>`;
   });
 
   /* ==================== 07 简历与个人档案 ==================== */
@@ -190,11 +190,11 @@ R('v22-engretro','英语学习中心','口语复盘',()=>{
     const pub=(t,flag)=>flag?badge('公开','public'):badge('私密','private');
     return `${C().head('简历成果配置','控制哪些内容进入简历/HR视图（默认全部私密）')}
     <div class="card"><h3 class="sectiontitle">公开记录 (${d.records.filter(x=>x.public).length}/${d.records.length})</h3>
-    ${d.records.map(x=>`<div class="rowitem"><b>${esc(x.title)}</b><button class="small" data-action="toggle-public-record" data-id="${x.id}">${x.public?'设为私密':'设为公开'}</button></div>`).join('')||empty('暂无记录')}</div>
+    ${d.records.map(x=>`<div class="rowitem"><b>${esc(x.title)}</b><button class="small" data-action="toggle-public-record" data-id="${x.id}">${x.public?'设为私密':'设为公开'}</button></div>`).join('')||empty('暂无记录','在「工作记录」写一条，再回来决定公开还是私密。')}</div>
     <div class="card"><h3 class="sectiontitle">公开项目 (${d.projects.filter(x=>x.public).length}/${d.projects.length})</h3>
-    ${d.projects.map(x=>`<div class="rowitem"><b>${esc(x.name)}</b><button class="small" data-action="toggle-project" data-id="${x.id}">${x.public?'设为私密':'设为公开'}</button></div>`).join('')||empty('暂无项目')}</div>
+    ${d.projects.map(x=>`<div class="rowitem"><b>${esc(x.name)}</b><button class="small" data-action="toggle-project" data-id="${x.id}">${x.public?'设为私密':'设为公开'}</button></div>`).join('')||empty('暂无项目','在「项目总览」建档后，这里可逐个切换公开状态。')}</div>
     <div class="card"><h3 class="sectiontitle">成果卡 (${d.achievementCards.filter(x=>x.public).length}/${d.achievementCards.length})</h3>
-    ${d.achievementCards.map(x=>`<div class="rowitem"><b>${esc(x.title)}</b><button class="small" data-action="v22-toggle-achv" data-id="${x.id}">${x.public?'设为私密':'设为公开'}</button></div>`).join('')||empty('暂无成果卡')}</div>`;
+    ${d.achievementCards.map(x=>`<div class="rowitem"><b>${esc(x.title)}</b><button class="small" data-action="v22-toggle-achv" data-id="${x.id}">${x.public?'设为私密':'设为公开'}</button></div>`).join('')||empty('暂无成果卡','先在「成果卡」建一张，或从工作记录转卡。')}</div>`;
   });
   R('v22-public','简历与个人档案','公开内容管理',()=>`${C().head('公开内容管理','对外公开内容的集中检查')}
     <div class="card"><h3 class="sectiontitle">公开范围检查</h3>
@@ -224,7 +224,7 @@ AIRM('v22-ai-daily','AI日报生成',3,['基于当日真实素材生成三段式
   R('v22-stats-work','数据中心','工作数据统计',()=>{const rs=db().records;const m=byMonth(rs);const max=Math.max(...m.map(x=>x[1]),1);
     return `${C().head('工作数据统计','按月/项目/标签的真实计数')}
     <div class="cards">${KPI('记录总数',rs.length,'c-blue',I.note||'')+KPI('本月',rs.filter(x=>(x.date||'').slice(0,7)===today().slice(0,7)).length,'c-teal',I.calendar||'')+KPI('问题记录',rs.filter(x=>x.issue).length,'c-orange','⚠️')+KPI('学习收获',rs.filter(x=>x.learn).length,'c-purple',I.books||'')}</div>
-    <div class="card"><h3 class="sectiontitle">近 6 个月记录量</h3>${m.map(([k,v])=>`<div class="rowitem"><b>${k}</b><span class="barwrap">${bar(v,max)} ${badge(v+' 条')}</span></div>`).join('')||empty('暂无记录')}</div>`});
+    <div class="card"><h3 class="sectiontitle">近 6 个月记录量</h3>${m.map(([k,v])=>`<div class="rowitem"><b>${k}</b><span class="barwrap">${bar(v,max)} ${badge(v+' 条')}</span></div>`).join('')||empty('暂无记录','攒够几条记录后，这里会按月份统计。')}</div>`});
   R('v22-stats-achv','数据中心','工作成果统计',()=>{const d=db();
     return `${C().head('工作成果统计','成果卡与重点标签的真实计数')}
     <div class="cards">${KPI('成果卡',d.achievementCards.length,'c-green',I.trophy)+KPI('重点标签记录',d.records.filter(x=>(x.tags||[]).includes('简历重点成果')).length,'c-teal',I.star)+KPI('公开记录',d.records.filter(x=>x.public).length,'c-blue',I.eye)+KPI('附件',d.attachments.length,'c-purple',I.attach)}</div>`});

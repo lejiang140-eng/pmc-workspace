@@ -316,7 +316,7 @@
     }
   }
   function previewHTML(o={}){
-    const p=o.preview||snapshotPreview();if(!p)return `<div class="empty">预览已失效，请重新生成</div>`;
+    const p=o.preview||snapshotPreview();if(!p)return `<div class="empty"><b>预览已失效</b><span>重新点一次「生成预览」即可。</span></div>`;
     const src=p.sources.length?p.sources.map(s=>`<div class="v24-mini"><span class="tagx">${esc(REC_TYPES[s.type]||s.type)}</span><b>${esc((s.label||'').slice(0,26))}</b><span class="muted">${esc(s.id||'')}</span></div>`).join(''):'<div class="v24-empty">本次无来源条目</div>';
     return `<div class="notice info">以下内容只在内存中预览：不刷新不落库，点「取消」或刷新页面即丢弃。</div>
       ${p.summary?`<pre class="promptpre" style="white-space:pre-wrap">${esc(p.summary)}</pre>`:''}

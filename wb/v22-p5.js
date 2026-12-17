@@ -12,7 +12,7 @@
   const uid=p=>S().uid(p),T=()=>S().TODAY(),clone=x=>S().clone(x);
   const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
   const head=(t,s)=>C().head(t,s);
-  const empty=t=>`<div class="empty">${esc(t)}</div>`;
+  const empty=(t,sub)=>`<div class="empty"><b>${esc(t)}</b>${sub?`<span>${esc(sub)}</span>`:''}</div>`;
   const badge=(t,c='')=>`<span class="badge ${c}">${esc(t)}</span>`;
   const R=(id,g,t,fn)=>N().registerPage(id,{group:g,title:t,render:fn});
   const on=(a,fn)=>S().on(a,fn);
@@ -70,7 +70,7 @@
       <td class="nowrap"><button class="small" data-action="v22-p5-edit" data-id="${cfg.id}::${esc(r.id)}">编辑</button>
       <button class="small danger" data-action="v22-p5-del" data-id="${cfg.id}::${esc(r.id)}">删除</button>
       ${cfg.id==='retro'?`<button class="small" data-action="v22-retro-to-sop" data-id="${esc(r.id)}">沉淀 SOP</button>`:''}</td></tr>`).join('')
-      ||`<tr><td colspan="${cfg.cols.length+1}">${empty('暂无记录，点「＋ 新增」开始')}</td></tr>`}
+      ||`<tr><td colspan="${cfg.cols.length+1}">${empty('暂无记录','点「＋ 新增」开始记录第一条。')}</td></tr>`}
     </tbody></table></div>`;
   }
   function crudPage(cfg){
@@ -272,10 +272,10 @@
     return `<div class="card" style="margin-top:10px;background:#fbfdff">
       <h3 class="sectiontitle">三态分层（事实只读 / AI 表达可改 / 待确认需勾选）</h3>
       <div class="muted" style="margin:6px 0">① 事实层：来自记录原文，只读，点「回链」可跳到原记录</div>
-      <div id="star-facts">${facts||'<div class="empty">所选记录没有可引用原文</div>'}</div>
+      <div id="star-facts">${facts||'<div class="empty"><b>所选记录没有可引用原文</b><span>换一条写了完成情况或问题的记录，或先补写原文再来生成。</span></div>'}</div>
       <div class="muted" style="margin:10px 0 6px">② AI 表达层：上方 S/T/A/R 文本即此层，可自由修改</div>
       <div class="muted" style="margin:10px 0 6px">③ 待确认层：无记录依据的数字或结论，勾选后才视为事实</div>
-      <div id="star-pending">${pend||'<div class="empty">无待确认项（全部表述都能追溯到记录）</div>'}</div>
+      <div id="star-pending">${pend||'<div class="empty"><b>无待确认项</b><span>全部表述都能追溯到记录，可以直接生成。</span></div>'}</div>
     </div>`;
   }
   function starPendingState(){
@@ -388,7 +388,7 @@ ${s.records.map(r=>`· ${r.date} ${r.title}${r.project?'（'+r.project+'）':''}
       <span class="nowrap"><button class="small" data-action="v22-p5-rv-view" data-id="${esc(v.id)}">查看</button>
       <button class="small" data-action="v22-p5-rv-word" data-id="${esc(v.id)}">导出Word</button>
       <button class="small danger" data-action="v22-p5-rv-del" data-id="${esc(v.id)}">删除</button></span></div>
-      <pre class="promptpre">${esc((v.content||'').slice(0,300))}${(v.content||'').length>300?'…':''}</pre></div>`).join('')||empty('还没有简历版本，点「创建当前简历快照」')}`;
+      <pre class="promptpre">${esc((v.content||'').slice(0,300))}${(v.content||'').length>300?'…':''}</pre></div>`).join('')||empty('还没有简历版本','点「创建当前简历快照」生成第一版。')}`;
   }
   R('v22-resume-versions2','简历与个人档案','简历版本管理',resumeVersionsPage);
   on('v22-p5-rv-new',()=>{
@@ -427,15 +427,15 @@ ${s.records.map(r=>`· ${r.date} ${r.title}${r.project?'（'+r.project+'）':''}
       <div class="card"><h3 class="sectiontitle">漏斗</h3>
         ${funnel.map(([l,n])=>`<div class="fnl"><span class="fnl-l">${l}</span><div class="bar"><span style="width:${Math.round(n/maxF*100)}%"></span></div><b>${n}</b></div>`).join('')}</div>
       <div class="card"><h3 class="sectiontitle">状态分布</h3>
-        ${Object.entries(stCount).map(([k,v])=>`<div class="rowitem"><span>${statusBadge(k)}</span><b>${v}</b></div>`).join('')||empty('暂无投递记录')}</div>
+        ${Object.entries(stCount).map(([k,v])=>`<div class="rowitem"><span>${statusBadge(k)}</span><b>${v}</b></div>`).join('')||empty('暂无投递记录','在「投递记录」新建一条，这里会按状态统计。')}</div>
       <div class="card"><h3 class="sectiontitle">渠道分布</h3>
-        ${Object.entries(chCount).map(([k,v])=>`<div class="rowitem"><span>${esc(k)}</span><b>${v}</b></div>`).join('')||empty('暂无渠道数据')}</div>
+        ${Object.entries(chCount).map(([k,v])=>`<div class="rowitem"><span>${esc(k)}</span><b>${v}</b></div>`).join('')||empty('暂无渠道数据','投递时填上渠道，这里会按渠道汇总。')}</div>
       <div class="card"><h3 class="sectiontitle">近 8 周投递趋势</h3>
         <div class="weekbars">${last8.map(x=>`<div class="wb"><div class="wb-bar" style="height:${Math.round(x.n/maxW*100)}%"><b>${x.n}</b></div><span>${x.label}</span></div>`).join('')}</div></div>
     </div>
     <div class="card"><h3 class="sectiontitle">明细</h3>
       <div class="tablewrap keep"><table><thead><tr><th>日期</th><th>公司</th><th>岗位</th><th>渠道</th><th>状态</th></tr></thead><tbody>
-      ${apps.slice(0,40).map(a=>`<tr><td>${esc(a.date||'')}</td><td>${esc(a.company||'')}</td><td>${esc(a.role||'')}</td><td>${esc(a.channel||'')}</td><td>${statusBadge(a.status||'已投递')}</td></tr>`).join('')||`<tr><td colspan="5">${empty('暂无投递记录，请到「投递记录」新增')}</td></tr>`}
+      ${apps.slice(0,40).map(a=>`<tr><td>${esc(a.date||'')}</td><td>${esc(a.company||'')}</td><td>${esc(a.role||'')}</td><td>${esc(a.channel||'')}</td><td>${statusBadge(a.status||'已投递')}</td></tr>`).join('')||`<tr><td colspan="5">${empty('暂无投递记录','到「投递记录」新增一条，这里会自动列出。')}</td></tr>`}
       </tbody></table></div>
       <div class="toolbar"><button data-nav="jobs">去投递台账维护</button><button data-nav="v22-interviewcal">面试日历</button></div></div>`;
   });
@@ -453,7 +453,7 @@ ${s.records.map(r=>`· ${r.date} ${r.title}${r.project?'（'+r.project+'）':''}
       ${ws.map(v=>`<tr><td><b>${esc(v.word)}</b></td><td>${esc(v.meaning||'')}</td><td>${esc(v.category||'')}</td><td>${v.wrongCount||0}</td><td>${esc(v.lastWrong||'—')}</td>
       <td class="nowrap"><button class="small" data-action="v22-p5-word-master" data-id="${esc(v.id)}">标记已掌握</button>
       <button class="small" data-action="v22-p5-word-again" data-id="${esc(v.id)}">重新复习</button></td></tr>`).join('')}
-      </tbody></table></div>`:empty('还没有错词记录。复习时标记「不认识」会自动进入错词本。')}</div>`;
+      </tbody></table></div>`:empty('还没有错词记录','复习时标记「不认识」的词会自动进错词本。')}</div>`;
   });
   on('v22-p5-word-master',id=>{const v=db().vocab.find(x=>x.id===id);if(!v)return;const before=clone(v);v.state='已掌握';v.next=S().addDays(T(),30);
     S().logOp({source:'错词本',action:'标记已掌握',entityType:'词汇',entityId:id,before,after:clone(v),summary:v.word});save();toast('已标记为已掌握');REFRESH()});
@@ -479,7 +479,7 @@ ${s.records.map(r=>`· ${r.date} ${r.title}${r.project?'（'+r.project+'）':''}
             <button class="small danger" data-action="v22-insight-del" data-id="${esc(x.id)}">删除</button>
           </td></tr>`).join('')}
         </tbody></table></div>`
-      :empty('还没有心得/分析。AI 问题分析、面试辅导、英语学习结果会汇总到这里。')}
+      :empty('还没有心得与分析','AI 问题分析、面试辅导、英语学习结果会汇总到这里。')}
     </div>`;
   });
   on('v22-insight-to-record',id=>{
@@ -517,7 +517,7 @@ ${s.records.map(r=>`· ${r.date} ${r.title}${r.project?'（'+r.project+'）':''}
           <button class="small" data-action="v22-sop-copy" data-id="${esc(x.id)}">复制</button>
           <button class="small danger" data-action="v22-sop-del" data-id="${esc(x.id)}">删除</button>
         </div></div>`).join('')
-      :empty('还没有 SOP。在「项目复盘」保存时勾选「沉淀为可复用 SOP」，可复用经验会汇总到这里。')}
+      :empty('还没有 SOP','在「项目复盘」保存时勾选「沉淀为可复用 SOP」，可复用经验会汇总到这里。')}
     </div>`;
   });
   on('v22-sop-copy',id=>{const x=(db().sops||[]).find(y=>y.id===id);if(!x)return;

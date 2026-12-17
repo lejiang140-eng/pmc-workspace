@@ -170,7 +170,7 @@
     });
 
     const aiOn = !!(window.PMCAISVC && PMCAISVC.config().enabled);
-    return `${openMs.length + issueRecs.length ? cards.join('') : '<div class="card"><div class="empty">暂无需要分析的异常</div></div>'}
+    return `${openMs.length + issueRecs.length ? cards.join('') : '<div class="card"><div class="empty"><b>暂无需要分析的异常</b><span>有未闭环节点或带问题的记录时，这里会自动生成分析卡。</span></div></div>'}
       <div class="muted" style="font-size:11.5px;margin:8px 2px">AI 推测${aiOn ? '已启用（仅在你点击时生成，带「AI 推测·需核实」标注）' : '未启用：以上分析全部由本地规则完成，0 网络请求'}。</div>`;
   }
 

@@ -87,7 +87,7 @@
       ${groups.map(([date,arr])=>`
         <div class="tl-day"><b>${esc(date)}</b><span class="muted">${esc(S().dow(date))}</span><span class="muted tl-count">${arr.length} 条</span></div>
         ${arr.map(it=>recRow(it)).join('')}
-      `).join('')||'<div class="empty">当前筛选下没有事项。可调整关键词、项目或日期范围。</div>'}
+      `).join('')||'<div class="empty"><b>当前筛选下没有事项</b><span>可放宽关键词、项目或日期范围。</span></div>'}
     </div>`;
   }
 

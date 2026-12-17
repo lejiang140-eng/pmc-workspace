@@ -71,7 +71,7 @@
     <div>
     <div class="card">
       <h3 class="sectiontitle">${sel?esc(sel)+' 的工作记录':'选择日期查看当天记录'}</h3>
-      ${sel?(selRecs.length?dayList(selRecs):`<div class="empty">这天没有工作记录。<button class="small" data-action="new-record">＋ 补一条</button></div>`):'<div class="muted">点上方日历中的日期，这里显示当天的全部记录。</div>'}
+      ${sel?(selRecs.length?dayList(selRecs):`<div class="empty"><b>这天没有工作记录</b><span>点「＋ 补一条」记下当天的事。</span><button class="small" data-action="new-record">＋ 补一条</button></div>`):'<div class="muted">点上方日历中的日期，这里显示当天的全部记录。</div>'}
     </div>
     <div class="card">
       <h3 class="sectiontitle">按时间范围筛选</h3>
@@ -82,7 +82,7 @@
         <button data-action="v22-cal-clear">清除</button>
         <span class="muted">${(range.from||range.to)?`命中 ${ranged.length} 条 · ${rangeKeys.length} 天`:'不限时间'}</span>
       </div>
-      ${(range.from||range.to)?(rangeKeys.length?rangeKeys.map(k=>`<div class="rowitem" style="align-items:flex-start"><div style="flex:1"><b>${esc(k)}</b><div class="muted">${esc((groups[k]||[]).map(recTitle).slice(0,3).join('、'))}${groups[k].length>3?' 等':''}</div></div><button class="small" data-action="v22-cal-day" data-id="${k}">看当天 ${groups[k].length} 条</button></div>`).join(''):'<div class="empty">该时间范围内没有记录</div>'):''}
+      ${(range.from||range.to)?(rangeKeys.length?rangeKeys.map(k=>`<div class="rowitem" style="align-items:flex-start"><div style="flex:1"><b>${esc(k)}</b><div class="muted">${esc((groups[k]||[]).map(recTitle).slice(0,3).join('、'))}${groups[k].length>3?' 等':''}</div></div><button class="small" data-action="v22-cal-day" data-id="${k}">看当天 ${groups[k].length} 条</button></div>`).join(''):'<div class="empty"><b>该时间范围内没有记录</b><span>放宽日期范围，或先把记录补上。</span></div>'):''}
     </div>
     </div>
     </div>`;

@@ -16,7 +16,7 @@
   const $=s=>document.querySelector(s);
   const R=(id,g,t,fn,extra={})=>N().registerPage(id,{group:g,title:t,render:fn,...extra});
   const badge=(t,c='')=>`<span class="badge ${c}">${esc(t)}</span>`;
-  const empty=t=>`<div class="empty">${esc(t)}</div>`;
+  const empty=(t,sub)=>`<div class="empty"><b>${esc(t)}</b>${sub?`<span>${esc(sub)}</span>`:''}</div>`;
   const head=(t,s)=>C().head(t,s);
   const addDays=(n)=>{const d=new Date(T()+'T00:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 
@@ -651,7 +651,7 @@
     <div class="card"><h3 class="sectiontitle">最近记录</h3>
       ${logs.map(l=>`<div class="rowitem"><b>${esc((MODE_NAME[l.mode]||'')+(l.quiz==='listen'?' · 听写':''))}</b>
         <span class="muted">${esc(l.date)} · ${l.right}/${l.total} 正确${l.hints?` · 用提示 ${l.hints} 次`:''}${l.plays?` · 听 ${l.plays} 遍`:''}</span>
-        <span>${badge(l.acc+'%',l.acc>=80?'':'warn')}</span></div>`).join('')||empty('还没有记录')}
+        <span>${badge(l.acc+'%',l.acc>=80?'':'warn')}</span></div>`).join('')||empty('还没有记录','做一次测评或打卡后，这里会出现正确率趋势。')}
     </div>`;
   }
 
@@ -720,7 +720,7 @@
       <div class="cards">${kpi('正确',s.right,'c-teal','✅')+kpi('错误',s.wrong.length,s.wrong.length?'c-orange':'','❌')+kpi('正确率',acc+'%',acc>=80?'c-teal':'c-orange','🎯')}</div>
       <p class="muted">共 ${total} 题 · 用提示 ${s.hints||0} 次 · 听音频 ${s.plays||0} 遍</p>
       ${s.wrong.length?`<h3 class="sectiontitle">错题清单（已标记易错）</h3>
-        ${s.wrong.map(w=>`<div class="rowitem"><b>${esc(w.answer)}</b><span class="muted">${esc(w.prompt)}</span><button class="small" data-action="v22-dict-say" data-id="${esc(w.answer)}">${I.volume||''}</button></div>`).join('')}`:empty('全对，没有错题 👍')}
+        ${s.wrong.map(w=>`<div class="rowitem"><b>${esc(w.answer)}</b><span class="muted">${esc(w.prompt)}</span><button class="small" data-action="v22-dict-say" data-id="${esc(w.answer)}">${I.volume||''}</button></div>`).join('')}`:empty('全对，没有错题 👍','这一轮没有标记「不认识」的词，继续保持。')}
       <div class="toolbar">
         <button class="primary" data-action="v22-dict-redo">再练一遍错题</button>
         <button data-action="v22-dict-reset">回到开始页</button>

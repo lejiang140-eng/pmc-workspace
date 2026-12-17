@@ -208,7 +208,7 @@
     <div class="card"><h3 class="sectiontitle">${I.lock||''} AI 资产（独立导出）</h3>
     <p class="muted">内置提示词不导出（可用内置模板恢复）；只有你勾选的自定义提示词会写入 <b>aiAssets.prompts</b>。默认不导出对话正文、不导出调用日志、不含 API Key。</p>
     ${ai.prompts.length?`<div class="ctxwrap">${ai.prompts.map(p=>`<label class="ctxitem"><input type="checkbox" data-expai value="${esc(p.id||'')}"><span><em>自定义</em>${esc(p.name||p.id||'')}</span></label>`).join('')}</div>`
-      :'<div class="empty">暂无自定义提示词（内置提示词不会导出）</div>'}
+      :'<div class="empty"><b>暂无自定义提示词</b><span>内置提示词不会导出，自定义的才会出现在这里。</span></div>'}
     <div class="toolbar"><label class="muted"><input type="checkbox" id="ai-exp-std"> 含自定义写作标准</label>
       <label class="muted"><input type="checkbox" id="ai-exp-chat"> 含历史 AI 对话正文（默认关）</label></div>
     <div class="notice">AI 对话正文 ${ai.chat} 条、调用日志 ${ai.logs} 条默认都不导出；导出后文件名会标注为「AI资产」。</div>
@@ -235,7 +235,7 @@
     <div><b>${esc(s.type)} · ${esc(s.action)}</b><div class="muted">${esc(s.date)} · ${esc(s.id||'无ID')} · ${esc(s.summary||'')}</div></div>
     ${canRoll?`<button class="small" data-action="v22-import-restore" data-id="${esc(s.id)}">${btnText}</button>`
       :(s.bundleExpired?badge('附件快照已清理，不可回退','warn')
-      :(s.after&&s.id?`<button class="small" data-action="v21-restore-snapshot" data-id="${i}">恢复此快照</button>`:badge('仅摘要','warn')))}</div>`}).join('')||'<div class="empty">暂无历史快照</div>'}</div>
+      :(s.after&&s.id?`<button class="small" data-action="v21-restore-snapshot" data-id="${i}">恢复此快照</button>`:badge('仅摘要','warn')))}</div>`}).join('')||'<div class="empty"><b>暂无历史快照</b><span>每次保存、编辑、删除都会留一条摘要，做过一次操作就会出现在这里。</span></div>'}</div>
     <p class="muted">提示：V2.2 之后的编辑（经成果卡等 v22 流程）会产生可恢复快照；V1 时代旧快照只保留摘要，用于追溯。「回退业务+附件」会同时恢复业务数据与附件本体；附件本体只保留最近 5 个快照，更早的快照仍可回退业务数据，但附件需用备份文件恢复。</p>`;
   });
 

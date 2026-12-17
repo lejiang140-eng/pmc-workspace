@@ -15,7 +15,7 @@
   const uid=p=>S().uid(p);
   const head=(t,s)=>C().head(t,s);
   const badge=(t,cls='')=>`<span class="badge ${cls}">${esc(t)}</span>`;
-  const empty=t=>`<div class="empty">${esc(t)}</div>`;
+  const empty=(t,sub)=>`<div class="empty"><b>${esc(t)}</b>${sub?`<span>${esc(sub)}</span>`:''}</div>`;
   const D=()=>S();
   const TODAY=()=>D().TODAY();
   const clone=x=>S().clone(x);
@@ -134,7 +134,7 @@
       </div>
     </div>
     <div class="card"><h3 class="sectiontitle">${I.file||''} 已保存日报</h3>
-      ${(d.dailyReports||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,20).map(x=>`<div class="rowitem"><b>${esc(x.date)}</b><span class="muted">${esc((x.p1||'').slice(0,40))}…</span><button class="small" data-action="v22-p2-daily-open" data-id="${esc(x.date)}">打开</button></div>`).join('')||empty('暂无已保存日报')}</div>`;
+      ${(d.dailyReports||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,20).map(x=>`<div class="rowitem"><b>${esc(x.date)}</b><span class="muted">${esc((x.p1||'').slice(0,40))}…</span><button class="small" data-action="v22-p2-daily-open" data-id="${esc(x.date)}">打开</button></div>`).join('')||empty('暂无已保存日报','在「日报」页点保存后，这里会留一份可回看的稿子。')}</div>`;
   });
 
   /* ============================================================
@@ -210,7 +210,7 @@
       <div class="tablewrap keep"><table><thead><tr><th>日期</th><th>类型</th><th>内容摘要</th></tr></thead><tbody>
       ${[...recs.map(r=>({date:r.date,type:'工作记录',text:`${r.title||''}｜${(r.done||r.content||'').slice(0,50)}${r.issue?'｜问题：'+r.issue.slice(0,30):''}`}))]
         .sort((a,b)=>String(a.date).localeCompare(String(b.date)))
-        .map(x=>`<tr><td>${esc(x.date)}</td><td>${badge(x.type,x.type==='素材'?'info':'')}</td><td class="clip">${esc(x.text)}</td></tr>`).join('')||`<tr><td colspan="3">${empty('本周暂无记录')}</td></tr>`}
+        .map(x=>`<tr><td>${esc(x.date)}</td><td>${badge(x.type,x.type==='素材'?'info':'')}</td><td class="clip">${esc(x.text)}</td></tr>`).join('')||`<tr><td colspan="3">${empty('本周暂无记录','本周还没有写入任何记录，先到「工作记录」补两条。')}</td></tr>`}
       </tbody></table></div></div>`;
   });
 
@@ -224,13 +224,13 @@
     ${bin.map(x=>`<div class="rowitem"><div><b>${esc(x.data?.title||x.data?.name||x.data?.topic||x.data?.date||x.data?.id||'对象')}</b>
       <div class="muted">${esc(x.type)} · 删除于 ${esc((x.deletedAt||'').slice(0,16).replace('T',' '))} · 来源 ${esc(x.source||'用户删除')} ${x.reason?'· '+esc(x.reason):''}</div></div>
       <span class="nowrap"><button class="small" data-action="v22-p2-rb-restore" data-id="${esc(x.id)}">恢复</button>
-      <button class="small danger" data-action="v22-p2-rb-purge" data-id="${esc(x.id)}">永久删除</button></span></div>`).join('')||empty('回收站为空')}</div>
+      <button class="small danger" data-action="v22-p2-rb-purge" data-id="${esc(x.id)}">永久删除</button></span></div>`).join('')||empty('回收站为空','永久删除的批次会先放这里，确认无误后清空即可。')}</div>
     <div class="card"><h3 class="sectiontitle">${I.history||''} 操作历史与撤销</h3>
       <p class="muted">所有经 V2.2 流程的修改都记录操作时间、对象、修改前后内容与来源。可撤销最近一次未撤销的操作。</p>
       <div class="toolbar"><button class="primary" data-action="v22-p2-undo">${I.undo||''} 撤销最近一次操作</button></div>
       ${(d.opLog||[]).slice(0,25).map(o=>`<div class="rowitem"><div><b>${esc(o.action)} · ${esc(o.entityType||'')}</b>
         <div class="muted">${esc((o.at||'').slice(0,16).replace('T',' '))} · ${esc(o.source||'')} · ${esc(o.summary||'')}</div></div>
-        ${o.undone?badge('已撤销',''):`<button class="small" data-action="v22-p2-undo-one" data-id="${esc(o.id)}">撤销</button>`}</div>`).join('')||empty('暂无操作历史')}</div>`;
+        ${o.undone?badge('已撤销',''):`<button class="small" data-action="v22-p2-undo-one" data-id="${esc(o.id)}">撤销</button>`}</div>`).join('')||empty('暂无操作历史','每确认写入一次就留一条，可在回收站里撤销。')}</div>`;
   });
   /* ============================================================
    * 动作处理

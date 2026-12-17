@@ -1161,3 +1161,98 @@ body:has(#main .ck-home) #asstBall{display:none!important}
 /* ---- S4：全关空态卡 ---- */
 .ck-empty{max-width:760px}
 .ck-empty .v24-empty{padding:14px 0 4px;line-height:1.6}
+
+/* ============================================================
+   V4.4 全站视觉口径 · V1：卡片层（圆角 14 / 内边距 16 / 下间距 12）
+   作用域限定 #main，避免影响弹窗与抽屉（弹窗保持 18 圆角）
+   回滚：删除本段即可
+   ============================================================ */
+#main .card,
+#main .v24-card{
+  border-radius:14px!important;
+  padding:16px!important;
+  margin-bottom:12px!important;
+}
+#main .recordcard{
+  border-radius:14px!important;
+  padding:14px!important;
+  margin-bottom:12px!important;
+}
+#main .kpi{
+  border-radius:14px!important;
+  padding:14px 16px!important;
+}
+@media (max-width:640px){
+  #main .card,
+  #main .v24-card{
+    padding:14px 16px!important;
+    margin-bottom:18px!important;
+  }
+  #main .recordcard{
+    padding:14px!important;
+    margin-bottom:12px!important;
+  }
+  #main .kpi{
+    padding:12px 14px!important;
+  }
+}
+
+/* ============================================================
+   V4.4 V2：卡片标题与两栏布局（标题手机 17px / grid2 1:1 等宽）
+   ≤1024 仍由 v25-share.css 统一为单列（其规则更后且同级 !important）
+   ============================================================ */
+#main .card h3,
+#main .card .sectiontitle,
+#main .v24-card h3{
+  font-size:15px!important;
+  font-weight:600!important;
+  letter-spacing:-.2px;
+}
+#main .grid2{
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+  gap:12px!important;
+  align-items:start;
+}
+@media (max-width:640px){
+  #main .card h3,
+  #main .card .sectiontitle,
+  #main .v24-card h3{
+    font-size:17px!important;
+  }
+  #main .grid2{gap:18px!important}
+}
+
+/* ============================================================
+   V4.4 V3：统一空态（实线浅底 14 圆角 + 「结论句 + 怎么做」两行）
+   ============================================================ */
+#main .empty{
+  border-radius:14px!important;
+  border:1px solid var(--line)!important;
+  background:var(--card-2)!important;
+  padding:26px 24px!important;
+  text-align:center;
+  color:var(--muted)!important;
+  font-size:13px;
+  line-height:1.7;
+}
+#main .empty b{
+  display:block;
+  color:var(--text-strong);
+  font-size:15px;
+  font-weight:600;
+  letter-spacing:-.2px;
+  margin-bottom:6px;
+}
+#main .empty span{display:block;font-size:12.5px;line-height:1.75}
+@media (max-width:640px){
+  #main .empty{padding:22px 18px!important}
+  #main .empty b{font-size:17px}
+  #main .empty span{font-size:13px}
+}
+
+/* ============================================================
+   V4.4 V4：栅格内卡片改由 gap 统一间距（手机单列 18 / 桌面 12）
+   ============================================================ */
+#main .grid2 .card,
+#main .grid2 .v24-card{margin-bottom:0!important}
+
