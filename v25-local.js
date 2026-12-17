@@ -125,10 +125,11 @@
     'wb/v22-eng.js', 'wb/v22-polish.js', 'wb/v22-palette.js',
     'v24-nav.js', 'v24-home.js', 'wb/v22-core.js', 'wb/v22-merge.js', 'wb/v22-quickentry.js', 'v24-composer.js', 'v24-vision.js', 'v24-fx.js'
   ];
+  var ASSET_VER = '?v=20261217b'; /* 版本串：发布后强制刷新模块脚本，避免旧缓存导致新旧代码混跑 */
   function loadScript(src) {
     return new Promise(function (res, rej) {
       var s = document.createElement('script');
-      s.src = src; s.async = false;
+      s.src = src + ASSET_VER; s.async = false;
       s.onload = function () { res(); };
       s.onerror = function () { rej(new Error('脚本加载失败：' + src)); };
       document.head.appendChild(s);
